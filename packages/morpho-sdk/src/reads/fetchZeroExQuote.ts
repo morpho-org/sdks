@@ -308,9 +308,10 @@ function parseJson(text: string): unknown {
  *   another deadline with `ZeroExQuoteDeadlineMismatchError`.
  * @param params.swapFeePct - Optional integrator fee, as a WAD-scaled share of the swap input: a multiple of `1e12`
  *   (0x charges whole parts per million), at most `LEVERAGE_MAX_SWAP_FEE_PCT` (10%). Zero or omitted requests no fee.
- *   0x takes it in the sell token (`swapFeeToken`), on the whole amount the bundle approves:
- *   `floor(swapInput * swapFeePct / WAD)`, with `swapInput` the quote's `maxSellAmount` (exact output) or `sellAmount`
- *   (exact input). The quote's bounds already include it. Build the action with the same fee.
+ *   The expected fee is `floor(swapInput * swapFeePct / WAD)` in the sell token (`swapFeeToken`), where
+ *   `swapInput` is the quote's `maxSellAmount` (exact output) or `sellAmount` (exact input). The quote's bounds
+ *   already include the fee. This function accepts a reported fee amount equal to the floor or one base unit
+ *   above it. Build the action with the same fee so the builder checks the calldata separately.
  * @param params.swapFeeRecipient - Account 0x pays the fee to; required with a positive `swapFeePct`.
  * @param params.apiKey - 0x API key, sent as the `0x-api-key` header.
  * @param params.fetch - Fetch implementation. Defaults to the global `fetch`.
@@ -342,9 +343,9 @@ function parseJson(text: string): unknown {
  * @throws {ZeroExSwapFeePrecisionError} when `swapFeePct` is not a whole number of parts per million.
  * @throws {ZeroExSwapFeeRecipientMissingError} when a positive `swapFeePct` has no recipient, or its recipient is
  *   the zero address, the leverage bundle or a value that is not an address.
- * @throws {ZeroExQuoteSwapFeeMismatchError} when 0x reports an integrator fee in another token (`token`) or of
- *   another amount (`amount`) than requested, several integrator fees, two copies that disagree, an integrator fee
- *   when none was requested, or no integrator fee when one was requested;
+ * @throws {ZeroExQuoteSwapFeeMismatchError} when 0x reports an integrator fee in another token (`token`) or an
+ *   amount outside the accepted rounding range (`amount`), several integrator fees, two copies that disagree,
+ *   an integrator fee when none was requested, or no integrator fee when one was requested;
  *   also, with `actual: "unknown"`, when `fees` or `integratorFee` is present and not an object, `integratorFees` is
  *   present and not a list, or its entry is not an object.
  * @example

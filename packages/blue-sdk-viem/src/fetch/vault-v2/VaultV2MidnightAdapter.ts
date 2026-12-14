@@ -1,5 +1,3 @@
-import type { Address, Client } from 'viem';
-
 import {
   AccrualVaultV2MidnightAdapter,
   type BigIntish,
@@ -11,6 +9,7 @@ import {
   VaultV2MidnightAdapter as VaultV2MidnightAdapterEntity,
 } from '@morpho-org/blue-sdk';
 import { midnightCoreReadAbi } from '@morpho-org/morpho-ts/abis/midnight';
+import { type Address, type Client, parseAbi } from 'viem';
 import { getBlock, getChainId, readContract } from 'viem/actions';
 
 import type { DeploylessFetchParameters, FetchParameters } from '../../types.js';
@@ -34,7 +33,7 @@ type MidnightAdapterResponseMarket = {
     readonly index: BigIntish;
     readonly forceSellable: boolean;
     readonly forceRemoved: boolean;
-    readonly minForceSellPrice: BigIntish;
+    readonly minNetForceSellPrice: BigIntish;
   };
 };
 
@@ -48,10 +47,18 @@ type MidnightAdapterResponse = {
   readonly minNetBuyRate: BigIntish;
   readonly maxNetSellRate: BigIntish;
   readonly shortfallAllowance: BigIntish;
+  readonly maxMarkets: BigIntish;
   readonly durations: readonly BigIntish[];
   readonly durationAllocations: readonly BigIntish[];
   readonly markets: readonly MidnightAdapterResponseMarket[];
 };
+
+// Local fragment: `maxMarkets` is missing from the `midnightAdapterAbi` of morpho-ts releases this package's peer range
+// still accepts, and pre-release adapters expose the fixed `MAX_MARKETS` instead.
+const maxMarketsAbi = parseAbi([
+  'function maxMarkets() view returns (uint256)',
+  'function MAX_MARKETS() view returns (uint256)',
+]);
 
 type MidnightAccrualAdapterResponseMarket = {
   readonly id: Hash;
@@ -81,7 +88,13 @@ export function toVaultV2MidnightAdapter(address: Address, data: MidnightAdapter
     asset: data.asset,
     midnight: data.midnight,
     marketIds: data.markets.map(({ id }) => id),
-    marketData: Object.fromEntries(data.markets.map(({ id, marketData }) => [id, marketData])),
+    marketData: Object.fromEntries(
+      data.markets.map(({ id, marketData }) => [
+        id,
+        // `minForceSellPrice` keeps blue-sdk releases that only read the deprecated name working.
+        { ...marketData, minForceSellPrice: marketData.minNetForceSellPrice },
+      ]),
+    ),
     durations: data.durations,
     durationAllocations: data.durationAllocations,
     enterGateFactory: data.enterGateFactory,
@@ -89,6 +102,7 @@ export function toVaultV2MidnightAdapter(address: Address, data: MidnightAdapter
     minNetBuyRate: data.minNetBuyRate,
     maxNetSellRate: data.maxNetSellRate,
     shortfallAllowance: data.shortfallAllowance,
+    maxMarkets: data.maxMarkets,
   });
 }
 
@@ -228,7 +242,7 @@ export async function fetchVaultV2MidnightAdapter(
     throw new UnknownOfFactory(midnightAdapterFactory, address);
   }
 
-  const [durationAllocations, marketIds] = await Promise.all([
+  const [durationAllocations, maxMarkets, marketIds] = await Promise.all([
     readContract(client, {
       ...blockParameters,
       address,
@@ -236,6 +250,7 @@ export async function fetchVaultV2MidnightAdapter(
       functionName: 'durationAllocations',
       args: [BigInt(durations.length)],
     }),
+    readMaxMarkets(client, { address, blockParameters }),
     Promise.all(
       Array.from({ length: Number(marketIdsLength) }, (_, index) =>
         readContract(client, {
@@ -251,14 +266,15 @@ export async function fetchVaultV2MidnightAdapter(
 
   const markets = await Promise.all(
     marketIds.map(async (id) => {
-      const marketData = await readContractRestructured(client, {
+      // morpho-ts keeps the published `minForceSellPrice` name for the deployed `minNetForceSellPrice` field.
+      const { minForceSellPrice, ...marketData } = await readContractRestructured(client, {
         ...blockParameters,
         address,
         abi: midnightAdapterAbi,
         functionName: 'marketData',
         args: [id],
       });
-      return { id, marketData };
+      return { id, marketData: { ...marketData, minNetForceSellPrice: minForceSellPrice } };
     }),
   );
 
@@ -272,10 +288,36 @@ export async function fetchVaultV2MidnightAdapter(
     minNetBuyRate,
     maxNetSellRate,
     shortfallAllowance,
+    maxMarkets,
     durations,
     durationAllocations,
     markets,
   });
+}
+
+/** Reads `maxMarkets`, or `MAX_MARKETS` on pre-release adapters, at one pinned block. @internal */
+async function readMaxMarkets(
+  client: Client,
+  {
+    address,
+    blockParameters,
+  }: { readonly address: Address; readonly blockParameters: FetchParameters },
+) {
+  const maxMarkets = await readContract(client, {
+    ...blockParameters,
+    address,
+    abi: maxMarketsAbi,
+    functionName: 'maxMarkets',
+  }).catch(catchRevertOnly(undefined));
+  return (
+    maxMarkets ??
+    readContract(client, {
+      ...blockParameters,
+      address,
+      abi: maxMarketsAbi,
+      functionName: 'MAX_MARKETS',
+    })
+  );
 }
 
 /**

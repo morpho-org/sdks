@@ -19,7 +19,7 @@ import { arbitrum } from 'viem/chains';
 import { describe, expect } from 'vitest';
 
 import { ConsumerLimitViolationError, type SimulateParams, simulate } from '../../src/index.js';
-import { simulationClientFor } from '../../src/test-helpers/index.js';
+import { type FixtureClient, forkSimulationClient } from '../../src/test-helpers/index.js';
 
 // Arbitrum's aeWETH emits only zero-address Transfers on wrap/unwrap (no Deposit/Withdrawal).
 const ARBITRUM_FORK_BLOCK = 527_062_000n;
@@ -49,11 +49,10 @@ const test = createViemTest(arbitrum, {
   },
 });
 
-const configFor = (client: { transport: { url?: string } }) =>
-  simulationClientFor(client.transport.url, arbitrum);
+const configFor = (client: FixtureClient) => forkSimulationClient(client, arbitrum);
 
 /** Simulates `params` and returns the result after asserting an `ok` report without warnings. */
-const simulateClean = async (client: { transport: { url?: string } }, params: SimulateParams) => {
+const simulateClean = async (client: FixtureClient, params: SimulateParams) => {
   const report = await simulate(configFor(client), params);
   expect(report.warnings).toEqual([]);
   expect(report.ok).toBe(true);

@@ -925,6 +925,7 @@ const ERROR_CATEGORY_RULES: readonly {
   { name: 'SimulationValidationError', category: 'config' },
   { name: 'InvalidBigIntInputError', category: 'config' },
   { name: 'InvalidMidnightNativeAmountTypeError', category: 'config' },
+  { name: 'MidnightAdapterTooManyMarketsError', category: 'config' },
   { name: 'UnsupportedChainError', category: 'config' },
   { name: 'RpcTransportError', category: 'infra' },
   { name: 'HttpRequestError', category: 'infra' },

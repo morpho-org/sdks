@@ -16,7 +16,7 @@ import { mainnet } from 'viem/chains';
 import { expect } from 'vitest';
 
 import { ConsumerLimitViolationError } from '../../src/index.js';
-import { simulateOrThrow, simulationClientFor } from '../../src/test-helpers/index.js';
+import { forkSimulationClient, simulateOrThrow } from '../../src/test-helpers/index.js';
 
 const test = createViemTest(mainnet, {
   forkUrl: getErpcForkUrl(mainnet.id, process.env.ERPC_SECRET),
@@ -117,7 +117,7 @@ test('error: owner observations reject an understated quote for a caller-sensiti
       args: [amount, owner],
     }),
   };
-  const config = simulationClientFor(client.transport.url, mainnet);
+  const config = forkSimulationClient(client, mainnet);
   const request = (assetsPaid: bigint) => ({
     transactions: [transaction],
     limits: {

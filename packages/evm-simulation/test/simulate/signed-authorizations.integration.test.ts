@@ -19,7 +19,7 @@ import { expect } from 'vitest';
 
 import type { BlueAuthorizationSignature, Erc2612PermitAuthorization } from '../../src/index.js';
 
-import { simulateOrThrow, simulationClientFor } from '../../src/test-helpers/index.js';
+import { forkSimulationClient, simulateOrThrow } from '../../src/test-helpers/index.js';
 
 const test = createViemTest(mainnet, {
   forkUrl: getErpcForkUrl(mainnet.id, process.env.ERPC_SECRET),
@@ -43,7 +43,7 @@ const market = new MarketParams({
 });
 const amount = 1_000_000n;
 const configFor = (client: AnvilTestClient<typeof mainnet>) =>
-  simulationClientFor(client.transport.url, mainnet);
+  forkSimulationClient(client, mainnet);
 
 const permitFor = async (
   client: AnvilTestClient<typeof mainnet>,

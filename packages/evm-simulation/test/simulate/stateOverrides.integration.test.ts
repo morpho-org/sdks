@@ -5,7 +5,7 @@ import { mainnet } from 'viem/chains';
 import { expect } from 'vitest';
 
 import { SimulationValidationError } from '../../src/index.js';
-import { simulateOrThrow, simulationClientFor } from '../../src/test-helpers/index.js';
+import { forkSimulationClient, simulateOrThrow } from '../../src/test-helpers/index.js';
 
 const test = createViemTest(mainnet, {
   forkUrl: getErpcForkUrl(mainnet.id, process.env.ERPC_SECRET),
@@ -23,7 +23,7 @@ test('caller code and storage overrides affect assertions and transactions witho
 }) => {
   const owner = client.account.address;
   await client.setCode({ address: owner, bytecode: '0x' });
-  const config = simulationClientFor(client.transport.url, mainnet);
+  const config = forkSimulationClient(client, mainnet);
   const request = {
     blockNumber: await client.getBlockNumber(),
     limits: 'none' as const,
@@ -69,7 +69,7 @@ test("a 7702 delegation executes scratch code with the delegator's storage, not 
     index: zeroHash,
     value: toHex(42n, { size: 32 }),
   });
-  const config = simulationClientFor(client.transport.url, mainnet);
+  const config = forkSimulationClient(client, mainnet);
   const request = {
     limits: 'none' as const,
     transactions: [{ from: owner, to: TARGET, data: '0x12' as const }],

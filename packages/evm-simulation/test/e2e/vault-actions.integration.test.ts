@@ -11,7 +11,7 @@ import {
   simulate,
   toSimulationLimits,
 } from '../../src/index.js';
-import { simulationClientFor } from '../../src/test-helpers/index.js';
+import { forkSimulationClient } from '../../src/test-helpers/index.js';
 import { deployIdleVaultV2 } from '../setup.js';
 import { getE2eAssets } from './assets.js';
 import { describeE2e, E2E_ACTORS, withE2eActor } from './setup.js';
@@ -34,7 +34,7 @@ const expectInKindMinimumRejected = async (
     output,
   });
   const report = await simulate(
-    simulationClientFor(client.transport.url, client.chain),
+    forkSimulationClient(client, client.chain),
     {
       blockNumber: await client.getBlockNumber({ cacheTime: 0 }),
       transactions,

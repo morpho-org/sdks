@@ -44,15 +44,14 @@ export const getLtv = (params: {
  * Returns the `maxLtv` to sign for a position whose projected LTV is `ltv`:
  * `min(cap, ltv) / (1 − DEFAULT_EXECUTION_LTV_BUFFER)`, rounded up.
  *
- * The projected LTV uses the debt accrued to the deadline and the snapshot oracle price. The buffer is the margin the
- * signed limit adds: the `maxLtv` check passes as long as the oracle drops by at most `DEFAULT_EXECUTION_LTV_BUFFER`.
- * Blue's health check at the LLTV still applies separately, and passing the cap as `ltv` (unbounded deadlines)
- * tolerates a larger drop for a position below it. Callers check `ltv <= cap` first; the
- * `min` only bounds a caller that skips it.
+ * The projected LTV uses the debt accrued to the deadline and the snapshot oracle price. The buffer adds headroom
+ * to the signed limit for a drop in the oracle price; it does not guarantee execution. Blue's health check at the
+ * LLTV still applies separately. Passing the cap as `ltv` (unbounded deadlines) provides more headroom for a
+ * position below the cap. Callers check `ltv <= cap` first; the `min` only bounds a caller that skips it.
  *
  * @param params.ltv - Projected LTV after the operation, from {@link getLtv}.
- * @param params.cap - Highest LTV the operation may reach: {@link getSafeLtv} for an operation that adds risk, the
- *   LTV of doing nothing for one that reduces it.
+ * @param params.cap - Cap on the projected LTV before adding the execution margin: {@link getSafeLtv} for an
+ *   operation that adds risk, the LTV of doing nothing for one that reduces it.
  * @returns The signed `maxLtv`, WAD-scaled.
  * @example
  * ```ts

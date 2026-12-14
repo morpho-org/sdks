@@ -11,7 +11,7 @@ struct MidnightAdapterMarketData {
     uint8 index;
     bool forceSellable;
     bool forceRemoved;
-    uint256 minForceSellPrice;
+    uint256 minNetForceSellPrice;
 }
 
 struct MidnightAdapterPosition {
@@ -39,6 +39,7 @@ struct VaultV2MidnightAdapterResponse {
     uint128 minNetBuyRate;
     uint128 maxNetSellRate;
     uint128 shortfallAllowance;
+    uint256 maxMarkets;
     uint256[] durations;
     uint256[] durationAllocations;
     MidnightAdapterMarketResponse[] markets;
@@ -60,6 +61,12 @@ library VaultV2MidnightAdapterQuery {
         res.minNetBuyRate = adapter.minNetBuyRate();
         res.maxNetSellRate = adapter.maxNetSellRate();
         res.shortfallAllowance = adapter.shortfallAllowance();
+        try adapter.maxMarkets() returns (uint256 maxMarkets) {
+            res.maxMarkets = maxMarkets;
+        } catch {
+            // Pre-release adapters have a fixed MAX_MARKETS instead.
+            res.maxMarkets = adapter.MAX_MARKETS();
+        }
         res.durations = adapter.durations();
         res.durationAllocations = adapter.durationAllocations(res.durations.length);
 
@@ -77,7 +84,7 @@ library VaultV2MidnightAdapterQuery {
                 marketData.index,
                 marketData.forceSellable,
                 marketData.forceRemoved,
-                marketData.minForceSellPrice
+                marketData.minNetForceSellPrice
             ) = adapter.marketData(id);
 
             MidnightAdapterPosition memory position;

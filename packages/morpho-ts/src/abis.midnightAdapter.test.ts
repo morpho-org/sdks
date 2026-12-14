@@ -75,6 +75,15 @@ describe('Midnight adapter ABIs', () => {
       factory: toFunctionSelector('factory()'),
       forceRemove: toFunctionSelector('forceRemove(bytes32)'),
       setMinForceSellPrice: toFunctionSelector('setMinForceSellPrice(bytes32,uint256)'),
+      setMinNetForceSellPrice: toFunctionSelector('setMinNetForceSellPrice(bytes32,uint256)'),
+      MAX_MARKETS: toFunctionSelector('MAX_MARKETS()'),
+      maxMarkets: toFunctionSelector('maxMarkets()'),
+      MAX_MAX_MARKETS: toFunctionSelector('MAX_MAX_MARKETS()'),
+      increaseMaxMarkets: toFunctionSelector('increaseMaxMarkets(uint256)'),
+      decreaseMaxMarkets: toFunctionSelector('decreaseMaxMarkets(uint256)'),
+      buyerAssetsBound: toFunctionSelector(
+        'buyerAssetsBound(bytes32,(uint256,address,address,(address,uint256,uint256,address)[],uint256,uint256,address,address),address,bytes)',
+      ),
       ids: toFunctionSelector(
         'ids((uint256,address,address,(address,uint256,uint256,address)[],uint256,uint256,address,address))',
       ),
@@ -122,6 +131,13 @@ describe('Midnight adapter ABIs', () => {
     expect(sell?.inputs[4].name).toBe('shortfall');
   });
 
+  test('behavior: retains the published netCredit field in the adapter ForceRemove event', () => {
+    const forceRemove = midnightAdapterAbi.find(
+      (item) => item.type === 'event' && item.name === 'ForceRemove',
+    );
+    expect(forceRemove?.inputs.map(({ name }) => name)).toEqual(['marketId', 'netCredit']);
+  });
+
   test('behavior: matches adapter event selectors', () => {
     const signatures = {
       Submit: 'Submit(bytes4,bytes,uint256)',
@@ -142,6 +158,9 @@ describe('Midnight adapter ABIs', () => {
       IncreaseMaxNetSellRate: 'IncreaseMaxNetSellRate(uint256)',
       DecreaseMaxNetSellRate: 'DecreaseMaxNetSellRate(uint256)',
       SetMinForceSellPrice: 'SetMinForceSellPrice(bytes32,uint256)',
+      SetMinNetForceSellPrice: 'SetMinNetForceSellPrice(bytes32,uint256)',
+      IncreaseMaxMarkets: 'IncreaseMaxMarkets(uint256)',
+      DecreaseMaxMarkets: 'DecreaseMaxMarkets(address,uint256)',
       SetForceSellable: 'SetForceSellable(bytes32)',
       UnsetForceSellable: 'UnsetForceSellable(address,bytes32)',
       SetConsumed: 'SetConsumed(address,bytes32,uint256)',
@@ -267,13 +286,17 @@ describe('Midnight adapter ABIs', () => {
         'DurationZeroAbsoluteCap()',
         'DurationsNotIncreasing()',
         'ForceRemoved()',
+        'ForceSellNetPriceTooLow()',
         'ForceSellPriceTooLow()',
         'IncorrectCallbackAddress()',
         'IncorrectEnterGate()',
         'IncorrectMaker()',
         'IncorrectReceiver()',
         'InvalidLength()',
+        'InvalidMaxMarkets()',
         'LoanAssetMismatch()',
+        'MaxMarketsNotDecreasing()',
+        'MaxMarketsNotIncreasing()',
         'MaxTtmTooHigh()',
         'MaxTtmTooLow()',
         'MaxNetSellRateTooLow()',
@@ -288,11 +311,14 @@ describe('Midnight adapter ABIs', () => {
         'NotMidnight()',
         'NotSelf()',
         'OtherSellInProgress()',
+        'SameMarketFunding()',
         'SelfAllocationOnly()',
         'SellInProgress()',
+        'SellNotReduceOnly()',
         'ShortfallAllowanceExceeded()',
         'ShortfallTooHigh()',
         'SubRatifierFailed()',
+        'SubRatifierNotSet()',
         'TakerHasNoShares()',
         'TimelockNotDecreasing()',
         'TimelockNotExpired()',

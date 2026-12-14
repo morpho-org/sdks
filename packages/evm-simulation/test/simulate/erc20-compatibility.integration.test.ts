@@ -17,7 +17,7 @@ import { mainnet } from 'viem/chains';
 import { describe, expect } from 'vitest';
 
 import { toSimulationAuthorizations } from '../../src/index.js';
-import { simulateOrThrow, simulationClientFor } from '../../src/test-helpers/index.js';
+import { forkSimulationClient, simulateOrThrow } from '../../src/test-helpers/index.js';
 
 const source = `
 pragma solidity ^0.8.20;
@@ -246,7 +246,7 @@ describe.each([
                     collateralWithdrawn: amount,
                   },
                 };
-        const result = await simulateOrThrow(simulationClientFor(client.transport.url, mainnet), {
+        const result = await simulateOrThrow(forkSimulationClient(client, mainnet), {
           mode: 'preview',
           authorizations,
           limits: { operations: [{ ...limit, slippageTolerance: 0n }] },

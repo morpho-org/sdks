@@ -1,27 +1,44 @@
-import type { Address, Hash } from 'viem';
+import type { Address, Hash, Hex } from 'viem';
 
 import {
   AccrualVaultV2MidnightAdapter,
-  ChainId,
-  registerCustomAddresses,
   UnknownFactory,
   UnknownOfFactory,
   VaultV2MidnightAdapter,
   VaultV2MidnightAdapterUtils,
 } from '@morpho-org/blue-sdk';
 import { midnightAbi } from '@morpho-org/midnight-sdk';
+import { getChainAddress } from '@morpho-org/morpho-ts';
 import { midnightCoreReadAbi } from '@morpho-org/morpho-ts/abis/midnight';
-import { TEST_MIDNIGHT_ADAPTER_FACTORY } from '@morpho-org/test/midnight';
 import { createMockClient, mockRead } from '@morpho-org/test/mock';
-import { encodeErrorResult, numberToHex, RawContractError, zeroAddress } from 'viem';
-import { base, mainnet } from 'viem/chains';
-import { beforeAll, describe, expect, test } from 'vitest';
+import {
+  encodeErrorResult,
+  numberToHex,
+  parseAbi,
+  RawContractError,
+  toFunctionSelector,
+  zeroAddress,
+} from 'viem';
+import { base, bsc } from 'viem/chains';
+import { describe, expect, test } from 'vitest';
 
-import { encodeReadResult, extendRpc, mockDeploylessReads } from '../../__test__/viem.js';
-import { midnightAdapterAbi, midnightAdapterFactoryAbi } from '../../abis.js';
+import {
+  encodeReadResult,
+  extendRpc,
+  mockDeploylessReads,
+  mockReadFailure,
+} from '../../__test__/viem.js';
+import {
+  midnightAdapterAbi,
+  midnightAdapterFactoryAbi,
+  morphoMarketV1AdapterFactoryAbi,
+  morphoMarketV1AdapterV2FactoryAbi,
+  morphoVaultV1AdapterFactoryAbi,
+} from '../../abis.js';
 import { QUERY_ADDRESS } from '../../deployless.js';
 import { UnresolvedBlockNumberError } from '../../error.js';
 import { abi as queryAbi } from '../../queries/vault-v2/GetVaultV2MidnightAdapter.js';
+import { fetchAccrualVaultV2Adapter, fetchVaultV2Adapter } from './VaultV2Adapter.js';
 import {
   fetchAccrualVaultV2MidnightAdapter,
   fetchVaultV2MidnightAdapter,
@@ -29,7 +46,7 @@ import {
   toVaultV2MidnightAdapter,
 } from './VaultV2MidnightAdapter.js';
 
-const FACTORY = TEST_MIDNIGHT_ADAPTER_FACTORY;
+const FACTORY = getChainAddress(base.id, 'midnightAdapterFactory');
 const ADDRESS: Address = '0x3333333333333333333333333333333333333333';
 const PARENT_VAULT: Address = '0x1111111111111111111111111111111111111111';
 const ASSET: Address = '0x2222222222222222222222222222222222222222';
@@ -108,6 +125,7 @@ function mockAdapterReads(handle: ReturnType<typeof createMockClient>, isAdapter
     ['minNetBuyRate', 20n],
     ['maxNetSellRate', 0n],
     ['shortfallAllowance', 0n],
+    ['maxMarkets', 250n],
     ['durations', [30n, 60n]],
     ['marketIdsLength', 1n],
     ['durationAllocations', [40n, 50n]],
@@ -121,6 +139,27 @@ function mockAdapterReads(handle: ReturnType<typeof createMockClient>, isAdapter
       result,
     });
   }
+}
+
+function mockOtherAdapterFactoriesUnrecognized(handle: ReturnType<typeof createMockClient>) {
+  mockRead(handle, {
+    address: getChainAddress(base.id, 'morphoVaultV1AdapterFactory'),
+    abi: morphoVaultV1AdapterFactoryAbi,
+    functionName: 'isMorphoVaultV1Adapter',
+    result: false,
+  });
+  mockRead(handle, {
+    address: getChainAddress(base.id, 'morphoMarketV1AdapterFactory'),
+    abi: morphoMarketV1AdapterFactoryAbi,
+    functionName: 'isMorphoMarketV1Adapter',
+    result: false,
+  });
+  mockRead(handle, {
+    address: getChainAddress(base.id, 'morphoMarketV1AdapterV2Factory'),
+    abi: morphoMarketV1AdapterV2FactoryAbi,
+    functionName: 'isMorphoMarketV1AdapterV2',
+    result: false,
+  });
 }
 
 function mockMidnightCoreReads(handle: ReturnType<typeof createMockClient>) {
@@ -156,12 +195,6 @@ function expectCallsPinned(handle: ReturnType<typeof createMockClient>, blockNum
 }
 
 describe('Vault V2 Midnight adapter fetchers', () => {
-  beforeAll(() => {
-    registerCustomAddresses({
-      addresses: { [ChainId.BaseMainnet]: { midnightAdapterFactory: FACTORY } },
-    });
-  });
-
   test('fallback decodes adapter configuration and market face value', async () => {
     const handle = createMockClient(base);
     mockBlock(handle, BLOCK_NUMBER);
@@ -181,6 +214,7 @@ describe('Vault V2 Midnight adapter fetchers', () => {
       ['minNetBuyRate', 20n],
       ['maxNetSellRate', 0n],
       ['shortfallAllowance', 0n],
+      ['maxMarkets', 250n],
       ['durations', [30n, 60n]],
       ['marketIdsLength', 1n],
       ['durationAllocations', [40n, 50n]],
@@ -221,7 +255,56 @@ describe('Vault V2 Midnight adapter fetchers', () => {
       forceRemoved: false,
       minForceSellPrice: 15n,
     });
+    expect(adapter.marketData[MARKET_ID]?.minNetForceSellPrice).toBe(15n);
     expect(adapter.durationAllocations).toEqual([40n, 50n]);
+    expect(adapter.maxMarkets).toBe(250n);
+  });
+
+  test('behavior: fallback reads MAX_MARKETS when the adapter has no maxMarkets', async () => {
+    const handle = createMockClient(base);
+    mockBlock(handle, BLOCK_NUMBER);
+    mockAdapterReads(handle);
+    mockReadFailure(handle, {
+      address: ADDRESS,
+      abi: parseAbi(['function maxMarkets() view returns (uint256)']),
+      functionName: 'maxMarkets',
+    });
+    mockRead(handle, {
+      address: ADDRESS,
+      abi: midnightAdapterAbi,
+      functionName: 'MAX_MARKETS',
+      result: 250n,
+    });
+
+    const adapter = await fetchVaultV2MidnightAdapter(ADDRESS, handle.client, {
+      deployless: false,
+    });
+
+    expect(adapter.maxMarkets).toBe(250n);
+    expectCallsPinned(handle, BLOCK_NUMBER);
+  });
+
+  test('behavior: fallback keeps a maxMarkets of 0 without reading MAX_MARKETS', async () => {
+    const handle = createMockClient(base);
+    mockBlock(handle, BLOCK_NUMBER);
+    mockAdapterReads(handle);
+    mockRead(handle, {
+      address: ADDRESS,
+      abi: parseAbi(['function maxMarkets() view returns (uint256)']),
+      functionName: 'maxMarkets',
+      result: 0n,
+    });
+
+    const adapter = await fetchVaultV2MidnightAdapter(ADDRESS, handle.client, {
+      deployless: false,
+    });
+
+    const maxMarketsConstantSelector = toFunctionSelector('MAX_MARKETS()');
+    const calledSelectors = handle.request.mock.calls
+      .filter(([call]) => call.method === 'eth_call')
+      .map(([call]) => (call.params as readonly [{ readonly data?: Hex }])[0].data?.slice(0, 10));
+    expect(adapter.maxMarkets).toBe(0n);
+    expect(calledSelectors).not.toContain(maxMarketsConstantSelector);
   });
 
   test('base fetcher falls back to direct reads when the deployless call fails', async () => {
@@ -254,6 +337,7 @@ describe('Vault V2 Midnight adapter fetchers', () => {
       minNetBuyRate: 20n,
       maxNetSellRate: 0n,
       shortfallAllowance: 0n,
+      maxMarkets: 250n,
       enterGateFactory: '0x0000000000000000000000000000000000000000',
       durations: [30n],
       durationAllocations: [40n],
@@ -267,7 +351,7 @@ describe('Vault V2 Midnight adapter fetchers', () => {
             index: 14n,
             forceSellable: true,
             forceRemoved: false,
-            minForceSellPrice: 0n,
+            minNetForceSellPrice: 9n,
           },
           position: POSITION,
           lossFactor: 5n,
@@ -281,9 +365,12 @@ describe('Vault V2 Midnight adapter fetchers', () => {
     const baseHandle = createMockClient(base);
     mockDeploylessReads(baseHandle, [encodedResponse]);
 
-    await fetchVaultV2MidnightAdapter(ADDRESS, baseHandle.client, {
+    const adapter = await fetchVaultV2MidnightAdapter(ADDRESS, baseHandle.client, {
       blockNumber: BLOCK_NUMBER,
     });
+    expect(adapter.maxMarkets).toBe(250n);
+    expect(adapter.marketData[MARKET_ID]?.minNetForceSellPrice).toBe(9n);
+    expect(adapter.marketData[MARKET_ID]?.minForceSellPrice).toBe(9n);
 
     const baseDeploylessCalls = baseHandle.request.mock.calls.filter(([call]) => {
       if (call.method !== 'eth_call') return false;
@@ -323,7 +410,7 @@ describe('Vault V2 Midnight adapter fetchers', () => {
   });
 
   test('accrual fetcher requires a registered factory', async () => {
-    const handle = createMockClient(mainnet);
+    const handle = createMockClient(bsc);
     mockBlock(handle, BLOCK_NUMBER);
 
     await expect(
@@ -497,7 +584,7 @@ describe('Vault V2 Midnight adapter fetchers', () => {
   });
 
   test('requires a registered Midnight adapter factory', async () => {
-    const { client } = createMockClient(mainnet);
+    const { client } = createMockClient(bsc);
 
     await expect(
       fetchVaultV2MidnightAdapter(ADDRESS, client, { deployless: false }),
@@ -514,6 +601,7 @@ describe('Vault V2 Midnight adapter fetchers', () => {
       minNetBuyRate: 20n,
       maxNetSellRate: 0n,
       shortfallAllowance: 0n,
+      maxMarkets: 250n,
       enterGateFactory: '0x0000000000000000000000000000000000000000',
       durations: [30n],
       durationAllocations: [40n],
@@ -527,7 +615,7 @@ describe('Vault V2 Midnight adapter fetchers', () => {
             index: 14n,
             forceSellable: true,
             forceRemoved: false,
-            minForceSellPrice: 0n,
+            minNetForceSellPrice: 0n,
           },
         },
       ],
@@ -598,7 +686,7 @@ describe('Vault V2 Midnight adapter fetchers', () => {
             index: 14n,
             forceSellable: true,
             forceRemoved: false,
-            minForceSellPrice: 0n,
+            minNetForceSellPrice: 0n,
           },
         },
       ],
@@ -608,6 +696,7 @@ describe('Vault V2 Midnight adapter fetchers', () => {
       minNetBuyRate: 20n,
       maxNetSellRate: 0n,
       shortfallAllowance: 0n,
+      maxMarkets: 250n,
       enterGateFactory: '0x0000000000000000000000000000000000000000',
     });
     const markets = [
@@ -653,5 +742,44 @@ describe('Vault V2 Midnight adapter fetchers', () => {
     expect(
       [...midnightCoreReadAbi].sort((left, right) => left.name.localeCompare(right.name)),
     ).toEqual(source);
+  });
+  test('behavior: fetchVaultV2Adapter routes a registered-factory adapter to the Midnight fetcher', async () => {
+    const routedHandle = createMockClient(base);
+    mockBlock(routedHandle, BLOCK_NUMBER);
+    mockOtherAdapterFactoriesUnrecognized(routedHandle);
+    mockAdapterReads(routedHandle);
+
+    const directHandle = createMockClient(base);
+    mockBlock(directHandle, BLOCK_NUMBER);
+    mockAdapterReads(directHandle);
+
+    const [routed, direct] = await Promise.all([
+      fetchVaultV2Adapter(ADDRESS, routedHandle.client, { deployless: false }),
+      fetchVaultV2MidnightAdapter(ADDRESS, directHandle.client, { deployless: false }),
+    ]);
+
+    expect(routed).toBeInstanceOf(VaultV2MidnightAdapter);
+    expect(routed).toStrictEqual(direct);
+  });
+
+  test('behavior: fetchAccrualVaultV2Adapter routes a registered-factory adapter to the Midnight accrual fetcher', async () => {
+    const routedHandle = createMockClient(base);
+    mockBlock(routedHandle, BLOCK_NUMBER);
+    mockOtherAdapterFactoriesUnrecognized(routedHandle);
+    mockAdapterReads(routedHandle);
+    mockMidnightCoreReads(routedHandle);
+
+    const directHandle = createMockClient(base);
+    mockBlock(directHandle, BLOCK_NUMBER);
+    mockAdapterReads(directHandle);
+    mockMidnightCoreReads(directHandle);
+
+    const [routed, direct] = await Promise.all([
+      fetchAccrualVaultV2Adapter(ADDRESS, routedHandle.client, { deployless: false }),
+      fetchAccrualVaultV2MidnightAdapter(ADDRESS, directHandle.client, { deployless: false }),
+    ]);
+
+    expect(routed).toBeInstanceOf(AccrualVaultV2MidnightAdapter);
+    expect(routed).toStrictEqual(direct);
   });
 });

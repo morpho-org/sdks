@@ -13,6 +13,7 @@ import {
   type Address,
   decodeAbiParameters,
   decodeFunctionData,
+  encodeAbiParameters,
   getAddress,
   type Hex,
   maxUint128,
@@ -96,7 +97,7 @@ const params = {
 const decode = (data: Hex) => decodeFunctionData({ abi: midnightAdapterBundlesV1Abi, data });
 
 const decodeFunding = (data: Hex) =>
-  decodeAbiParameters([{ type: 'address' }, { type: 'bytes' }], data);
+  decodeAbiParameters([{ type: 'address' }, { type: 'bytes' }, { type: 'address' }], data);
 
 const fundings = {
   idle: { type: 'idle' },
@@ -189,12 +190,16 @@ describe('midnightAdapterBuy', () => {
           offer: { ...offer, market },
           ratifierData,
         })),
-        `0x${'00'.repeat(63)}40${'00'.repeat(32)}`,
+        `0x${'00'.repeat(63)}60${'00'.repeat(64)}`,
         7n,
         600n,
       ],
     });
-    expect(decodeFunding(decode(tx.data).args[5] as Hex)).toStrictEqual([zeroAddress, '0x']);
+    expect(decodeFunding(decode(tx.data).args[5] as Hex)).toStrictEqual([
+      zeroAddress,
+      '0x',
+      zeroAddress,
+    ]);
     expect(tx.action).toStrictEqual({
       type: 'midnightAdapterBuy',
       args: {
@@ -232,9 +237,17 @@ describe('midnightAdapterBuy', () => {
     "behavior: %s funding encodes the adapter's takerCallbackData",
     (type) => {
       const tx = midnightAdapterBuy({ ...params, funding: fundings[type] });
-      const [fundingAdapter, data] = decodeFunding(decode(tx.data).args[5] as Hex);
+      const takerCallbackData = decode(tx.data).args[5] as Hex;
+      const [fundingAdapter, data, boundContract] = decodeFunding(takerCallbackData);
       const expected = expectedFunding[type];
 
+      expect(takerCallbackData).toBe(
+        encodeAbiParameters(
+          [{ type: 'address' }, { type: 'bytes' }, { type: 'address' }],
+          [fundingAdapter, data, zeroAddress],
+        ),
+      );
+      expect(boundContract).toBe(zeroAddress);
       expect(fundingAdapter).toBe(expected.fundingAdapter);
       expect(decodeFundingData(type, data)).toStrictEqual(expected.data);
       expect(tx.action.args.funding).toStrictEqual(expected.args);

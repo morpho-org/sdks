@@ -47,7 +47,7 @@ Use [`@morpho-org/evm-simulation`](../evm-simulation) for execution-dependent ch
 - The encoded adapter must match `adapter`, be nonzero, and differ from `account`. The verifier checks the market's chain, Midnight deployment, collateral order, `market_id`, and loan token (`asset`).
 - With a units target, `amount` must match the encoded units and `max_assets` caps the loan assets the vault pays. With an assets target, `amount` must match the encoded assets and `min_units` sets a floor on the units bought. `{ unit: "all" }` is rejected. A `slippage` guard does not check the encoded bound; verify it independently before signing. Rate guards are unsupported.
 - Every fill must take a non-reduce-only borrow offer in the same market and `group` for a nonzero number of units, with a nonzero `receiverIfMakerIsSeller`, as the SDK builder requires. Makers must match `maker` if provided, or the first maker otherwise, and cannot be the caller, the adapter, or the vault. An empty offer list is accepted.
-- `takerCallbackData` must be the canonical `abi.encode(fundingAdapter, fundingData)` of the requested `funding`:
+- `takerCallbackData` must be the canonical `abi.encode(fundingAdapter, fundingData, boundContract)` of the requested `funding`, with `boundContract` the zero address as the SDK builder encodes it; any other `boundContract` throws `CalldataUnsupportedError`:
 
   | `funding.type`             | `fundingAdapter`      | `fundingData`                                     |
   | -------------------------- | --------------------- | ------------------------------------------------- |

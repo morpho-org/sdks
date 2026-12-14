@@ -31,8 +31,8 @@ import {
   toSimulationLimits,
 } from '../../src/index.js';
 import {
+  forkSimulationClient,
   simulateOrThrow,
-  simulationClientFor,
   unwrapReport,
 } from '../../src/test-helpers/index.js';
 import { seededMarketData, seededVaultData } from '../setup.js';
@@ -62,8 +62,7 @@ const blueBorrowScenario: E2eScenario = {
   requires: ['blue', 'adaptiveCurveIrm', 'bundles.blueBundlesV1'],
 };
 const assets = parseEther('1');
-const configFor = (client: AnvilTestClient<Chain>) =>
-  simulationClientFor(client.transport.url, client.chain);
+const configFor = (client: AnvilTestClient<Chain>) => forkSimulationClient(client, client.chain);
 const diffOf = (
   result: SimulationResult,
   params: { readonly account: Address; readonly token: Address },

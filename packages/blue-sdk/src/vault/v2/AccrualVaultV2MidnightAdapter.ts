@@ -4,7 +4,11 @@ import type { IAccrualVaultV2Adapter } from './VaultV2Adapter.js';
 
 import { MathLib } from '../../math/index.js';
 import { CapacityLimitReason } from '../../utils.js';
-import { type IVaultV2MidnightAdapter, VaultV2MidnightAdapter } from './VaultV2MidnightAdapter.js';
+import {
+  type IVaultV2MidnightAdapter,
+  type IVaultV2MidnightAdapterInput,
+  VaultV2MidnightAdapter,
+} from './VaultV2MidnightAdapter.js';
 import {
   type IVaultV2MidnightAdapterAccrualMarket,
   type VaultV2MidnightAdapterAccrualMarket,
@@ -32,13 +36,13 @@ export interface IAccrualVaultV2MidnightAdapter
  * ```ts
  * import {
  *   AccrualVaultV2MidnightAdapter,
- *   type IVaultV2MidnightAdapter,
+ *   type IVaultV2MidnightAdapterInput,
  * } from "@morpho-org/blue-sdk";
  *
  * const address = "0x0000000000000000000000000000000000000001";
  * const marketId =
  *   "0x0000000000000000000000000000000000000000000000000000000000000001";
- * const adapter: IVaultV2MidnightAdapter = {
+ * const adapter: IVaultV2MidnightAdapterInput = {
  *   type: "VaultV2MidnightAdapter",
  *   address,
  *   parentVault: address,
@@ -54,7 +58,7 @@ export interface IAccrualVaultV2MidnightAdapter
  *       index: 0n,
  *       forceSellable: false,
  *       forceRemoved: false,
- *       minForceSellPrice: 0n,
+ *       minNetForceSellPrice: 0n,
  *     },
  *   },
  *   durations: [],
@@ -104,6 +108,7 @@ export class AccrualVaultV2MidnightAdapter
    * @param adapter - Midnight adapter state, including held market ids and stored market data.
    * @param markets - One position and loss-factor snapshot for each held market id.
    * @param lastUpdate - Block timestamp in Unix seconds at which `markets` positions and `marketData` were read.
+   * @throws {VaultV2Errors.MissingMidnightMinNetForceSellPrice} when an `adapter.marketData` row has neither `minNetForceSellPrice` nor `minForceSellPrice`.
    * @throws {InvalidVaultV2MidnightAdapterMarketsError} when market ids, market data, and positions do not correspond one-to-one.
    */
   constructor({
@@ -111,7 +116,7 @@ export class AccrualVaultV2MidnightAdapter
     markets,
     lastUpdate,
   }: {
-    readonly adapter: IVaultV2MidnightAdapter;
+    readonly adapter: IVaultV2MidnightAdapterInput;
     readonly markets: readonly IVaultV2MidnightAdapterAccrualMarket[];
     readonly lastUpdate: BigIntish;
   }) {
@@ -147,13 +152,13 @@ export class AccrualVaultV2MidnightAdapter
    * ```ts
    * import {
    *   AccrualVaultV2MidnightAdapter,
-   *   type IVaultV2MidnightAdapter,
+   *   type IVaultV2MidnightAdapterInput,
    * } from "@morpho-org/blue-sdk";
    *
    * const address = "0x0000000000000000000000000000000000000001";
    * const marketId =
    *   "0x0000000000000000000000000000000000000000000000000000000000000001";
-   * const adapter: IVaultV2MidnightAdapter = {
+   * const adapter: IVaultV2MidnightAdapterInput = {
    *   type: "VaultV2MidnightAdapter",
    *   address,
    *   parentVault: address,
@@ -169,7 +174,7 @@ export class AccrualVaultV2MidnightAdapter
    *       index: 0n,
    *       forceSellable: false,
    *       forceRemoved: false,
-   *       minForceSellPrice: 0n,
+   *       minNetForceSellPrice: 0n,
    *     },
    *   },
    *   durations: [],
@@ -220,13 +225,13 @@ export class AccrualVaultV2MidnightAdapter
    * ```ts
    * import {
    *   AccrualVaultV2MidnightAdapter,
-   *   type IVaultV2MidnightAdapter,
+   *   type IVaultV2MidnightAdapterInput,
    * } from "@morpho-org/blue-sdk";
    *
    * const address = "0x0000000000000000000000000000000000000001";
    * const marketId =
    *   "0x0000000000000000000000000000000000000000000000000000000000000001";
-   * const adapter: IVaultV2MidnightAdapter = {
+   * const adapter: IVaultV2MidnightAdapterInput = {
    *   type: "VaultV2MidnightAdapter",
    *   address,
    *   parentVault: address,
@@ -242,7 +247,7 @@ export class AccrualVaultV2MidnightAdapter
    *       index: 0n,
    *       forceSellable: false,
    *       forceRemoved: false,
-   *       minForceSellPrice: 0n,
+   *       minNetForceSellPrice: 0n,
    *     },
    *   },
    *   durations: [],
@@ -319,7 +324,7 @@ export class AccrualVaultV2MidnightAdapter
    *         index: 0n,
    *         forceSellable: false,
    *         forceRemoved: false,
-   *         minForceSellPrice: 0n,
+   *         minNetForceSellPrice: 0n,
    *       },
    *     },
    *     durations: [],
@@ -388,7 +393,7 @@ export class AccrualVaultV2MidnightAdapter
    *         index: 0n,
    *         forceSellable: false,
    *         forceRemoved: false,
-   *         minForceSellPrice: 0n,
+   *         minNetForceSellPrice: 0n,
    *       },
    *     },
    *     durations: [],

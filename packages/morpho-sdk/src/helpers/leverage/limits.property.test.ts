@@ -38,6 +38,7 @@ const scenario = fc
       860_000_000_000_000_000n,
       945_000_000_000_000_000n,
       965_000_000_000_000_000n,
+      980_000_000_000_000_000n,
     ),
     collateralUnits: fc.bigInt({ min: 1n, max: 10_000n }),
     slippageBps: fc.bigInt({ min: 0n, max: 100n }),

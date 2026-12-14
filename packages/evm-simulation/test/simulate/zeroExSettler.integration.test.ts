@@ -5,7 +5,7 @@ import {
   zeroExSettlerRegistryAbi,
 } from '@morpho-org/morpho-sdk/abis';
 import { markets } from '@morpho-org/morpho-test';
-import { type AnvilTestClient, BASE_FORK_BLOCK, getErpcForkUrl } from '@morpho-org/test';
+import { type AnvilTestClient, BASE_LEVERAGE_FORK_BLOCK, getErpcForkUrl } from '@morpho-org/test';
 import { createViemTest } from '@morpho-org/test/vitest';
 import { type Address, encodeFunctionData, type Hex, isAddressEqual, numberToHex, pad } from 'viem';
 import { base } from 'viem/chains';
@@ -30,7 +30,7 @@ import {
 const test = createViemTest(base, {
   forkUrl: getErpcForkUrl(base.id, process.env.ERPC_SECRET),
   chainId: base.id,
-  forkBlockNumber: BASE_FORK_BLOCK,
+  forkBlockNumber: BASE_LEVERAGE_FORK_BLOCK,
 }).extend<{ client: AnvilTestClient<typeof base> }>({
   client: async ({ client }, use) => {
     await client.setCode({ address: client.account.address, bytecode: '0x' });
@@ -44,13 +44,13 @@ const test = createViemTest(base, {
 });
 
 /**
- * Registry storage of the taker-submitted feature (2) at `BASE_FORK_BLOCK`, found with `eth_createAccessList` on
+ * Registry storage of the taker-submitted feature (2) at `BASE_LEVERAGE_FORK_BLOCK`, found with `eth_createAccessList` on
  * `ownerOf(2)` and `prev(2)`: the low 128 bits of `FEATURE_SLOT` hold the current deployment nonce (0 = paused),
  * and `prev(2)` reads the nonce stored at `FEATURE_SLOT + 1 + nonce`. The Settler of a nonce is a CREATE3
  * address, so changing the nonce rotates `ownerOf(2)`.
  */
 const FEATURE_SLOT = 0x24280742a05a11e9eb6e463dd88f5b0c4ed7130dc3dfa5228e250dab4cccc9b3n;
-const FORK_NONCE = 0x16n;
+const FORK_NONCE = 0x17n;
 
 const word = (value: bigint): Hex => pad(numberToHex(value), { size: 32 });
 

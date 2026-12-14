@@ -280,20 +280,14 @@ describe('addressesRegistry', () => {
     );
   });
 
-  test('behavior: does not ship a Base Midnight adapter factory', () => {
-    expect(() => getChainAddress(ChainId.BaseMainnet, 'midnightAdapterFactory')).toThrow(
-      UnknownAddressError,
-    );
-    expect(deployments[ChainId.BaseMainnet]).not.toHaveProperty('midnightAdapterFactory');
+  test.each([
+    ['midnightAdapterFactory', '0x5ed176dcB65921A99F3b3883B14B7b1d3289cBf3', 69_114_102n],
+    ['midnightAdapterRateRatifierV1', '0x9De10D6c9B4896B2919460F546Aa215d40c34960', 69_114_852n],
+    ['midnightAdapterPriceRatifierV1', '0x042EcA433B13FfA64Fc526175a1636293f7cDA94', 69_114_954n],
+  ] as const)('behavior: exposes the Base deployment for %s', (label, address, block) => {
+    expect(getChainAddress(ChainId.BaseMainnet, label)).toBe(address);
+    expect(deployments[ChainId.BaseMainnet][label]).toBe(block);
   });
-
-  test.each(['midnightAdapterRateRatifierV1', 'midnightAdapterPriceRatifierV1'] as const)(
-    'behavior: does not ship a Base deployment for %s',
-    (label) => {
-      expect(() => getChainAddress(ChainId.BaseMainnet, label)).toThrow(UnknownAddressError);
-      expect(deployments[ChainId.BaseMainnet]).not.toHaveProperty(label);
-    },
-  );
 
   test.each([
     {

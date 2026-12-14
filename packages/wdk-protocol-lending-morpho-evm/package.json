@@ -1,6 +1,6 @@
 {
   "name": "@morpho-org/wdk-protocol-lending-morpho-evm",
-  "version": "4.7.2",
+  "version": "4.7.3",
   "description": "A WDK lending module that lets EVM wallet accounts interact with Morpho vaults and markets through @morpho-org/morpho-sdk.",
   "keywords": [
     "erc-4337",
@@ -75,7 +75,7 @@
   "devDependencies": {
     "@morpho-org/test": "workspace:^",
     "typescript": "catalog:",
-    "viem": "^2.55.10",
+    "viem": "^2.57.16",
     "vitest": "catalog:"
   },
   "peerDependencies": {

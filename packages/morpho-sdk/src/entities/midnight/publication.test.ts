@@ -488,7 +488,7 @@ describe('fetchMidnightMakerOfferStates', () => {
     const tree = priceTree(uncreatedOffer, createdOffer);
     const uncreatedMarketId = MarketUtils.toId(twoCollateralMarket);
     const handle = createMockClient(chain);
-    if (chain.id !== base.id) expect(chain.contracts?.multicall3).toBeUndefined();
+    if (chain.id === tempo.id) expect(chain.contracts).not.toHaveProperty('multicall3');
     const block = {
       baseFeePerGas: '0x0',
       difficulty: '0x0',

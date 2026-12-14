@@ -10,11 +10,14 @@ import {
   type RequirementSignature,
 } from '../../src/index.js';
 
-export const blueBundlesV1Test = createViemTest(mainnet, {
-  forkUrl: getErpcForkUrl(mainnet.id, process.env.ERPC_SECRET),
-  chainId: mainnet.id,
-  forkBlockNumber: MAINNET_FORK_BLOCK,
-}).extend<{ client: AnvilTestClient<typeof mainnet> }>({
+export const blueBundlesV1Test: ReturnType<typeof createViemTest<typeof mainnet>> = createViemTest(
+  mainnet,
+  {
+    forkUrl: getErpcForkUrl(mainnet.id, process.env.ERPC_SECRET),
+    chainId: mainnet.id,
+    forkBlockNumber: MAINNET_FORK_BLOCK,
+  },
+).extend<{ client: AnvilTestClient<typeof mainnet> }>({
   client: async ({ client }, use) => {
     await client.setCode({ address: client.account.address, bytecode: '0x' });
     await use(client);

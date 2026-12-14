@@ -1,9 +1,11 @@
 import type { Address, BigIntish, Hash } from '../../types.js';
 
+import { VaultV2Errors } from '../../errors.js';
 import { type IVaultV2Adapter, VaultV2Adapter } from './VaultV2Adapter.js';
 import {
   type IVaultV2MidnightAdapterMarket,
   type IVaultV2MidnightAdapterMarketData,
+  type IVaultV2MidnightAdapterMarketDataInput,
   type VaultV2MidnightAdapterMarketData,
   VaultV2MidnightAdapterUtils,
 } from './VaultV2MidnightAdapterUtils.js';
@@ -16,7 +18,7 @@ export interface IVaultV2MidnightAdapter extends Omit<IVaultV2Adapter, 'adapterI
   readonly asset: Address;
   /** Midnight contract address. */
   readonly midnight: Address;
-  /** Midnight market ids the adapter holds positions in (at most 250). */
+  /** Midnight market ids the adapter holds positions in (at most `maxMarkets`). */
   readonly marketIds: readonly Hash[];
   /** Stored per-market data keyed by Midnight market id: `netCredit` in asset units, `netRate` WAD-scaled per second, `maturity` as a Unix timestamp in seconds. */
   readonly marketData: Readonly<Record<Hash, IVaultV2MidnightAdapterMarketData>>;
@@ -34,6 +36,14 @@ export interface IVaultV2MidnightAdapter extends Omit<IVaultV2Adapter, 'adapterI
   readonly maxNetSellRate: BigIntish;
   /** Total shortfall, in asset units, that sales can still incur; ignored for `forceSellable` markets. */
   readonly shortfallAllowance: BigIntish;
+  /** Maximum number of distinct markets the adapter can hold, at most 256; a buy entering a new market reverts with `TooManyMarkets` once `marketIds` reaches it. Starts at 0 on a new adapter. Optional for snapshots that do not read it. */
+  readonly maxMarkets?: BigIntish;
+}
+
+/** Input accepted by the `VaultV2MidnightAdapter` constructor: {@link IVaultV2MidnightAdapter} whose market data may name the force-sell price floor `minNetForceSellPrice` or the deprecated `minForceSellPrice`. */
+export interface IVaultV2MidnightAdapterInput extends Omit<IVaultV2MidnightAdapter, 'marketData'> {
+  /** Stored per-market data keyed by Midnight market id: `netCredit` in asset units, `netRate` WAD-scaled per second, `maturity` as a Unix timestamp in seconds. */
+  readonly marketData: Readonly<Record<Hash, IVaultV2MidnightAdapterMarketDataInput>>;
 }
 
 /**
@@ -48,7 +58,7 @@ export class VaultV2MidnightAdapter extends VaultV2Adapter implements IVaultV2Mi
   public readonly asset: Address;
   /** Midnight contract address. */
   public readonly midnight: Address;
-  /** Midnight market ids the adapter holds positions in (at most 250). */
+  /** Midnight market ids the adapter holds positions in (at most `maxMarkets`). */
   public readonly marketIds: readonly Hash[];
   /** Stored per-market data keyed by Midnight market id: `netCredit` in asset units, `netRate` WAD-scaled per second, `maturity` as a Unix timestamp in seconds. */
   public readonly marketData: Readonly<Record<Hash, VaultV2MidnightAdapterMarketData>>;
@@ -66,6 +76,8 @@ export class VaultV2MidnightAdapter extends VaultV2Adapter implements IVaultV2Mi
   public readonly maxNetSellRate: bigint;
   /** Total shortfall, in asset units, that sales can still incur; ignored for `forceSellable` markets. */
   public readonly shortfallAllowance: bigint;
+  /** Maximum number of distinct markets the adapter can hold, at most 256; a buy entering a new market reverts with `TooManyMarkets` once `marketIds` reaches it. `undefined` when the snapshot was built without it. */
+  public readonly maxMarkets?: bigint;
 
   /**
    * Returns the adapter allocation-cap id.
@@ -156,6 +168,13 @@ export class VaultV2MidnightAdapter extends VaultV2Adapter implements IVaultV2Mi
     return VaultV2MidnightAdapterUtils.durationCapId(address, duration);
   }
 
+  /**
+   * Creates a Midnight adapter, normalizing `BigIntish` fields to `bigint` and each market-data row's force-sell price
+   * floor from `minNetForceSellPrice`, or the deprecated `minForceSellPrice` when it is absent.
+   *
+   * @param adapter - Midnight adapter state; see {@link IVaultV2MidnightAdapterInput}.
+   * @throws {VaultV2Errors.MissingMidnightMinNetForceSellPrice} when a `marketData` row has neither `minNetForceSellPrice` nor `minForceSellPrice`.
+   */
   constructor({
     address,
     parentVault,
@@ -171,7 +190,8 @@ export class VaultV2MidnightAdapter extends VaultV2Adapter implements IVaultV2Mi
     minNetBuyRate,
     maxNetSellRate,
     shortfallAllowance,
-  }: IVaultV2MidnightAdapter) {
+    maxMarkets,
+  }: IVaultV2MidnightAdapterInput) {
     super({
       type: 'VaultV2MidnightAdapter',
       address,
@@ -183,18 +203,30 @@ export class VaultV2MidnightAdapter extends VaultV2Adapter implements IVaultV2Mi
     this.midnight = midnight;
     this.marketIds = [...marketIds];
     this.marketData = Object.fromEntries(
-      Object.entries(marketData).map(([id, data]) => [
-        id,
-        {
+      Object.entries(marketData).map(([id, data]) => {
+        const minNetForceSellPrice = data.minNetForceSellPrice ?? data.minForceSellPrice;
+        if (minNetForceSellPrice == null) {
+          throw new VaultV2Errors.MissingMidnightMinNetForceSellPrice(id as Hash);
+        }
+        const row: VaultV2MidnightAdapterMarketData = {
           netCredit: BigInt(data.netCredit),
           netRate: BigInt(data.netRate),
           maturity: BigInt(data.maturity),
           index: BigInt(data.index),
           forceSellable: data.forceSellable,
           forceRemoved: data.forceRemoved,
-          minForceSellPrice: BigInt(data.minForceSellPrice),
-        },
-      ]),
+          minForceSellPrice: BigInt(minNetForceSellPrice),
+        };
+        // Non-enumerable until the deprecated name is removed: a spread copy then carries only
+        // `minForceSellPrice`, so overriding that name alone on the copy still sets the price.
+        return [
+          id,
+          Object.defineProperty(row, 'minNetForceSellPrice', {
+            value: BigInt(minNetForceSellPrice),
+            enumerable: false,
+          }),
+        ];
+      }),
     );
     this.durations = durations.map(BigInt);
     this.durationAllocations = durationAllocations.map(BigInt);
@@ -203,6 +235,9 @@ export class VaultV2MidnightAdapter extends VaultV2Adapter implements IVaultV2Mi
     this.minNetBuyRate = BigInt(minNetBuyRate);
     this.maxNetSellRate = BigInt(maxNetSellRate);
     this.shortfallAllowance = BigInt(shortfallAllowance);
+    if (maxMarkets != null) {
+      this.maxMarkets = BigInt(maxMarkets);
+    }
   }
 
   /**

@@ -28,7 +28,7 @@ import {
   toSimulationAuthorizations,
   toSimulationLimits,
 } from '../../src/index.js';
-import { simulationClientFor, unwrapReport } from '../../src/test-helpers/index.js';
+import { forkSimulationClient, unwrapReport } from '../../src/test-helpers/index.js';
 
 /** A tracked balance delta that differs from simulation, or has no measurement. */
 export interface E2eSimulationMismatch {
@@ -165,7 +165,6 @@ export const sendE2eSimulated = async (
   expect(params.tokens.length).toBeGreaterThan(0);
   expect(params.wallets.some((wallet) => isAddressEqual(wallet, params.account))).toBe(true);
   const { tx, transactions, requirements } = await prepareE2eTransactions(client, params);
-  expect(client.transport.url).toBeDefined();
   const blockNumber = await client.getBlockNumber({ cacheTime: 0 });
   const limits =
     params.limits === 'none'
@@ -182,7 +181,7 @@ export const sendE2eSimulated = async (
     : [];
   const previewReport = params.preview
     ? await simulate(
-        simulationClientFor(client.transport.url, client.chain),
+        forkSimulationClient(client, client.chain),
         {
           blockNumber,
           mode: 'preview',
@@ -250,7 +249,7 @@ export const sendE2eSimulated = async (
     });
   }
   const report = await simulate(
-    simulationClientFor(client.transport.url, client.chain),
+    forkSimulationClient(client, client.chain),
     {
       blockNumber,
       transactions,

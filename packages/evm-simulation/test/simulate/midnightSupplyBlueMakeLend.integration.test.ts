@@ -36,7 +36,11 @@ import {
   toSimulationLimits,
   UnexpectedMorphoAuthorizationError,
 } from '../../src/index.js';
-import { simulateOrThrowFirst, simulationClientFor } from '../../src/test-helpers/index.js';
+import {
+  type FixtureClient,
+  forkSimulationClient,
+  simulateOrThrowFirst,
+} from '../../src/test-helpers/index.js';
 import { seededMarketData } from '../setup.js';
 
 const test = createViemTest(base, {
@@ -253,8 +257,7 @@ const asTransaction = (from: Address, tx: ParkingTransaction) => ({
   value: tx.value,
 });
 
-const configFor = (client: { transport: { url?: string } }) =>
-  simulationClientFor(client.transport.url, base);
+const configFor = (client: FixtureClient) => forkSimulationClient(client, base);
 
 const measureSupplySharesDeltas = async (
   client: AnvilTestClient<typeof base>,

@@ -89,7 +89,7 @@
     "@morpho-org/morpho-ts": "workspace:^",
     "@morpho-org/test": "workspace:^",
     "typescript": "catalog:",
-    "viem": "^2.55.10"
+    "viem": "^2.57.16"
   },
   "peerDependencies": {
     "@morpho-org/blue-sdk": "^6.0.0 || ^7.0.0 || ^8.0.0 || ^8.5.0-0 || ^8.6.0-0",

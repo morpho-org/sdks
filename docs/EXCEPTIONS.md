@@ -52,6 +52,14 @@ baselines remain in `.github/workflows/AGENTS.md`.
 - **Approved in:** PR #893, with maintainer approval from Foulques (GitHub @Foulks-Plb).
 - **Remove when:** The three-month Phase 4 wait has elapsed, so the source removal no longer relies on this waiver.
 
+## WDK lending module deprecation window
+
+- **Waives:** The three-month source-removal wait in Phase 4 of [ADR-2026-05-13-sdk-package-deprecation-lifecycle](./adrs/ADR-2026-05-13-sdk-package-deprecation-lifecycle.md) and, solely for this deprecation-notice patch release, the root [§7 rule against changesets for non-API documentation-only changes](../AGENTS.md#7-releases--versioning).
+- **Scope:** Removal of `packages/wdk-protocol-lending-morpho-evm`, the source of `@morpho-org/wdk-protocol-lending-morpho-evm`, covering all versions of this package published before source removal, including prereleases. The changeset waiver applies only to `.changeset/deprecate-wdk-lending-module.md`. No other package removal or release inherits this exception.
+- **Why:** Recent npm downloads suggest limited adoption, and no other SDK workspace package depends on the adapter. Source removal is planned no earlier than **2027-01-11** (at least one month after the npm deprecation notice covers all published versions). The one-time patch release publishes the updated README to npm and syncs it to `morpho-org/sdks`. Published versions must stay on npm.
+- **Approved in:** Foulques Pellabeuf’s December 11, 2026 WDK deprecation announcement in the SDKs channel.
+- **Remove when:** The three-month Phase 4 wait has elapsed, so the source removal no longer relies on this waiver.
+
 ## Experimental TransactionPlan APIs
 
 - **Waives:** The major-bump and deprecation-step requirements of root [§7 releases and versioning](../AGENTS.md#7-releases--versioning), for the beta scope defined by [ADR-2026-11-04-transaction-plan-format](./adrs/ADR-2026-11-04-transaction-plan-format.md).

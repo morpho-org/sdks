@@ -565,3 +565,62 @@ export class MidnightAdapterInsufficientIdleError extends Error {
     this.chainId = chainId;
   }
 }
+
+/**
+ * Thrown by `MorphoVaultV2MidnightAdapter` when a buy enters a market the adapter does not hold while it already holds
+ * `maxMarkets` markets. The adapter's `onBuy` reverts with `TooManyMarkets` in that case; a new adapter starts with
+ * `maxMarkets = 0`, so every buy reverts until the curator raises it with `increaseMaxMarkets`.
+ *
+ * **Unaudited:** the MidnightAdapterBundlesV1 contract this error guards has not been audited.
+ *
+ * @example
+ * ```ts
+ * import { MidnightAdapterTooManyMarketsError, type MorphoVaultV2MidnightAdapter } from "@morpho-org/morpho-sdk/unaudited";
+ *
+ * declare const entity: MorphoVaultV2MidnightAdapter;
+ * declare const params: Parameters<MorphoVaultV2MidnightAdapter["buy"]>[0];
+ * try {
+ *   await entity.buy(params).getRequirements();
+ * } catch (error) {
+ *   if (error instanceof MidnightAdapterTooManyMarketsError) console.error(error.markets, error.maxMarkets);
+ * }
+ * ```
+ */
+export class MidnightAdapterTooManyMarketsError extends Error {
+  /** MidnightAdapter that would enter the market. */
+  public readonly adapter: Address;
+  /** Id of the order's market, which the adapter does not hold. */
+  public readonly marketId: Hex;
+  /** Number of markets the adapter holds: `marketIdsLength()`. */
+  public readonly markets: bigint;
+  /** Adapter's `maxMarkets()`. */
+  public readonly maxMarkets: bigint;
+  /** Chain the adapter was read on. */
+  public readonly chainId: number;
+
+  /**
+   * @param params.adapter - MidnightAdapter that would enter the market.
+   * @param params.marketId - Id of the order's market, which the adapter does not hold.
+   * @param params.markets - Number of markets the adapter holds.
+   * @param params.maxMarkets - Adapter's `maxMarkets()`.
+   * @param params.chainId - Chain the adapter was read on.
+   */
+  public constructor(params: {
+    readonly adapter: Address;
+    readonly marketId: Hex;
+    readonly markets: bigint;
+    readonly maxMarkets: bigint;
+    readonly chainId: number;
+  }) {
+    const { adapter, marketId, markets, maxMarkets, chainId } = params;
+    super(
+      `MidnightAdapter "${adapter}" holds ${markets} markets on chain "${chainId}", at its maxMarkets of ${maxMarkets}, so a buy entering market "${marketId}" reverts with TooManyMarkets. Buy in a market the adapter already holds, or have the curator raise maxMarkets with increaseMaxMarkets.`,
+    );
+    this.name = 'MidnightAdapterTooManyMarketsError';
+    this.adapter = adapter;
+    this.marketId = marketId;
+    this.markets = markets;
+    this.maxMarkets = maxMarkets;
+    this.chainId = chainId;
+  }
+}

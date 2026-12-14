@@ -1,6 +1,6 @@
 {
   "name": "@morpho-org/blue-sdk",
-  "version": "8.6.0",
+  "version": "8.7.0",
   "description": "Framework-agnostic package that defines Morpho-related entity classes (such as `Market`, `Token`, `Vault`).",
   "homepage": "https://github.com/morpho-org/sdks",
   "bugs": {
@@ -47,7 +47,7 @@
     "@morpho-org/morpho-ts": "workspace:^",
     "@morpho-org/test": "workspace:^",
     "typescript": "catalog:",
-    "viem": "2.55.10",
+    "viem": "2.57.16",
     "vitest": "catalog:"
   },
   "peerDependencies": {

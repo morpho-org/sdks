@@ -36,7 +36,7 @@ import {
   simulate,
   toSimulationAuthorizations,
 } from '../../src/index.js';
-import { simulateOrThrowFirst, simulationClientFor } from '../../src/test-helpers/index.js';
+import { forkSimulationClient, simulateOrThrowFirst } from '../../src/test-helpers/index.js';
 import { seededMarketData, seededVaultData } from '../setup.js';
 
 const test = createViemTest(mainnet, {
@@ -132,7 +132,7 @@ async function check(
       },
     ],
   };
-  const config = simulationClientFor(client.transport.url, mainnet);
+  const config = forkSimulationClient(client, mainnet);
   const result = await simulateOrThrowFirst(config, {
     ...params,
     limits: { operations: [operation] },
@@ -344,7 +344,7 @@ test('same-token combined Blue operations derive net wallets, including on-behal
       args: [params, 25_000_000n, 0n, account, userAddress],
     }),
   ].map((data) => ({ from: userAddress, to: blue, data }));
-  const config = simulationClientFor(client.transport.url, mainnet);
+  const config = forkSimulationClient(client, mainnet);
   await expect(
     simulateOrThrowFirst(config, {
       transactions: onBehalfBorrow,
@@ -451,7 +451,7 @@ test('full and share-mode Blue repayments derive from live debt', async ({ clien
         },
       ],
     };
-    const config = simulationClientFor(client.transport.url, mainnet);
+    const config = forkSimulationClient(client, mainnet);
     const operation: InputOperationLimit = {
       type: 'blueRepayWithdrawCollateral',
       marketId: marketParams.id,
@@ -498,7 +498,7 @@ test('full and share-mode Blue repayments derive from live debt', async ({ clien
     repayShares: maxUint256,
   });
   const tx = full.buildTx();
-  const result = await simulateOrThrowFirst(simulationClientFor(client.transport.url, mainnet), {
+  const result = await simulateOrThrowFirst(forkSimulationClient(client, mainnet), {
     mode: 'preview',
     authorizations: toSimulationAuthorizations({
       owner: userAddress,
@@ -668,7 +668,7 @@ test('all Blue input-derived operations round-trip; amount and subject mismatche
       },
     ],
   };
-  const config = simulationClientFor(client.transport.url, mainnet);
+  const config = forkSimulationClient(client, mainnet);
   expectPositionWarningAndLimitViolation(
     await simulate(
       config,
@@ -785,7 +785,7 @@ test('native input aliases verify real SDK wrapping and reject mismatched amount
       deadline: maxUint256,
     });
   const tx = action.buildTx();
-  const config = simulationClientFor(client.transport.url, mainnet);
+  const config = forkSimulationClient(client, mainnet);
   const params = {
     mode: 'preview' as const,
     authorizations: toSimulationAuthorizations({
@@ -945,7 +945,7 @@ test('borrows and withdrawals split across same-token markets fail while honest 
         await Promise.all(actions.map((action) => action.getRequirements()))
       ).flat();
       const report = await simulate(
-        simulationClientFor(client.transport.url, mainnet),
+        forkSimulationClient(client, mainnet),
         {
           mode: 'preview',
           authorizations: toSimulationAuthorizations({
@@ -1073,7 +1073,7 @@ test('assets-mode migration rejects a different V1 source vault', async ({ clien
     }),
     transactions: [{ from: userAddress, to: tx.to, data: tx.data, value: tx.value }],
   };
-  const config = simulationClientFor(client.transport.url, mainnet);
+  const config = forkSimulationClient(client, mainnet);
   const operation: InputOperationLimit = {
     type: 'vaultV1MigrateToV2',
     sourceVault: actualSource,
@@ -1296,7 +1296,7 @@ test('migration into a target holding the source fails closed on any adverse con
     authorizations,
     transactions: [{ from: userAddress, to: tx.to, data: tx.data, value: tx.value }],
   };
-  const config = simulationClientFor(client.transport.url, mainnet);
+  const config = forkSimulationClient(client, mainnet);
   const operation: InputOperationLimit = {
     type: 'vaultV1MigrateToV2',
     sourceVault: V1,
@@ -1500,7 +1500,7 @@ test('allocator penalties precede referral fees; undeclared charges fail', async
       }),
       transactions: [{ from: userAddress, to: tx.to, data: tx.data, value: tx.value }],
     };
-    const config = simulationClientFor(client.transport.url, mainnet);
+    const config = forkSimulationClient(client, mainnet);
     const operation: InputOperationLimit = {
       type: 'blueBorrow',
       marketId: marketParams.id,

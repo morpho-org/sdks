@@ -47,10 +47,13 @@ import {
   computeLeverageOracleDeviation,
   ExcessiveSlippageToleranceError,
   fetchZeroExQuote,
+  getExecutionMaxLtv,
+  getSafeLtv,
   LEVERAGE_DEADLINE_WINDOW,
   LEVERAGE_MAX_ORACLE_DEVIATION,
   LeverageOraclePriceDeviationError,
   LeverageSlippageAboveLimitError,
+  LeverageWorstFillLtvError,
   leverageDeadline,
   MAX_SLIPPAGE_TOLERANCE,
   morphoViemExtension,
@@ -74,6 +77,7 @@ import {
   zeroExRegistryRecording,
 } from '../../fixtures/zeroExRegistryQuotes.js';
 import { liveBaseForkBlock } from '../../helpers/liveBaseFork.js';
+import { setUpLltvMarket } from '../../helpers/lltvMarket.js';
 import {
   shipZeroExLeverageBundle,
   unshipZeroExLeverageBundle,
@@ -287,6 +291,7 @@ const expectLeverRevert = async (
     errorName,
     reason,
     beforeRevert,
+    params = marketParams,
   }: {
     readonly requirements: readonly {
       readonly to: Address;
@@ -296,11 +301,12 @@ const expectLeverRevert = async (
     readonly errorName?: string;
     readonly reason?: string;
     readonly beforeRevert?: () => Promise<void>;
+    readonly params?: MarketParams;
   },
 ) => {
   await sendInNextBlockAs(client, { from: user, txs: requirements });
   await beforeRevert?.();
-  const before = await readLeverState(client);
+  const before = await readLeverState(client, params);
   const { functionName, args } = decodeFunctionData({
     abi: zeroExLeverageBundlesV1Abi,
     data,
@@ -337,7 +343,7 @@ const expectLeverRevert = async (
   });
   await client.mine({ blocks: 1 });
   expect((await client.getTransactionReceipt({ hash })).status).toBe('reverted');
-  expect(await readLeverState(client)).toEqual(before);
+  expect(await readLeverState(client, params)).toEqual(before);
 };
 
 const oracleAbi = parseAbi(['function price() view returns (uint256)']);
@@ -518,6 +524,15 @@ const userDebt = async (client: AnvilTestClient, params = marketParams) => {
     args: [params.id],
   });
   return SharesMath.toAssets(borrowShares, totalBorrowAssets, totalBorrowShares, 'Up');
+};
+
+/** Whether building the Lever throws, and what. */
+const buildError = (build: () => unknown): unknown => {
+  try {
+    build();
+  } catch (caught) {
+    return caught;
+  }
 };
 
 /** Grants the requirements and sends `tx` in one block, then returns the decoded Blue and ERC20 logs of `tx`. */
@@ -1690,6 +1705,162 @@ describe.sequential('MorphoBlue.lever round trip through 0x on Base and Ethereum
   );
 
   recordedTest(
+    "behavior: a Lever built for one userAddress and sent by another account levers the sender's own position, within the signed maxLtv, and leaves the named user untouched",
+    async ({ client }) => {
+      const anvilClient = client as AnvilTestClient;
+      const { blue } = getChainAddresses(base.id);
+      const sender = getAddress('0x5555555555555555555555555555555555555555');
+      const { quote, leverWith } = await prepareLever(anvilClient, {
+        quoteFor: recordedLeverQuote,
+      });
+      const lever = leverWith();
+      const tx = lever.buildTx();
+      expect(isAddressEqual(tx.action.args.onBehalf, user)).toBe(true);
+      const requirements = await lever.getRequirements();
+      await anvilClient.impersonateAccount({ address: sender });
+      await anvilClient.setBalance({ address: sender, value: parseUnits('1', 18) });
+      await anvilClient.deal({
+        erc20: marketParams.collateralToken,
+        account: sender,
+        amount: deposit,
+      });
+      const userBefore = await readLeverState(anvilClient);
+
+      await sendInNextBlockAs(anvilClient, { from: sender, txs: [...requirements, tx] });
+
+      // The bundle acts for msg.sender: the account named at build time is only what the limits were computed for.
+      expect(await readLeverState(anvilClient)).toEqual(userBefore);
+      const market = anvilClient.extend(morphoViemExtension()).morpho.blue(marketParams, base.id);
+      const senderData = await market.getLeverageData({ userAddress: sender });
+      const senderPosition = senderData.position.accrueInterest(senderData.block.timestamp);
+      expect(senderPosition.collateral).toBeGreaterThanOrEqual(deposit + quote.buyAmount);
+      assert(senderPosition.ltv != null);
+      expect(senderPosition.ltv).toBeLessThanOrEqual(tx.action.args.maxLtv);
+      expect(
+        await anvilClient.readContract({
+          address: marketParams.collateralToken,
+          abi: erc20Abi,
+          functionName: 'balanceOf',
+          args: [sender],
+        }),
+      ).toBe(0n);
+      expect(
+        await anvilClient.readContract({
+          address: blue,
+          abi: blueAbi,
+          functionName: 'isAuthorized',
+          args: [user, bundleOn(anvilClient)],
+        }),
+      ).toBe(false);
+    },
+    leverageRoundTripTimeout,
+  );
+
+  recordedTest(
+    "error: a Lever built for an account with no position and sent by an account already near its LLTV reverts with the bundle's LtvExceeded, as the signed maxLtv holds for the sender, and nothing moves",
+    async ({ client }) => {
+      const anvilClient = client as AnvilTestClient;
+      const { blue } = getChainAddresses(base.id);
+      const sender = getAddress('0x5555555555555555555555555555555555555555');
+      const { leverWith } = await prepareLever(anvilClient, { quoteFor: recordedLeverQuote });
+      const lever = leverWith();
+      const tx = lever.buildTx();
+      const requirements = await lever.getRequirements();
+      const price = await anvilClient.readContract({
+        address: marketParams.oracle,
+        abi: parseAbi(['function price() view returns (uint256)']),
+        functionName: 'price',
+      });
+      // The sender already holds four times the Lever's deposit, borrowed against at 90% LTV.
+      const held = deposit * 4n;
+      const borrowed = (((held * price) / 10n ** 36n) * 90n) / 100n;
+      await anvilClient.impersonateAccount({ address: sender });
+      await anvilClient.setBalance({ address: sender, value: parseUnits('1', 18) });
+      await anvilClient.deal({
+        erc20: marketParams.collateralToken,
+        account: sender,
+        amount: held + deposit,
+      });
+      await sendInNextBlockAs(anvilClient, {
+        from: sender,
+        txs: [
+          {
+            to: marketParams.collateralToken,
+            data: encodeFunctionData({
+              abi: erc20Abi,
+              functionName: 'approve',
+              args: [blue, held],
+            }),
+          },
+          {
+            to: blue,
+            data: encodeFunctionData({
+              abi: blueAbi,
+              functionName: 'supplyCollateral',
+              args: [marketParams, held, sender, '0x'],
+            }),
+          },
+          {
+            to: blue,
+            data: encodeFunctionData({
+              abi: blueAbi,
+              functionName: 'borrow',
+              args: [marketParams, borrowed, 0n, sender, sender],
+            }),
+          },
+          ...requirements,
+        ],
+      });
+      const readSender = async () => ({
+        position: await anvilClient.readContract({
+          address: blue,
+          abi: blueAbi,
+          functionName: 'position',
+          args: [marketParams.id, sender],
+        }),
+        collateral: await anvilClient.readContract({
+          address: marketParams.collateralToken,
+          abi: erc20Abi,
+          functionName: 'balanceOf',
+          args: [sender],
+        }),
+      });
+      const before = await readSender();
+
+      const error = await anvilClient
+        .simulateContract({
+          account: sender,
+          address: tx.to,
+          abi: zeroExLeverageBundlesV1Abi,
+          ...decodeFunctionData({ abi: zeroExLeverageBundlesV1Abi, data: tx.data }),
+        } as never)
+        .then(
+          () => undefined,
+          (caught: unknown) => caught,
+        );
+      assert(error instanceof BaseError);
+      const revert = error.walk((cause) => cause instanceof ContractFunctionRevertedError);
+      assert(revert instanceof ContractFunctionRevertedError);
+      expect(revert.data?.errorName).toBe('LtvExceeded');
+      // The test client's tracer refuses to send a transaction that reverts: send it through a plain transport.
+      const hash = await createWalletClient({
+        chain: anvilClient.chain,
+        transport: http(anvilClient.transport.url),
+      }).sendTransaction({
+        account: sender,
+        chain: anvilClient.chain,
+        to: tx.to,
+        data: tx.data,
+        gas: 8_000_000n,
+      });
+      await anvilClient.mine({ blocks: 1 });
+      expect((await anvilClient.getTransactionReceipt({ hash })).status).toBe('reverted');
+      expect(await readSender()).toEqual(before);
+    },
+    leverageRoundTripTimeout,
+  );
+
+  recordedTest(
     "S-31 behavior: crafted swap calldata from another account cannot move a Lever user's standing allowance, balance or position",
     async ({ client }) => {
       const anvilClient = client as AnvilTestClient;
@@ -1869,4 +2040,127 @@ describe.sequential('MorphoBlue.lever round trip through 0x on Base and Ethereum
     },
     leverageRoundTripTimeout,
   );
+
+  describe.each([
+    { label: '94.5%', lltv: parseUnits('94.5', 16) },
+    { label: '96.5%', lltv: parseUnits('96.5', 16) },
+    { label: '98%', lltv: parseUnits('98', 16) },
+  ])('on a $label LLTV market at the Base leverage fork block', ({ lltv }) => {
+    /** Smallest collateral deposit, in wei, with which the SDK builds the recorded quote's Lever on `params`. */
+    const smallestDeposit = (leverWith: Awaited<ReturnType<typeof prepareLever>>['leverWith']) => {
+      const refused = (collateralAssets: bigint) =>
+        buildError(() => leverWith({ collateralAssets }).buildTx());
+      expect(refused(0n)).toBeInstanceOf(LeverageWorstFillLtvError);
+      expect(refused(deposit)).toBeUndefined();
+      let [low, high] = [0n, deposit];
+      while (high - low > 1n) {
+        const middle = (low + high) / 2n;
+        if (refused(middle) === undefined) {
+          high = middle;
+        } else {
+          low = middle;
+        }
+      }
+      return high;
+    };
+
+    recordedTest(
+      '[INV-12] behavior: the Lever with the smallest deposit the SDK accepts executes onchain, signs a maxLtv below the LLTV and ends at most at the safe LTV',
+      async ({ client }) => {
+        const anvilClient = client as AnvilTestClient;
+        const params = await setUpLltvMarket(anvilClient, {
+          marketParams,
+          lltv,
+          liquidity: parseUnits('1000', 18),
+        });
+        const { quote, leverWith } = await prepareLever(anvilClient, {
+          params,
+          quoteFor: recordedLeverQuote,
+        });
+        const collateralAssets = smallestDeposit(leverWith);
+        const lever = leverWith({ collateralAssets });
+        const tx = lever.buildTx();
+        const { args } = decodeFunctionData({ abi: zeroExLeverageBundlesV1Abi, data: tx.data });
+        const signedMaxLtv = args[6] as bigint;
+        expect(signedMaxLtv).toBeLessThan(lltv);
+        expect(signedMaxLtv).toBeGreaterThan(getSafeLtv(lltv));
+        // The execution buffer above the safe LTV is the most a Lever signs: a bound drifting toward the LLTV fails here.
+        expect(signedMaxLtv).toBeLessThanOrEqual(
+          getExecutionMaxLtv({ ltv: getSafeLtv(lltv), cap: getSafeLtv(lltv) }),
+        );
+
+        await sendLever(anvilClient, { requirements: await lever.getRequirements(), tx });
+
+        const { position, bundle: bundleBalances } = await readLeverState(anvilClient, params);
+        const [, , collateral] = position;
+        expect(collateral).toBeGreaterThanOrEqual(collateralAssets + quote.buyAmount);
+        const debt = await userDebt(anvilClient, params);
+        expect(debt).toBeGreaterThan(0n);
+        const ltv = MathLib.wDivUp(
+          debt,
+          MathLib.mulDivDown(collateral, await readOraclePrice(anvilClient), ORACLE_PRICE_SCALE),
+        );
+        expect(ltv).toBeLessThanOrEqual(getSafeLtv(lltv));
+        // The deposit is leveraged more than five times: the case a loose bound would turn into a liquidation.
+        expect(collateral).toBeGreaterThan(5n * collateralAssets);
+        expect(bundleBalances).toEqual([0n, 0n]);
+      },
+      leverageRoundTripTimeout,
+    );
+
+    recordedTest(
+      '[INV-12] error: one wei less deposit is refused with LeverageWorstFillLtvError on the safe LTV, and nothing moves',
+      async ({ client }) => {
+        const anvilClient = client as AnvilTestClient;
+        const params = await setUpLltvMarket(anvilClient, {
+          marketParams,
+          lltv,
+          liquidity: parseUnits('1000', 18),
+        });
+        const { leverWith } = await prepareLever(anvilClient, {
+          params,
+          quoteFor: recordedLeverQuote,
+        });
+        const collateralAssets = smallestDeposit(leverWith) - 1n;
+        const before = await readLeverState(anvilClient, params);
+
+        const error = buildError(() => leverWith({ collateralAssets }).buildTx());
+        assert(error instanceof LeverageWorstFillLtvError);
+        expect(error.check).toBe('maxLtv');
+        expect(error.maxLtv).toBe(getSafeLtv(lltv));
+        expect(error.ltv).toBeGreaterThan(getSafeLtv(lltv));
+        expect(error.ltv).toBeLessThan(lltv);
+        expect(await readLeverState(anvilClient, params)).toEqual(before);
+        expect(before.position).toEqual([0n, 0n, 0n]);
+      },
+      leverageRoundTripTimeout,
+    );
+
+    recordedTest(
+      "error: after the oracle drops 1% between the build and the inclusion, that Lever reverts on Blue's health check, and nothing moves",
+      async ({ client }) => {
+        const anvilClient = client as AnvilTestClient;
+        const params = await setUpLltvMarket(anvilClient, {
+          marketParams,
+          lltv,
+          liquidity: parseUnits('1000', 18),
+        });
+        const { leverWith } = await prepareLever(anvilClient, {
+          params,
+          quoteFor: recordedLeverQuote,
+        });
+        const lever = leverWith({ collateralAssets: smallestDeposit(leverWith) });
+        const tx = lever.buildTx();
+        const price = await readOraclePrice(anvilClient);
+        await expectLeverRevert(anvilClient, {
+          requirements: await lever.getRequirements(),
+          data: tx.data,
+          reason: 'insufficient collateral',
+          beforeRevert: () => etchOraclePrice(anvilClient, (price * 99n) / 100n),
+          params,
+        });
+      },
+      leverageRoundTripTimeout,
+    );
+  });
 });

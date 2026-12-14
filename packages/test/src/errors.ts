@@ -1,4 +1,4 @@
-import type { Address, Hex } from 'viem';
+import type { Address, Hash, Hex } from 'viem';
 
 /**
  * Error thrown when Anvil exits or fails before its RPC server starts listening.
@@ -260,4 +260,84 @@ export class MidnightAdapterFactoryCodeError extends Error {
     );
     this.name = 'MidnightAdapterFactoryCodeError';
   }
+}
+
+/**
+ * Thrown when the installed `@morpho-org/morpho-ts` registers a Base `midnightAdapterFactory` other
+ * than the deployed one, such as a pre-release factory from a 4.6.0 prerelease.
+ *
+ * @example
+ * ```ts
+ * import { MidnightAdapterFactoryMismatchError } from "@morpho-org/test";
+ *
+ * const isOtherFactory = (error: unknown) => error instanceof MidnightAdapterFactoryMismatchError;
+ * ```
+ */
+export class MidnightAdapterFactoryMismatchError extends Error {
+  /**
+   * Creates a registered Midnight adapter factory mismatch error.
+   *
+   * @param params.registered Factory address registered by the installed morpho-ts.
+   * @param params.expected Deployed factory address the fixture supports.
+   * @param options Standard error options, including the original cause.
+   */
+  constructor(
+    { registered, expected }: { readonly registered: Address; readonly expected: Address },
+    options?: ErrorOptions,
+  ) {
+    super(
+      `@morpho-org/morpho-ts registers MidnightAdapterFactory "${registered}" on Base, expected the deployed "${expected}". Install a morpho-ts release that registers the deployed factory, or none.`,
+      options,
+    );
+    this.name = 'MidnightAdapterFactoryMismatchError';
+    this.registered = registered;
+    this.expected = expected;
+  }
+
+  /** Factory address registered by the installed morpho-ts. */
+  public readonly registered: Address;
+
+  /** Deployed factory address the fixture supports. */
+  public readonly expected: Address;
+}
+
+/**
+ * Thrown when the Base `MidnightAdapterFactory` address holds code that is neither the deployed
+ * factory nor the pre-release factory the Midnight fixture installs, so the fixture would otherwise
+ * overwrite it.
+ *
+ * @example
+ * ```ts
+ * import { MidnightAdapterFactoryUnknownCodeError } from "@morpho-org/test";
+ *
+ * const isUnknownFactoryCode = (error: unknown) =>
+ *   error instanceof MidnightAdapterFactoryUnknownCodeError;
+ * ```
+ */
+export class MidnightAdapterFactoryUnknownCodeError extends Error {
+  /**
+   * Creates an unknown Midnight adapter factory code error.
+   *
+   * @param params.address Base factory address.
+   * @param params.codeHash keccak256 of the runtime code found there.
+   * @param options Standard error options, including the original cause.
+   */
+  constructor(
+    { address, codeHash }: { readonly address: Address; readonly codeHash: Hash },
+    options?: ErrorOptions,
+  ) {
+    super(
+      `MidnightAdapterFactory "${address}" holds unknown code with hash "${codeHash}". Remove the code override at that address, or fork Base at or after BASE_MIDNIGHT_FORK_BLOCK_NUMBER without one.`,
+      options,
+    );
+    this.name = 'MidnightAdapterFactoryUnknownCodeError';
+    this.address = address;
+    this.codeHash = codeHash;
+  }
+
+  /** Base factory address. */
+  public readonly address: Address;
+
+  /** keccak256 of the runtime code found at the factory address. */
+  public readonly codeHash: Hash;
 }

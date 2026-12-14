@@ -7,7 +7,7 @@ import { mainnet } from 'viem/chains';
 import { expect } from 'vitest';
 
 import { SimulationValidationError } from '../../src/index.js';
-import { simulateOrThrow, simulationClientFor } from '../../src/test-helpers/index.js';
+import { forkSimulationClient, simulateOrThrow } from '../../src/test-helpers/index.js';
 
 const source = `
 pragma solidity ^0.8.20;
@@ -76,7 +76,7 @@ test('preview rejects an approval transferring assets to BlueBundlesV1', async (
   const receipt = await client.waitForTransactionReceipt({ hash });
   const token = receipt.contractAddress!;
   await expect(
-    simulateOrThrow(simulationClientFor(client.transport.url, mainnet), {
+    simulateOrThrow(forkSimulationClient(client, mainnet), {
       mode: 'preview',
       limits: 'none',
       authorizations: [

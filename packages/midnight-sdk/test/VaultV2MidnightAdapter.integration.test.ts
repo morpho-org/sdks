@@ -113,7 +113,7 @@ describe('Vault V2 Midnight adapter funding on Base', () => {
         client.readContract({
           address,
           abi: midnightAdapterAbi,
-          functionName: 'MAX_MARKETS',
+          functionName: 'maxMarkets',
         }),
       ).resolves.toBe(BigInt(MAX_MIDNIGHT_ADAPTER_MARKETS));
       await expect(

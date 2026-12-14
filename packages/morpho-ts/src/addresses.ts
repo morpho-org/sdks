@@ -97,7 +97,7 @@ export interface ChainAddresses {
   wstEth?: `0x${string}`;
   /** Midnight core contract for fixed-maturity credit/debt markets, offers, collateral, and liquidations. */
   midnight?: `0x${string}`;
-  /** VaultV2 Midnight adapter factory that creates and indexes Midnight market adapters. Not registered until the supported factory is deployed. */
+  /** VaultV2 Midnight adapter factory that creates and indexes Midnight market adapters. */
   readonly midnightAdapterFactory?: `0x${string}`;
   /** Rate Ratifier V1 contract used by VaultV2 Midnight adapter offers. */
   readonly midnightAdapterRateRatifierV1?: `0x${string}`;
@@ -205,6 +205,9 @@ const _addressesRegistry = {
     '2BTC-f': '0xB7ECB2AA52AA64a717180E030241bC75Cd946726',
 
     midnight: '0x471686c42792F93528B000beF54bC10E3aa2045f',
+    midnightAdapterFactory: '0xBE0D5e9092274210e12482F709B14782E0769699',
+    midnightAdapterRateRatifierV1: '0x16e40b8Ab2966647e57FeB841473B4A891242C07',
+    midnightAdapterPriceRatifierV1: '0x5d0c11c0A93a612D84c01542E6540077bC4837E6',
     midnightBundlesV2: '0x78edB268D228529715744211E11A5d50fd2BDbA4',
     midnightBlueBuyCallbackFactory: '0x172d1FdC5f79bFe1ED46448f18541E591E5c93a7',
     midnightMempool: '0xde2d62449301a09A51EbF9326EA60d2e8BF4A8F7',
@@ -246,6 +249,9 @@ const _addressesRegistry = {
     testUsdc: '0xBC77067f829979812d795d516E523C4033b66409',
 
     midnight: '0xAdedD8ab6dE832766Fedf0FaC4992E5C4D3EA18A',
+    midnightAdapterFactory: '0x5ed176dcB65921A99F3b3883B14B7b1d3289cBf3',
+    midnightAdapterRateRatifierV1: '0x9De10D6c9B4896B2919460F546Aa215d40c34960',
+    midnightAdapterPriceRatifierV1: '0x042EcA433B13FfA64Fc526175a1636293f7cDA94',
     midnightBundlesV2: '0x0bF30B530f816a619C3F28a3b9f44C441122555D',
     midnightBlueBuyCallbackFactory: '0x7337f119Eca028bD39E0e543cEf71631D2333425',
     midnightMempool: '0xdD6DCE32e21f7b020898a8258dA37355b4017993',
@@ -281,6 +287,9 @@ const _addressesRegistry = {
     usdc: '0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359',
 
     midnight: '0xe715dff7A05D566a1A662FB4C6FE55368107CA4E',
+    midnightAdapterFactory: '0x14114F6f7fD04F981057a756b56FD3259eEF9b74',
+    midnightAdapterRateRatifierV1: '0x9074BAA9A57b795A77285f9dedCaCBFDCc20b754',
+    midnightAdapterPriceRatifierV1: '0x17EcB55eC4a3F42Dea4838fE7a5B152E1f0e2aC3',
     midnightBundlesV2: '0xb1eDe7d8Cb2AaC5AAc0d92916D8AC1cFCA645091',
     midnightBlueBuyCallbackFactory: '0x324249F50375f781B6bf1076fC461Aa6E51870BF',
     midnightMempool: '0x145ea0Fc43ED9532732Dfe88aee3d166F447f3f6',
@@ -314,6 +323,9 @@ const _addressesRegistry = {
     usdc: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831',
 
     midnight: '0xD2bBF921881c5BeF86D6181EaEd3da7c4661ccfE',
+    midnightAdapterFactory: '0x605f145E722b106171b7684d7fA6942C9833Be1C',
+    midnightAdapterRateRatifierV1: '0xD6ac1Ec7e4eBe967A6103eFa22f82B270276BD20',
+    midnightAdapterPriceRatifierV1: '0x5F1909842d58DDCccA60001Dd24A0D99A890bcAC',
     midnightBundlesV2: '0x1AFF3b2a49265a5CDCD7B89f44c597fC072EcE1E',
     midnightBlueBuyCallbackFactory: '0x56048A5edf961c12603c4640493Af9FF99042ea2',
     midnightMempool: '0xAE729a8D5601bE36be85e4c0Ff5b0C32D127E59a',
@@ -347,6 +359,9 @@ const _addressesRegistry = {
     usdc: '0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85',
 
     midnight: '0xD50AeDE57Bf54A8f612C271e38aA2F9E0c23B311',
+    midnightAdapterFactory: '0x8bFe8872906a81a565243241304C5Be529249cDC',
+    midnightAdapterRateRatifierV1: '0x2FDbC05A098BD2293AA1890e01f0d295dC2B5696',
+    midnightAdapterPriceRatifierV1: '0xE6196cEAFADE0AA144B8a464E835B7bD9E659cdd',
     midnightBundlesV2: '0x3Ac9c3e53cd43787291F1C8b0BD7A9b5dd87343A',
     midnightBlueBuyCallbackFactory: '0xb7c042b2b9214E69cA9F524b115920010675806C',
     midnightMempool: '0xF7e45F914f1eC60E39e4C7ea576AdBBdF4E0E630',
@@ -381,6 +396,9 @@ const _addressesRegistry = {
     eurc: '0x1C60ba0A0eD1019e8Eb035E6daF4155A5cE2380B',
 
     midnight: '0x6bAE5f4B7C93C5f3d70C609807F469BC2035e645',
+    midnightAdapterFactory: '0xF748f92DECB8C69eADd876B215f4450F01DEf290',
+    midnightAdapterRateRatifierV1: '0xbe9cc398586712313c9B680ed406089670dAC2aa',
+    midnightAdapterPriceRatifierV1: '0xd3c87deAeEe6EF38c95cc83A00D94cfCBA5A6417',
     midnightBundlesV2: '0x3C55C95d259e48218CcD0a837F1f51BB76F8Fa24',
     midnightBlueBuyCallbackFactory: '0x6f0a57554F3b31245FB4D6b503D3d232bB5a47D0',
     midnightMempool: '0x7aCa5a6A89821818c74eED73d44B80B56861bF2d',
@@ -457,6 +475,9 @@ const _addressesRegistry = {
     usdc: '0x078D782b760474a361dDA0AF3839290b0EF57AD6',
 
     midnight: '0x9B46f89Ac855b9CED6818b98b36D1a017d7bBF0A',
+    midnightAdapterFactory: '0x3Ae28181A1d6c268b5359956d74a54116307E6E1',
+    midnightAdapterRateRatifierV1: '0x00AA53aE1F5BAde551d31Cb8bB54A27AD8e2a428',
+    midnightAdapterPriceRatifierV1: '0xCEfD5Bc96BD9c6cf061774ed831B94b779e3FecB',
     midnightBundlesV2: '0xaF8CC59AB16E33df13913E6938b37DC70B7E6e3d',
     midnightBlueBuyCallbackFactory: '0x77Bc63E043700D3a0b093dfE07Cb5C1772844e62',
     midnightMempool: '0xc3efB86c09fc2f23bA4DfC61Df2CE2a458cFdcb7',
@@ -569,6 +590,9 @@ const _addressesRegistry = {
     wNative: '0xEE7D8BCFb72bC1880D0Cf19822eB0A2e6577aB62',
 
     midnight: '0x39a45D199F1C923A22247938F946AF6939DC1eE1',
+    midnightAdapterFactory: '0xa391e5fD79659D6E66D3cF209Fc95AF65b7EcE31',
+    midnightAdapterRateRatifierV1: '0x2A0CEA7d3Bcfe0A4AB8a743Eb74d1e2bb9487cB9',
+    midnightAdapterPriceRatifierV1: '0x905d6dDc5a7315F59E039968Eb9765b37D1673E4',
     midnightBundlesV2: '0xEE6fD9ccaC24A05A1641D17571cB0E5eFF2714A9',
     midnightBlueBuyCallbackFactory: '0x591dd6Fb680DaE0bA8D68578486d63453f07C22d',
     midnightMempool: '0x1798Bf105dee761838fEbcf2553F00Ffe35A0FC3',
@@ -713,6 +737,9 @@ const _addressesRegistry = {
     usdc: '0x754704Bc059F8C67012fEd69BC8A327a5aafb603',
 
     midnight: '0x8D5063f8343e2F2194A5ce953e81F649c7018e40',
+    midnightAdapterFactory: '0xe44d5f504ae9535dfDFFfBD47cD3aBe521c014A3',
+    midnightAdapterRateRatifierV1: '0xec49F291ecAe03BfAE82AdE83d06c6BCD56a5819',
+    midnightAdapterPriceRatifierV1: '0x46E1fF05d7aC25b536F6659b312D80028552462c',
     midnightBundlesV2: '0xDa5725d12829175be4bF9087ac0E5E67aE9Dd9D6',
     midnightBlueBuyCallbackFactory: '0x06F03E4E11F2ee0B0b9e8508D736e199Dbb546BB',
     midnightMempool: '0xf1E9D113c023BE445CCE0b5022F372A6717adE79',
@@ -741,6 +768,9 @@ const _addressesRegistry = {
     preLiquidationFactory: '0x741A6604e974FeAF35a5FBb1416B3e01c33e5C0e',
 
     midnight: '0x5E6d90ED20829Bc140dC870d9a72DbB631A5E3dE',
+    midnightAdapterFactory: '0x27988C35Fb67D09B6127d8128B36F26117B61C89',
+    midnightAdapterRateRatifierV1: '0x79fDd8A2CB55494372e6A754f97D9DAA80b9570c',
+    midnightAdapterPriceRatifierV1: '0x14a6ec07319702B45930AEC2E1502fe0Fe5CEF3b',
     midnightBundlesV2: '0x86E77AcEaaa1d4b5494d6A6caA413C5711cE79A2',
     midnightBlueBuyCallbackFactory: '0x916fBEF139C4582aB05FC915BdC759d0184D0D24',
     midnightMempool: '0x2ff8D138A153ddFb67Fd7086A138230Adab5A785',
@@ -860,6 +890,9 @@ const _addressesRegistry = {
     preLiquidationFactory: '0xB83d2D5CAE5Fc64a408cA82447445442Fe249fe3',
 
     midnight: '0x31Ff800b0FA4AA42071d4ae9D0392e84f256D83D',
+    midnightAdapterFactory: '0xE60b143D66663c5Dfe480A0c65Ef5943FC4bc573',
+    midnightAdapterRateRatifierV1: '0x43D35F504cf0D87E60BAEbf7a63e1f7B76Aa3c97',
+    midnightAdapterPriceRatifierV1: '0xe74b2c78D88f41172C1c5eD0fF1C66ed66626D0b',
     midnightBundlesV2: '0xe0d040daf1C3849FFcbea782Ea1Ce80699f05BA3',
     midnightBlueBuyCallbackFactory: '0x0b92694fA046303dB9371FD0A5722e0f3dC2C323',
     midnightMempool: '0x947F74a8809a45edc03B6101bD40ACdFBE97553a',
@@ -959,6 +992,9 @@ const _addressesRegistry = {
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
     preLiquidationFactory: '0x8edf6Ac769a7E7D81d571aC0FB8733aD724f6922',
     midnight: '0x208786922BE56fDE2D1Fa60e6b9eC5D723e8d7b0',
+    midnightAdapterFactory: '0xbA9A030dE6a26feef128e8F1F1e7Eb301f8378fe',
+    midnightAdapterRateRatifierV1: '0xdC8DE690e42b1B09b95F40B18e7cdd2c876506e3',
+    midnightAdapterPriceRatifierV1: '0x20f17477AA342f72dDF8cbC6D564A3e85dEcdB85',
     midnightBundlesV2: '0xEC9FE35d70E770De5f55392Cc0E8D3125f225f91',
     midnightBlueBuyCallbackFactory: '0x9bD11e1EC7bf3520896F8e3e63d4B70f8d6d177E',
     midnightMempool: '0x26bded5Fb01373CE875dEa14E52799D04C839C1A',
@@ -1013,6 +1049,9 @@ const _addressesRegistry = {
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
     preLiquidationFactory: '0x0B0cFa151c06d2342799267754b0a2c320C43D5B',
     midnight: '0x6120765Ba5336150BbdDdD0Cd9108B5bFD369632',
+    midnightAdapterFactory: '0x883170636497B0CC89Af0dC3b0828Bf7f0611258',
+    midnightAdapterRateRatifierV1: '0xbE3329EC11Bb49995dF21A678801f462EEB6d720',
+    midnightAdapterPriceRatifierV1: '0x327BAb9fe6c6Cac1874CB16F11ce14716C3CEe50',
     midnightBundlesV2: '0xf2032F94025C921E8b31511650AfA60094ceD32b',
     midnightBlueBuyCallbackFactory: '0x53cbCd884CABA07762c72F43283D3fa72de42D4f',
     midnightMempool: '0xcEF685D4796FA80F71a97e803D2c0b6719F1b4E2',
@@ -1059,6 +1098,9 @@ const _addressesRegistry = {
     preLiquidationFactory: '0xd4e98ec7974F21c94069B155C49fFa5178398FFc',
 
     midnight: '0xa6237B6144DEA11E2Bb84CB6417a055fd82948d8',
+    midnightAdapterFactory: '0xA0bbc1Da23c9DaA2E3D54218cC2F3592f948bD7b',
+    midnightAdapterRateRatifierV1: '0x56196301ADf5e78A316D5D471706FA80bee812dc',
+    midnightAdapterPriceRatifierV1: '0xAE1FD96FDb128EBAE04d5a3607F4b67ECcA2Aa29',
     midnightBundlesV2: '0xC712289F7FF7184132daD2B0314d333b715d5cBE',
     midnightBlueBuyCallbackFactory: '0x3A3BC9444E70a7a035103047912318A9AcCa4f4E',
     midnightMempool: '0x7117E7D13179d8dAaBCCC5bceDFbbeeB94985f48',
@@ -1093,6 +1135,9 @@ const _deployments = {
     preLiquidationFactory: 21414664n,
 
     midnight: 25_798_183n,
+    midnightAdapterFactory: 26_608_736n,
+    midnightAdapterRateRatifierV1: 26_608_740n,
+    midnightAdapterPriceRatifierV1: 26_608_741n,
     midnightBundlesV2: 26_133_585n,
     midnightBlueBuyCallbackFactory: 25_798_272n,
     midnightMempool: 25_798_183n,
@@ -1119,6 +1164,9 @@ const _deployments = {
     preLiquidationFactory: 23779056n,
 
     midnight: 48286884n,
+    midnightAdapterFactory: 69_114_102n,
+    midnightAdapterRateRatifierV1: 69_114_852n,
+    midnightAdapterPriceRatifierV1: 69_114_954n,
     midnightBundlesV2: 52_251_677n,
     midnightBlueBuyCallbackFactory: 49_544_552n,
     midnightMempool: 48286884n,
@@ -1145,6 +1193,9 @@ const _deployments = {
     preLiquidationFactory: 68074185n,
 
     midnight: 97833709n,
+    midnightAdapterFactory: 98_871_792n,
+    midnightAdapterRateRatifierV1: 98_871_892n,
+    midnightAdapterPriceRatifierV1: 98_871_905n,
     midnightBundlesV2: 97833757n,
     midnightBlueBuyCallbackFactory: 97833743n,
     midnightMempool: 97673767n,
@@ -1169,6 +1220,9 @@ const _deployments = {
     preLiquidationFactory: 307326238n,
 
     midnight: 523873663n,
+    midnightAdapterFactory: 532_433_899n,
+    midnightAdapterRateRatifierV1: 532_434_452n,
+    midnightAdapterPriceRatifierV1: 532_434_526n,
     midnightBundlesV2: 523873711n,
     midnightBlueBuyCallbackFactory: 523873700n,
     midnightMempool: 523873696n,
@@ -1193,6 +1247,9 @@ const _deployments = {
     preLiquidationFactory: 132139369n,
 
     midnight: 159928628n,
+    midnightAdapterFactory: 160_707_182n,
+    midnightAdapterRateRatifierV1: 160_707_185n,
+    midnightAdapterPriceRatifierV1: 160_707_186n,
     midnightBundlesV2: 159929485n,
     midnightBlueBuyCallbackFactory: 159929218n,
     midnightMempool: 159808652n,
@@ -1216,6 +1273,9 @@ const _deployments = {
     preLiquidationFactory: 10273494n,
 
     midnight: 38060196n,
+    midnightAdapterFactory: 38_838_779n,
+    midnightAdapterRateRatifierV1: 38_838_855n,
+    midnightAdapterPriceRatifierV1: 38_838_865n,
     midnightBundlesV2: 38061881n,
     midnightBlueBuyCallbackFactory: 38061363n,
     midnightMempool: 37940628n,
@@ -1276,6 +1336,9 @@ const _deployments = {
     preLiquidationFactory: 9381237n,
 
     midnight: 64707677n,
+    midnightAdapterFactory: 66_264_900n,
+    midnightAdapterRateRatifierV1: 66_264_992n,
+    midnightAdapterPriceRatifierV1: 66_265_012n,
     midnightBundlesV2: 64711111n,
     midnightBlueBuyCallbackFactory: 64709990n,
     midnightMempool: 64469287n,
@@ -1364,6 +1427,9 @@ const _deployments = {
     preLiquidationFactory: 2741993n,
 
     midnight: 48713222n,
+    midnightAdapterFactory: 50_270_446n,
+    midnightAdapterRateRatifierV1: 50_270_539n,
+    midnightAdapterPriceRatifierV1: 50_270_559n,
     midnightBundlesV2: 48715977n,
     midnightBlueBuyCallbackFactory: 48715138n,
     midnightMempool: 48476093n,
@@ -1483,6 +1549,9 @@ const _deployments = {
     usdc: 22909616n,
 
     midnight: 124781810n,
+    midnightAdapterFactory: 129_937_697n,
+    midnightAdapterRateRatifierV1: 129_938_008n,
+    midnightAdapterPriceRatifierV1: 129_938_073n,
     midnightBundlesV2: 124782116n,
     midnightBlueBuyCallbackFactory: 124782029n,
     midnightMempool: 123992904n,
@@ -1507,6 +1576,9 @@ const _deployments = {
     preLiquidationFactory: 1741861n,
 
     midnight: 47972957n,
+    midnightAdapterFactory: 50_203_937n,
+    midnightAdapterRateRatifierV1: 50_204_074n,
+    midnightAdapterPriceRatifierV1: 50_204_101n,
     midnightBundlesV2: 47973048n,
     midnightBlueBuyCallbackFactory: 47973024n,
     midnightMempool: 47629096n,
@@ -1605,6 +1677,9 @@ const _deployments = {
     preLiquidationFactory: 2375010n,
 
     midnight: 42_413_205n,
+    midnightAdapterFactory: 53_360_668n,
+    midnightAdapterRateRatifierV1: 53_360_847n,
+    midnightAdapterPriceRatifierV1: 53_360_878n,
     midnightBundlesV2: 42_883_338n,
     midnightBlueBuyCallbackFactory: 42_413_255n,
     midnightMempool: 42_413_247n,
@@ -1699,6 +1774,9 @@ const _deployments = {
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
     preLiquidationFactory: 1208882n,
     midnight: 20_320_779n,
+    midnightAdapterFactory: 35_844_033n,
+    midnightAdapterRateRatifierV1: 35_844_198n,
+    midnightAdapterPriceRatifierV1: 35_844_233n,
     midnightBundlesV2: 24_566_124n,
     midnightBlueBuyCallbackFactory: 20_322_111n,
     midnightMempool: 20_320_779n,
@@ -1748,6 +1826,9 @@ const _deployments = {
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
     preLiquidationFactory: 287n,
     midnight: 65_366_296n,
+    midnightAdapterFactory: 135_727_951n,
+    midnightAdapterRateRatifierV1: 135_728_874n,
+    midnightAdapterPriceRatifierV1: 135_729_043n,
     midnightBundlesV2: 81_659_699n,
     midnightBlueBuyCallbackFactory: 65_391_242n,
     midnightMempool: 65_366_296n,
@@ -1794,6 +1875,9 @@ const _deployments = {
     preLiquidationFactory: 1_531_753n,
 
     midnight: 1_648_951n,
+    midnightAdapterFactory: 1_960_269n,
+    midnightAdapterRateRatifierV1: 1_960_288n,
+    midnightAdapterPriceRatifierV1: 1_960_291n,
     midnightBundlesV2: 1_649_909n,
     midnightBlueBuyCallbackFactory: 1_649_866n,
     midnightMempool: 1_600_872n,

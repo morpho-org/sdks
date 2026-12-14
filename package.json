@@ -19,10 +19,10 @@
       "packages/*"
     ],
     "catalog": {
-      "@fast-check/vitest": "^0.5.0",
+      "@fast-check/vitest": "0.6.1",
       "typescript": "7.0.2",
       "vitest": "^4.1.12",
-      "fast-check": "^4.9.0"
+      "fast-check": "4.10.3"
     }
   },
   "type": "module",
@@ -50,7 +50,7 @@
     "jsdoc:coverage:check": "node --no-warnings=ExperimentalWarning scripts/jsdoc-coverage.ts --self-check",
     "docs:build": "typedoc",
     "test": "dotenv -- vitest",
-    "test:ci": "dotenv -- vitest run --coverage",
+    "test:ci": "dotenv -- vitest run",
     "test:e2e": "dotenv -- vitest run --project morpho-sdk-fork --project evm-simulation-fork packages/morpho-sdk/test/e2e packages/evm-simulation/test/e2e",
     "test:coverage": "bun run test --coverage",
     "coverage:report": "genhtml --hierarchical --sort --prefix \"$(pwd)\" -o coverage/lcov coverage/lcov.info",
@@ -80,7 +80,7 @@
     "solc": "0.8.36",
     "typedoc": "^0.28.20",
     "typescript": "catalog:",
-    "viem": "2.55.10",
+    "viem": "2.57.16",
     "vite": "8.2.6",
     "vitest": "catalog:",
     "yaml": "2.9.1"

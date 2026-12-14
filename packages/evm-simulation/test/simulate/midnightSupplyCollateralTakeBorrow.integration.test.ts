@@ -31,7 +31,11 @@ import {
   toSimulationLimits,
   UnexpectedTokenApprovalError,
 } from '../../src/index.js';
-import { simulateOrThrow, simulationClientFor } from '../../src/test-helpers/index.js';
+import {
+  type FixtureClient,
+  forkSimulationClient,
+  simulateOrThrow,
+} from '../../src/test-helpers/index.js';
 
 const test = createViemTest(base, {
   forkUrl: getErpcForkUrl(base.id, process.env.ERPC_SECRET),
@@ -85,8 +89,7 @@ const marketData = new Market({
 });
 const market = marketData.params;
 const marketId = MarketUtils.toId(market);
-const configFor = (client: { transport: { url?: string } }) =>
-  simulationClientFor(client.transport.url, base);
+const configFor = (client: FixtureClient) => forkSimulationClient(client, base);
 const asTransaction = (
   from: Address,
   tx: {

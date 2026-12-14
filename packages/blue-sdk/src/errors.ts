@@ -238,6 +238,19 @@ export namespace VaultV2Errors {
     }
   }
 
+  /** Thrown when Midnight adapter market data carries neither `minNetForceSellPrice` nor the deprecated `minForceSellPrice`. */
+  export class MissingMidnightMinNetForceSellPrice extends Error {
+    /**
+     * @param marketId - Midnight market id whose data lacks the price.
+     */
+    constructor(public readonly marketId: Hash) {
+      super(
+        `Midnight adapter market data for "${marketId}" has no minNetForceSellPrice. Pass the adapter's marketData(id).minNetForceSellPrice.`,
+      );
+      this.name = 'MissingMidnightMinNetForceSellPrice';
+    }
+  }
+
   /** Error thrown when a Vault V2 liquidity adapter is not supported by the SDK. */
   export class UnsupportedLiquidityAdapter extends Error {
     constructor(public readonly address: Address) {

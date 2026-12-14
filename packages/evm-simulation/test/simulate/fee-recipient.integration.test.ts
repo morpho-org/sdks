@@ -11,7 +11,7 @@ import {
 import { mainnet } from 'viem/chains';
 import { expect } from 'vitest';
 
-import { simulateOrThrow, simulationClientFor } from '../../src/test-helpers/index.js';
+import { forkSimulationClient, simulateOrThrow } from '../../src/test-helpers/index.js';
 
 const test = createViemTest(mainnet, {
   forkUrl: getErpcForkUrl(mainnet.id, process.env.ERPC_SECRET),
@@ -53,7 +53,7 @@ for (const [version, vault, feeRecipient] of [
       await client.mine({ blocks: 1 });
       const assets = 100_000_000n;
       const shares = 100_000_000_000_000_000_000n;
-      const result = await simulateOrThrow(simulationClientFor(client.transport.url, mainnet), {
+      const result = await simulateOrThrow(forkSimulationClient(client, mainnet), {
         transactions: [
           {
             from: feeRecipient,

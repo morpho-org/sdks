@@ -1,5 +1,55 @@
 # @morpho-org/morpho-ts
 
+## 4.8.0
+
+### Minor Changes
+
+- Register the Midnight adapter factory and its V1 rate and price ratifiers, with
+  their deployment blocks, on Ethereum, Base, Arbitrum, Optimism, Polygon, World
+  Chain, Unichain, Katana, Monad, Stable, Tempo, Robinhood Chain, Arc, and Alpen.
+
+  When upgrading, remove any custom `registerCustomAddresses` entries for
+  `midnightAdapterFactory`, `midnightAdapterRateRatifierV1`, and
+  `midnightAdapterPriceRatifierV1`, including their deployment blocks, on the 14
+  chains listed above. Use the shipped values instead. A different address or
+  deployment block now throws `RegistryValueAlreadyRegisteredError` and rejects
+  the entire registration call, including unrelated entries in the same call.
+  Vault V2 adapter discovery checks the shipped factory, so it will no longer
+  recognize Midnight adapters created by a different factory.
+
+- Align the Midnight adapter with the deployed contract (vault-v2@d3fd441).
+
+  - `morpho-ts`: `midnightAdapterAbi` adds the deployed adapter's `maxMarkets`,
+    `MAX_MAX_MARKETS`, `increaseMaxMarkets`, `decreaseMaxMarkets`,
+    `buyerAssetsBound` and `setMinNetForceSellPrice` functions, the
+    `IncreaseMaxMarkets`, `DecreaseMaxMarkets` and `SetMinNetForceSellPrice`
+    events, and the `SameMarketFunding`, `SellNotReduceOnly`, `SubRatifierNotSet`,
+    `ForceSellNetPriceTooLow`, `InvalidMaxMarkets`, `MaxMarketsNotIncreasing` and
+    `MaxMarketsNotDecreasing` errors. Existing entries and field names are
+    unchanged. `MAX_MARKETS`, `setMinForceSellPrice`, `SetMinForceSellPrice`,
+    `ForceSellPriceTooLow` and `SubRatifierFailed` stay in the ABI, but no
+    deployed adapter implements them: calls to `MAX_MARKETS` and
+    `setMinForceSellPrice` revert.
+  - `blue-sdk`: `VaultV2MidnightAdapterUtils.durationAllocations` is computed
+    without a dead fallback branch; results are unchanged.
+  - `test`: the Midnight fixture uses the deployed Base `MidnightAdapterFactory`
+    instead of installing pre-release bytecode, so forks must start at
+    `BASE_MIDNIGHT_FORK_BLOCK_NUMBER` (now 69,115,000) or later, after the factory
+    and both V1 ratifiers are deployed. A fork with no code at the factory (before
+    block 69,114,102), or with the pre-release factory a previous call installed,
+    keeps working as before: the fixture installs the deprecated
+    pre-release factory at the same address and skips `increaseMaxMarkets`; this
+    fallback will be removed in the next major. A fork between 69,114,102 and
+    69,115,000 is not checked and may fail later with a contract revert. A morpho-ts
+    release that registers a different Base factory throws the new
+    `MidnightAdapterFactoryMismatchError`, and any other code at the factory
+    address throws the new `MidnightAdapterFactoryUnknownCodeError` before anything is
+    written. The fixture raises
+    each adapter's `maxMarkets` to `MAX_MIDNIGHT_ADAPTER_MARKETS` (250, the pre-release adapters' fixed limit) and
+    encodes `MIDNIGHT_ADAPTER_IDLE_FUNDING_DATA` as `(address(0), "", address(0))`.
+    `installMidnightAdapterFactory` and `TEST_MIDNIGHT_ADAPTER_FACTORY` are
+    deprecated.
+
 ## 4.7.0
 
 ### Minor Changes

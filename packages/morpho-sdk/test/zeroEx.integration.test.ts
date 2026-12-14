@@ -1,4 +1,8 @@
-import { getErpcForkUrl } from '@morpho-org/test';
+import {
+  BASE_LEVERAGE_FORK_BLOCK,
+  getErpcForkUrl,
+  MAINNET_LEVERAGE_FORK_BLOCK,
+} from '@morpho-org/test';
 import { createViemTest } from '@morpho-org/test/vitest';
 import { type Chain, type Hex, hexToNumber, keccak256 } from 'viem';
 import * as viemChains from 'viem/chains';
@@ -16,7 +20,7 @@ const ALLOWANCE_HOLDER_CODE_HASH =
   '0x99f5e8edaceacfdd183eb5f1da8a7757b322495b80cf7928db289a1b1a09f799';
 
 const FORK_BLOCKS: Record<number, bigint> = {
-  1: 26_499_615n,
+  1: MAINNET_LEVERAGE_FORK_BLOCK,
   10: 160_050_119n,
   56: 135_853_179n,
   130: 64_950_656n,
@@ -27,7 +31,7 @@ const FORK_BLOCKS: Record<number, bigint> = {
   4217: 50_915_337n,
   4663: 123_617_977n,
   5042: 33_251_409n,
-  8453: 62_543_216n,
+  8453: BASE_LEVERAGE_FORK_BLOCK,
   42161: 527_734_823n,
   57073: 62_200_607n,
   59144: 32_716_430n,

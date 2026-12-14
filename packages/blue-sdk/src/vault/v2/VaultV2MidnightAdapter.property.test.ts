@@ -148,7 +148,7 @@ const marketDataRecord = fc
           index: BigInt(i),
           forceSellable: false,
           forceRemoved: false,
-          minForceSellPrice: 0n,
+          minNetForceSellPrice: 0n,
         },
       ]),
     ),

@@ -28,7 +28,7 @@ import {
 import { AccrualVaultV2 } from './VaultV2.js';
 import {
   type IVaultV2MidnightAdapterAccrualMarket,
-  type IVaultV2MidnightAdapterMarketData,
+  type IVaultV2MidnightAdapterMarketDataInput,
   VaultV2MidnightAdapterUtils,
 } from './VaultV2MidnightAdapterUtils.js';
 import { AccrualVaultV2MorphoMarketV1AdapterV2 } from './VaultV2MorphoMarketV1AdapterV2.js';
@@ -81,7 +81,7 @@ function accrualAdapter(
   }: {
     readonly lastUpdate?: bigint;
     readonly marketDataOverrides?: Readonly<
-      Record<string, Partial<IVaultV2MidnightAdapterMarketData>>
+      Record<string, Partial<IVaultV2MidnightAdapterMarketDataInput>>
     >;
   } = {},
 ) {
@@ -95,7 +95,7 @@ function accrualAdapter(
         index: BigInt(index),
         forceSellable: false,
         forceRemoved: false,
-        minForceSellPrice: 0n,
+        minNetForceSellPrice: 0n,
         ...marketDataOverrides[market.id],
       },
     ]),
@@ -248,7 +248,7 @@ describe('AccrualVaultV2MidnightAdapter', () => {
       index: 0n,
       forceSellable: false,
       forceRemoved: false,
-      minForceSellPrice: 0n,
+      minNetForceSellPrice: 0n,
     };
     const adapter = {
       ...adapterInput(),
@@ -817,6 +817,22 @@ describe('AccrualVaultV2MidnightAdapter.maxWithdraw', () => {
       withdrawAdapter({ withdrawable: 400n }).maxWithdraw(
         liquidityData({ ...MIDNIGHT_MARKET, maturity: 201n } as never),
       ).value,
+    ).toBe(0n);
+  });
+
+  test('behavior: utils return zero when market data has no matching position snapshot', () => {
+    const adapter = withdrawAdapter({ withdrawable: 400n });
+
+    expect(
+      VaultV2MidnightAdapterUtils.maxWithdraw(
+        {
+          asset: adapter.asset,
+          marketData: adapter.marketData,
+          lastUpdate: adapter.lastUpdate,
+          markets: [],
+        },
+        liquidityData(),
+      ),
     ).toBe(0n);
   });
 

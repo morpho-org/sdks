@@ -24,6 +24,7 @@ import {
 import { getChainAddress, Time } from '@morpho-org/morpho-ts';
 import {
   marketParamsAbi,
+  midnightAdapterAbi,
   morphoMarketV1AdapterV2FactoryAbi,
   morphoVaultV1AdapterFactoryAbi,
 } from '@morpho-org/morpho-ts/abis';
@@ -44,6 +45,7 @@ import {
   encodeFunctionData,
   type Hex,
   maxUint128,
+  maxUint256,
   parseEther,
   parseEventLogs,
   zeroAddress,
@@ -398,10 +400,20 @@ describe('midnightAdapterBuy on Base', () => {
   test('a buy funded by repaid credit on another market withdraws it at par without a warning', async ({
     client,
   }) => {
-    const { adapter, fundingMarket, seedRepaidCredit, buy, idle } = await fixture(client);
+    const { adapter, market, fundingMarket, seedRepaidCredit, buy, idle } = await fixture(client);
     await seedRepaidCredit(adapter);
     const fundingMarketId = MarketUtils.toId(fundingMarket);
     const tx = await buy({ type: 'midnightMarket', market: fundingMarket });
+    // The deployed adapter reads `boundContract` from the third field: zero bounds nothing.
+    const { args } = decodeFunctionData({ abi: midnightAdapterBundlesV1Abi, data: tx.data });
+    expect(
+      await client.readContract({
+        address: adapter,
+        abi: midnightAdapterAbi,
+        functionName: 'buyerAssetsBound',
+        args: [MarketUtils.toId(market), MarketUtils.toStruct(market), adapter, args[5] as Hex],
+      }),
+    ).toBe(maxUint256);
 
     const accepted = await check(client, { tx });
     expect(accepted).toMatchObject({

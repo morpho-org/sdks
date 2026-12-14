@@ -1,5 +1,58 @@
 # @morpho-org/wdk-protocol-lending-morpho-evm
 
+## 4.7.3
+
+### Patch Changes
+
+- Add a deprecation notice to the `@morpho-org/wdk-protocol-lending-morpho-evm` README. Source removal is planned no earlier than **2027-01-11** (at least one month after the npm deprecation notice covers all published versions).
+- Encode Midnight adapter buy callback data in the deployed adapter's format.
+
+  - `morpho-sdk/unaudited`: `midnightAdapterBuy` encodes `takerCallbackData` as
+    `abi.encode(fundingAdapter, fundingData, boundContract)`, the format the
+    deployed MidnightAdapter decodes, with `boundContract` the zero address, so
+    the adapter's `buyerAssetsBound` returns `type(uint256).max` instead of
+    forwarding to an address read from the funding data's length.
+    `MorphoVaultV2MidnightAdapter.buy(...).getRequirements()` also reads the
+    adapter's `maxMarkets` and throws the new `MidnightAdapterTooManyMarketsError`
+    when the buy enters a market the adapter does not hold while it holds
+    `maxMarkets` markets, which includes every buy of a new adapter. Onchain, the
+    bundle reports that case as `OutOfOffers`. Buys now require an adapter built
+    from vault-v2@d3fd441 (the deployed Base factory) or later: on earlier
+    adapters, which have no `maxMarkets()`, `getRequirements()` fails on that
+    read.
+  - `calldata-verifier`: `vault_v2.midnight_adapter_buy` requires the
+    three-field `takerCallbackData` with a zero `boundContract`; the previous
+    two-field encoding throws `CalldataDecodeError` and a nonzero `boundContract`
+    throws `CalldataUnsupportedError`.
+  - `test`: `classifyError` from `@morpho-org/test/chaos` classifies
+    `MidnightAdapterTooManyMarketsError` as `config`.
+
+- Expose the deployed Midnight adapter's `maxMarkets` and `minNetForceSellPrice`.
+
+  - `blue-sdk`: `VaultV2MidnightAdapter` gains `maxMarkets`, the number of distinct
+    markets the adapter can hold (0 on a new adapter, at most 256). It is
+    `undefined` when the snapshot was built without it. Market data gains
+    `minNetForceSellPrice`, the deployed adapter's name for the force-sell price
+    floor, and `VaultV2MidnightAdapter` always sets it, as a non-enumerable
+    property until the next major, so a spread copy of a row that overrides only
+    `minForceSellPrice` still takes the new price. `minForceSellPrice` keeps
+    the same value and is deprecated. Both published market-data interfaces keep
+    their earlier shape, with `minNetForceSellPrice` added as an optional field.
+    The constructors take the new `IVaultV2MidnightAdapterInput`, whose
+    `IVaultV2MidnightAdapterMarketDataInput` market data accepts either price
+    name; data with neither throws the new
+    `VaultV2Errors.MissingMidnightMinNetForceSellPrice`.
+  - `blue-sdk-viem`: the Midnight adapter fetchers, deployless and direct, read
+    `maxMarkets`, falling back to `MAX_MARKETS` on pre-release adapters, and fill
+    both price field names so earlier `blue-sdk` releases keep working.
+  - `morpho-sdk`: re-exports `IVaultV2MidnightAdapterInput` and
+    `IVaultV2MidnightAdapterMarketDataInput` from its entity subpaths.
+
+- Updated dependencies
+  - @morpho-org/morpho-sdk@10.11.0
+  - @morpho-org/blue-sdk@8.7.0
+  - @morpho-org/blue-sdk-viem@7.9.0
+
 ## 4.7.2
 
 ### Patch Changes

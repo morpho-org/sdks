@@ -8,7 +8,7 @@ const FORCE_REDEEM_FORK_BLOCK = 24_593_903n;
 /**
  * This test will run on `mainnet`
  */
-export const test = createViemTest(
+export const test: ReturnType<typeof createViemTest<typeof mainnet>> = createViemTest(
   mainnet,
   {
     forkUrl: getErpcForkUrl(mainnet.id, process.env.ERPC_SECRET),

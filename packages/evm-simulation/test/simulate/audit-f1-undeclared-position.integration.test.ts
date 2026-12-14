@@ -25,7 +25,7 @@ import { mainnet } from 'viem/chains';
 import { expect } from 'vitest';
 
 import { simulate } from '../../src/index.js';
-import { simulationClientFor } from '../../src/test-helpers/index.js';
+import { forkSimulationClient } from '../../src/test-helpers/index.js';
 import { seededMarketData } from '../setup.js';
 
 const test = createViemTest(mainnet, {
@@ -135,7 +135,7 @@ for (const drain of ['withdrawCollateral', 'borrow'] as const) {
     });
     expect(before).toBe(0n);
 
-    const report = await simulate(simulationClientFor(client.transport.url, mainnet), {
+    const report = await simulate(forkSimulationClient(client, mainnet), {
       limits: {
         operations: [
           {
@@ -207,7 +207,7 @@ for (const form of ['quote', 'inputs'] as const) {
         functionName: 'approve',
         args: [MORPHO, assets],
       });
-      const report = await simulate(simulationClientFor(client.transport.url, mainnet), {
+      const report = await simulate(forkSimulationClient(client, mainnet), {
         limits: {
           operations: [
             {
@@ -323,7 +323,7 @@ test('[AUDIT F1] undeclared Midnight collateral withdrawal to a third party', as
     onBehalf: owner,
     receiver: ATTACKER,
   });
-  const report = await simulate(simulationClientFor(client.transport.url, mainnet), {
+  const report = await simulate(forkSimulationClient(client, mainnet), {
     limits: {
       operations: [
         {

@@ -10214,13 +10214,16 @@ export const morphoMarketV1AdapterV2FactoryAbi = [
   },
 ] as const;
 
-// Generated from morpho-org/vault-v2@80f67ddec891f5536a6420e94ef6a5b83061c529 via `forge inspect <Contract> abi`; do not edit by hand.
+// Generated from morpho-org/vault-v2@d3fd4417faddc0104590d9704496a4289c445a25 via `forge inspect <Contract> abi`; do not edit by hand.
 // Market, CollateralParams, and Offer tuple components are hoisted to ./abis/midnight.ts; re-hoist them on regeneration.
 
 /**
- * MidnightAdapter ABI used to read Vault V2 adapter state and encode adapter calls (vault-v2@80f67ddec891f5536a6420e94ef6a5b83061c529; pre-release code).
- * The `Sell` event retains the published `shortfall` field for log decoding
- * compatibility; the upstream contract calls it `absorbedShortfall`.
+ * MidnightAdapter ABI used to read Vault V2 adapter state and encode adapter calls (vault-v2@d3fd4417faddc0104590d9704496a4289c445a25; deployed by morpho-org/deployments@a2921f1).
+ * Published names are kept where upstream renamed a field, since names do not change selectors or topics:
+ * the `Sell` event's `shortfall` (upstream `absorbedShortfall`), the `ForceRemove` event's `netCredit`
+ * (upstream `oldNetCredit`) and the `marketData` output `minForceSellPrice` (upstream `minNetForceSellPrice`).
+ * The trailing pre-release entries (`MAX_MARKETS`, `setMinForceSellPrice`, `SetMinForceSellPrice`,
+ * `ForceSellPriceTooLow`, `SubRatifierFailed`) are kept for compatibility; no deployed adapter implements them.
  */
 export const midnightAdapterAbi = [
   {
@@ -10264,7 +10267,7 @@ export const midnightAdapterAbi = [
   },
   {
     type: 'function',
-    name: 'MAX_MARKETS',
+    name: 'MAX_MAX_MARKETS',
     inputs: [],
     outputs: [
       {
@@ -10387,6 +10390,41 @@ export const midnightAdapterAbi = [
   },
   {
     type: 'function',
+    name: 'buyerAssetsBound',
+    inputs: [
+      {
+        name: 'id',
+        type: 'bytes32',
+        internalType: 'bytes32',
+      },
+      {
+        name: 'market',
+        type: 'tuple',
+        internalType: 'struct Market',
+        components: midnightMarketAbi.components,
+      },
+      {
+        name: '',
+        type: 'address',
+        internalType: 'address',
+      },
+      {
+        name: 'data',
+        type: 'bytes',
+        internalType: 'bytes',
+      },
+    ],
+    outputs: [
+      {
+        name: '',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
     name: 'deallocate',
     inputs: [
       {
@@ -10422,6 +10460,19 @@ export const midnightAdapterAbi = [
         internalType: 'int256',
       },
     ],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    name: 'decreaseMaxMarkets',
+    inputs: [
+      {
+        name: 'newMaxMarkets',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+    outputs: [],
     stateMutability: 'nonpayable',
   },
   {
@@ -10671,6 +10722,19 @@ export const midnightAdapterAbi = [
   },
   {
     type: 'function',
+    name: 'increaseMaxMarkets',
+    inputs: [
+      {
+        name: 'newMaxMarkets',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
     name: 'increaseMaxNetSellRate',
     inputs: [
       {
@@ -10859,6 +10923,19 @@ export const midnightAdapterAbi = [
   {
     type: 'function',
     name: 'marketIdsLength',
+    inputs: [],
+    outputs: [
+      {
+        name: '',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    name: 'maxMarkets',
     inputs: [],
     outputs: [
       {
@@ -11142,7 +11219,7 @@ export const midnightAdapterAbi = [
   },
   {
     type: 'function',
-    name: 'setMinForceSellPrice',
+    name: 'setMinNetForceSellPrice',
     inputs: [
       {
         name: 'marketId',
@@ -11150,7 +11227,7 @@ export const midnightAdapterAbi = [
         internalType: 'bytes32',
       },
       {
-        name: 'newMinForceSellPrice',
+        name: 'newMinNetForceSellPrice',
         type: 'uint256',
         internalType: 'uint256',
       },
@@ -11397,6 +11474,25 @@ export const midnightAdapterAbi = [
   },
   {
     type: 'event',
+    name: 'DecreaseMaxMarkets',
+    inputs: [
+      {
+        name: 'sender',
+        type: 'address',
+        indexed: true,
+        internalType: 'address',
+      },
+      {
+        name: 'newMaxMarkets',
+        type: 'uint256',
+        indexed: false,
+        internalType: 'uint256',
+      },
+    ],
+    anonymous: false,
+  },
+  {
+    type: 'event',
     name: 'DecreaseMaxNetSellRate',
     inputs: [
       {
@@ -11509,6 +11605,19 @@ export const midnightAdapterAbi = [
       },
       {
         name: 'netCredit',
+        type: 'uint256',
+        indexed: false,
+        internalType: 'uint256',
+      },
+    ],
+    anonymous: false,
+  },
+  {
+    type: 'event',
+    name: 'IncreaseMaxMarkets',
+    inputs: [
+      {
+        name: 'newMaxMarkets',
         type: 'uint256',
         indexed: false,
         internalType: 'uint256',
@@ -11739,7 +11848,7 @@ export const midnightAdapterAbi = [
   },
   {
     type: 'event',
-    name: 'SetMinForceSellPrice',
+    name: 'SetMinNetForceSellPrice',
     inputs: [
       {
         name: 'marketId',
@@ -11748,7 +11857,7 @@ export const midnightAdapterAbi = [
         internalType: 'bytes32',
       },
       {
-        name: 'newMinForceSellPrice',
+        name: 'newMinNetForceSellPrice',
         type: 'uint256',
         indexed: false,
         internalType: 'uint256',
@@ -11957,7 +12066,7 @@ export const midnightAdapterAbi = [
   },
   {
     type: 'error',
-    name: 'ForceSellPriceTooLow',
+    name: 'ForceSellNetPriceTooLow',
     inputs: [],
   },
   {
@@ -11987,7 +12096,22 @@ export const midnightAdapterAbi = [
   },
   {
     type: 'error',
+    name: 'InvalidMaxMarkets',
+    inputs: [],
+  },
+  {
+    type: 'error',
     name: 'LoanAssetMismatch',
+    inputs: [],
+  },
+  {
+    type: 'error',
+    name: 'MaxMarketsNotDecreasing',
+    inputs: [],
+  },
+  {
+    type: 'error',
+    name: 'MaxMarketsNotIncreasing',
     inputs: [],
   },
   {
@@ -12062,12 +12186,22 @@ export const midnightAdapterAbi = [
   },
   {
     type: 'error',
+    name: 'SameMarketFunding',
+    inputs: [],
+  },
+  {
+    type: 'error',
     name: 'SelfAllocationOnly',
     inputs: [],
   },
   {
     type: 'error',
     name: 'SellInProgress',
+    inputs: [],
+  },
+  {
+    type: 'error',
+    name: 'SellNotReduceOnly',
     inputs: [],
   },
   {
@@ -12082,7 +12216,7 @@ export const midnightAdapterAbi = [
   },
   {
     type: 'error',
-    name: 'SubRatifierFailed',
+    name: 'SubRatifierNotSet',
     inputs: [],
   },
   {
@@ -12140,9 +12274,70 @@ export const midnightAdapterAbi = [
     name: 'UnauthorizedBuy',
     inputs: [],
   },
+  // Pre-release entries kept for compatibility. No deployed adapter implements them; calls revert. Removed in the next major.
+  {
+    type: 'function',
+    name: 'MAX_MARKETS',
+    inputs: [],
+    outputs: [
+      {
+        name: '',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    name: 'setMinForceSellPrice',
+    inputs: [
+      {
+        name: 'marketId',
+        type: 'bytes32',
+        internalType: 'bytes32',
+      },
+      {
+        name: 'newMinForceSellPrice',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'event',
+    name: 'SetMinForceSellPrice',
+    inputs: [
+      {
+        name: 'marketId',
+        type: 'bytes32',
+        indexed: true,
+        internalType: 'bytes32',
+      },
+      {
+        name: 'newMinForceSellPrice',
+        type: 'uint256',
+        indexed: false,
+        internalType: 'uint256',
+      },
+    ],
+    anonymous: false,
+  },
+  {
+    type: 'error',
+    name: 'ForceSellPriceTooLow',
+    inputs: [],
+  },
+  {
+    type: 'error',
+    name: 'SubRatifierFailed',
+    inputs: [],
+  },
 ] as const;
 
-/** MidnightAdapterFactory ABI used to deploy and look up Vault V2 Midnight adapters (vault-v2@80f67ddec891f5536a6420e94ef6a5b83061c529; pre-release code). */
+/** MidnightAdapterFactory ABI used to deploy and look up Vault V2 Midnight adapters (vault-v2@d3fd4417faddc0104590d9704496a4289c445a25; deployed by morpho-org/deployments@a2921f1). */
 export const midnightAdapterFactoryAbi = [
   {
     type: 'constructor',
@@ -12279,7 +12474,7 @@ export const midnightAdapterFactoryAbi = [
   },
 ] as const;
 
-/** MidnightAdapterRateRatifierV1 ABI used to manage parent-vault-ratified rate roots and verify rate offers (vault-v2@80f67ddec891f5536a6420e94ef6a5b83061c529; pre-release code). */
+/** MidnightAdapterRateRatifierV1 ABI used to manage parent-vault-ratified rate roots and verify rate offers (vault-v2@d3fd4417faddc0104590d9704496a4289c445a25; deployed by morpho-org/deployments@a2921f1). */
 export const midnightAdapterRateRatifierV1Abi = [
   {
     type: 'function',
@@ -12648,7 +12843,7 @@ export const midnightAdapterRateRatifierV1Abi = [
   },
 ] as const;
 
-/** MidnightAdapterPriceRatifierV1 ABI used to manage parent-vault-ratified offer roots and verify offer proofs (vault-v2@80f67ddec891f5536a6420e94ef6a5b83061c529; pre-release code). */
+/** MidnightAdapterPriceRatifierV1 ABI used to manage parent-vault-ratified offer roots and verify offer proofs (vault-v2@d3fd4417faddc0104590d9704496a4289c445a25; deployed by morpho-org/deployments@a2921f1). */
 export const midnightAdapterPriceRatifierV1Abi = [
   {
     type: 'function',

@@ -1,5 +1,73 @@
 # @morpho-org/calldata-verifier
 
+## 0.9.0
+
+### Minor Changes
+
+- Encode Midnight adapter buy callback data in the deployed adapter's format.
+
+  - `morpho-sdk/unaudited`: `midnightAdapterBuy` encodes `takerCallbackData` as
+    `abi.encode(fundingAdapter, fundingData, boundContract)`, the format the
+    deployed MidnightAdapter decodes, with `boundContract` the zero address, so
+    the adapter's `buyerAssetsBound` returns `type(uint256).max` instead of
+    forwarding to an address read from the funding data's length.
+    `MorphoVaultV2MidnightAdapter.buy(...).getRequirements()` also reads the
+    adapter's `maxMarkets` and throws the new `MidnightAdapterTooManyMarketsError`
+    when the buy enters a market the adapter does not hold while it holds
+    `maxMarkets` markets, which includes every buy of a new adapter. Onchain, the
+    bundle reports that case as `OutOfOffers`. Buys now require an adapter built
+    from vault-v2@d3fd441 (the deployed Base factory) or later: on earlier
+    adapters, which have no `maxMarkets()`, `getRequirements()` fails on that
+    read.
+  - `calldata-verifier`: `vault_v2.midnight_adapter_buy` requires the
+    three-field `takerCallbackData` with a zero `boundContract`; the previous
+    two-field encoding throws `CalldataDecodeError` and a nonzero `boundContract`
+    throws `CalldataUnsupportedError`.
+  - `test`: `classifyError` from `@morpho-org/test/chaos` classifies
+    `MidnightAdapterTooManyMarketsError` as `config`.
+
+### Patch Changes
+
+- Register the Midnight adapter factory and its V1 rate and price ratifiers, with
+  their deployment blocks, on Ethereum, Base, Arbitrum, Optimism, Polygon, World
+  Chain, Unichain, Katana, Monad, Stable, Tempo, Robinhood Chain, Arc, and Alpen.
+
+  When upgrading, remove any custom `registerCustomAddresses` entries for
+  `midnightAdapterFactory`, `midnightAdapterRateRatifierV1`, and
+  `midnightAdapterPriceRatifierV1`, including their deployment blocks, on the 14
+  chains listed above. Use the shipped values instead. A different address or
+  deployment block now throws `RegistryValueAlreadyRegisteredError` and rejects
+  the entire registration call, including unrelated entries in the same call.
+  Vault V2 adapter discovery checks the shipped factory, so it will no longer
+  recognize Midnight adapters created by a different factory.
+
+- Expose the deployed Midnight adapter's `maxMarkets` and `minNetForceSellPrice`.
+
+  - `blue-sdk`: `VaultV2MidnightAdapter` gains `maxMarkets`, the number of distinct
+    markets the adapter can hold (0 on a new adapter, at most 256). It is
+    `undefined` when the snapshot was built without it. Market data gains
+    `minNetForceSellPrice`, the deployed adapter's name for the force-sell price
+    floor, and `VaultV2MidnightAdapter` always sets it, as a non-enumerable
+    property until the next major, so a spread copy of a row that overrides only
+    `minForceSellPrice` still takes the new price. `minForceSellPrice` keeps
+    the same value and is deprecated. Both published market-data interfaces keep
+    their earlier shape, with `minNetForceSellPrice` added as an optional field.
+    The constructors take the new `IVaultV2MidnightAdapterInput`, whose
+    `IVaultV2MidnightAdapterMarketDataInput` market data accepts either price
+    name; data with neither throws the new
+    `VaultV2Errors.MissingMidnightMinNetForceSellPrice`.
+  - `blue-sdk-viem`: the Midnight adapter fetchers, deployless and direct, read
+    `maxMarkets`, falling back to `MAX_MARKETS` on pre-release adapters, and fill
+    both price field names so earlier `blue-sdk` releases keep working.
+  - `morpho-sdk`: re-exports `IVaultV2MidnightAdapterInput` and
+    `IVaultV2MidnightAdapterMarketDataInput` from its entity subpaths.
+
+- Updated dependencies
+  - @morpho-org/morpho-sdk@10.11.0
+  - @morpho-org/morpho-ts@4.8.0
+  - @morpho-org/blue-sdk-viem@7.9.0
+  - @morpho-org/midnight-sdk@2.11.1
+
 ## 0.8.0
 
 ### Minor Changes

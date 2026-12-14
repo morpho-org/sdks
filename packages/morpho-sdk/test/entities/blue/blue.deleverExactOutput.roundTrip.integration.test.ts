@@ -12,6 +12,7 @@ import {
   decodeFunctionData,
   encodeFunctionData,
   erc20Abi,
+  type Hex,
   http,
   maxUint256,
   parseAbi,
@@ -21,7 +22,14 @@ import { base } from 'viem/chains';
 import { assert, beforeAll, describe, expect, vi } from 'vitest';
 
 import { zeroExLeverageBundlesV1Abi } from '../../../src/abis.js';
-import { fetchZeroExQuote, leverageDeadline, morphoViemExtension } from '../../../src/index.js';
+import {
+  fetchZeroExQuote,
+  LEVERAGE_MAX_ORACLE_DEVIATION,
+  LeverageWorstFillLtvError,
+  leverageDeadline,
+  morphoViemExtension,
+  ZeroExQuoteSellAmountMismatchError,
+} from '../../../src/index.js';
 import { executeZeroExPoolMover, zeroExMovedPoolQuotes } from '../../fixtures/zeroExMovedPool.js';
 import {
   readZeroExRegistryResponse,
@@ -78,6 +86,10 @@ const poolMover: Address = '0x3333333333333333333333333333333333333333';
 const settlerErrorsAbi = parseAbi([
   'error TooMuchSlippage(address token, uint256 expected, uint256 actual)',
 ]);
+
+/** Runtime code of an oracle whose `price()` (any call) returns `price`: PUSH32 price, MSTORE at 0, RETURN 32 bytes. */
+const constantPriceOracleCode = (price: bigint): Hex =>
+  `0x7f${price.toString(16).padStart(64, '0')}60005260206000f3`;
 
 beforeAll(() => {
   registerRecordedZeroExLeverageBundle(base.id);
@@ -246,6 +258,149 @@ describe.sequential('MorphoBlue.delever with an exact-output quote on a Base for
       expect(await readBalances(anvilClient, user)).toEqual(userBalancesBefore);
       expect(await readBalances(anvilClient, bundle)).toEqual(bundleBalancesBefore);
       expect(await routerBalances()).toEqual(routerBalancesBefore);
+    },
+    leverageRoundTripTimeout,
+  );
+});
+
+/**
+ * Opens the user's position and builds the exact-output Delever of `response`, a 0x response that repays the recorded
+ * `repayAmount`.
+ */
+const buildRecordedDelever = async (client: AnvilTestClient, response: typeof repayResponse) => {
+  await deployedZeroExLeverageBundle(client);
+  await openPosition(client);
+  const market = client.extend(morphoViemExtension()).morpho.blue(marketParams, base.id);
+  const leverageData = await market.getLeverageData({ userAddress: user });
+  const quote = await fetchZeroExQuote({
+    chainId: base.id,
+    kind: 'deleverExactOutput',
+    marketParams,
+    userAddress: user,
+    amount: repayAmount,
+    slippage,
+    deadline: leverageDeadline(leverageData),
+    apiKey: 'recorded',
+    fetch: recordedZeroExFetch(response),
+  });
+  assert(quote.mode === 'exactOutput');
+  const build = (forged: typeof quote = quote) =>
+    market.delever({
+      userAddress: user,
+      leverageData,
+      quote: forged,
+      slippage,
+      now: leverageData.block.timestamp,
+    });
+  return { market, leverageData, quote, build };
+};
+
+describe.sequential('MorphoBlue.delever with an exact-output quote the SDK does not bound', () => {
+  assert(repayResponse.maxSellAmount != null);
+  const recordedCap = BigInt(repayResponse.maxSellAmount);
+  const word = (value: bigint) => value.toString(16).padStart(64, '0');
+  /** The recorded response with its sell cap replaced by `cap`, in `maxSellAmount` and in the swap calldata. */
+  const forgedResponse = (cap: bigint) => {
+    const data = repayResponse.transaction.data.replaceAll(word(recordedCap), word(cap));
+    expect(data).not.toBe(repayResponse.transaction.data);
+    return {
+      ...repayResponse,
+      maxSellAmount: cap.toString(),
+      transaction: { ...repayResponse.transaction, data },
+    } as typeof repayResponse;
+  };
+
+  test(
+    'error: a quote object whose maxSellAmount is raised above the amount its calldata lets AllowanceHolder pull is refused before any transaction',
+    async ({ client }) => {
+      const anvilClient = client as AnvilTestClient;
+      const { quote, build } = await buildRecordedDelever(anvilClient, repayResponse);
+      expect(() => build({ ...quote, maxSellAmount: quote.maxSellAmount * 2n })).toThrow(
+        ZeroExQuoteSellAmountMismatchError,
+      );
+    },
+    leverageRoundTripTimeout,
+  );
+
+  test(
+    'behavior: a forged quote whose calldata and maxSellAmount both allow twice the recorded cap builds with the slippage unchanged, yet its fill sells no more than the recorded cap and supplies the rest back',
+    async ({ client }) => {
+      const anvilClient = client as AnvilTestClient;
+      const forgedCap = recordedCap * 2n;
+      const { quote, build } = await buildRecordedDelever(anvilClient, forgedResponse(forgedCap));
+      expect(quote.maxSellAmount).toBe(forgedCap);
+      const delever = build();
+      const tx = delever.buildTx();
+      // The SDK signs the forged cap: nothing compares it with the slippage or the estimate.
+      expect(tx.action.args.maxCollateralToSell).toBe(forgedCap);
+      expect(tx.action.args.minRepayAssets).toBe(repayAmount);
+      const before = await readPosition(anvilClient);
+      const userBalancesBefore = await readBalances(anvilClient, user);
+      const bundleBalancesBefore = await readBalances(anvilClient, bundle);
+
+      await sendInNextBlockAs(anvilClient, {
+        from: user,
+        txs: [...(await delever.getRequirements()), tx],
+      });
+
+      expect(await assetsInLatestBlock(anvilClient, 'Repay')).toBe(repayAmount);
+      const withdrawn = await assetsInLatestBlock(anvilClient, 'WithdrawCollateral');
+      const resupplied = await assetsInLatestBlock(anvilClient, 'SupplyCollateral');
+      expect(withdrawn).toBe(forgedCap);
+      const sold = withdrawn - resupplied;
+      expect(sold).toBeLessThanOrEqual(recordedCap);
+      const after = await readPosition(anvilClient);
+      expect(after.collateral).toBe(before.collateral - sold);
+      expect(await readBalances(anvilClient, user)).toEqual(userBalancesBefore);
+      expect(await readBalances(anvilClient, bundle)).toEqual(bundleBalancesBefore);
+    },
+    leverageRoundTripTimeout,
+  );
+
+  test(
+    'error: a forged quote whose sell cap is five times the recorded one is refused with LeverageWorstFillLtvError, as selling that cap for buyAmount would raise the LTV',
+    async ({ client }) => {
+      const anvilClient = client as AnvilTestClient;
+      const { build } = await buildRecordedDelever(anvilClient, forgedResponse(recordedCap * 5n));
+      expect(() => build()).toThrow(LeverageWorstFillLtvError);
+    },
+    leverageRoundTripTimeout,
+  );
+
+  test(
+    'behavior: with the oracle pricing the collateral 30% above the swap, the Delever reports the deviation, is not refused and executes within its signed bounds',
+    async ({ client }) => {
+      const anvilClient = client as AnvilTestClient;
+      const price = await anvilClient.readContract({
+        address: marketParams.oracle,
+        abi: parseAbi(['function price() view returns (uint256)']),
+        functionName: 'price',
+      });
+      await anvilClient.setCode({
+        address: marketParams.oracle,
+        bytecode: constantPriceOracleCode((price * 130n) / 100n),
+      });
+      const { quote, build } = await buildRecordedDelever(anvilClient, repayResponse);
+      const delever = build();
+      const tx = delever.buildTx();
+      const { oracleDeviation } = tx.action.args;
+      assert(oracleDeviation.status === 'measured');
+      expect(oracleDeviation.deviation).toBeGreaterThan(LEVERAGE_MAX_ORACLE_DEVIATION);
+      const before = await readPosition(anvilClient);
+      const userBalancesBefore = await readBalances(anvilClient, user);
+
+      await sendInNextBlockAs(anvilClient, {
+        from: user,
+        txs: [...(await delever.getRequirements()), tx],
+      });
+
+      expect(await assetsInLatestBlock(anvilClient, 'Repay')).toBe(repayAmount);
+      const sold =
+        (await assetsInLatestBlock(anvilClient, 'WithdrawCollateral')) -
+        (await assetsInLatestBlock(anvilClient, 'SupplyCollateral'));
+      expect(sold).toBeLessThanOrEqual(quote.maxSellAmount);
+      expect((await readPosition(anvilClient)).collateral).toBe(before.collateral - sold);
+      expect(await readBalances(anvilClient, user)).toEqual(userBalancesBefore);
     },
     leverageRoundTripTimeout,
   );

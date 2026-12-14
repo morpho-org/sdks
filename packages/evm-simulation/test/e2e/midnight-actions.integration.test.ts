@@ -69,7 +69,7 @@ import {
   UnsupportedLimitActionError,
   UnsupportedOperationError,
 } from '../../src/index.js';
-import { simulateOrThrow, simulationClientFor } from '../../src/test-helpers/index.js';
+import { forkSimulationClient, simulateOrThrow } from '../../src/test-helpers/index.js';
 import { seededMarketData } from '../setup.js';
 import { type E2eAsset, fundE2eAsset, getE2eAssets } from './assets.js';
 import { createE2eMarket, describeE2e, E2E_ACTORS, withE2eActor } from './setup.js';
@@ -338,7 +338,7 @@ const rejectInvalidStandaloneSupply = async (
   expect(() => toSimulationLimits(tx.action, { owner: wrongSpender })).toThrow(
     LimitAccountMismatchError,
   );
-  const config = simulationClientFor(client.transport.url, client.chain);
+  const config = forkSimulationClient(client, client.chain);
   const options = { owner, market, slippageTolerance: 0n };
   const [approval, ...remaining] = transactions;
   expect(approval?.to).not.toBe(tx.to);

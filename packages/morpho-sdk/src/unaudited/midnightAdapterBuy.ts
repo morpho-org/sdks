@@ -49,7 +49,9 @@ import { requireAdapterBigInt, validateAdapterFillUnits } from './validateOrder.
 
 /**
  * Where the vault finds the loan assets a {@link midnightAdapterBuy} pays, encoded as the MidnightAdapter's
- * `takerCallbackData = abi.encode(fundingAdapter, fundingData)`:
+ * `takerCallbackData = abi.encode(fundingAdapter, fundingData, boundContract)`. The SDK always sets `boundContract` to
+ * the zero address: `onBuy` ignores it, and the adapter's `buyerAssetsBound` then returns `type(uint256).max` instead of
+ * forwarding to it. The tuples below list `(fundingAdapter, fundingData)`:
  *
  * - `idle`: the vault's idle assets, `(address(0), "")`.
  * - `midnightMarket`: repaid credit that the order's own adapter withdraws at par from `market`,
@@ -218,7 +220,7 @@ const BUY_FUNDING_TYPES: readonly unknown[] = [
   'midnightAdapter',
 ] satisfies readonly MidnightAdapterBuyFunding['type'][];
 
-/** Encodes `abi.encode(fundingAdapter, fundingData)` and the action's id-only funding summary. */
+/** Encodes `abi.encode(fundingAdapter, fundingData, address(0))` and the action's id-only funding summary. */
 const encodeFunding = ({
   funding,
   adapter,
@@ -234,7 +236,10 @@ const encodeFunding = ({
 }): { readonly data: Hex; readonly args: FundingArgs } => {
   const encode = (fundingAdapter: Address, fundingData: Hex) =>
     wrapMidnightEncoding('takerCallbackData', () =>
-      encodeAbiParameters([{ type: 'address' }, { type: 'bytes' }], [fundingAdapter, fundingData]),
+      encodeAbiParameters(
+        [{ type: 'address' }, { type: 'bytes' }, { type: 'address' }],
+        [fundingAdapter, fundingData, zeroAddress],
+      ),
     );
   const midnightFunding = (market: MarketInput) => {
     validateMidnightMarket({ market, chainId });
@@ -322,9 +327,9 @@ const variantType = (variant: unknown): unknown =>
  * target encodes `midnightAdapterBundlesV1BuyWithAssetsTarget` with `minUnits` as the floor. The sender must be an
  * allocator of the adapter's parent vault and the bundle must be one too; the builder reads no state and does not
  * check either, nor whether a funding adapter belongs to the vault. The adapter itself must be an allocator of that
- * vault, and it must be built from vault-v2 #1430 or later (the SDK pins 600b2cc), whose `take` returns
- * `(buyerAssets, sellerAssets)`. Adapters built before that change return nothing from `take`, so a buy fails with
- * them.
+ * vault, and it must be built from vault-v2@d3fd441 (the deployed Base factory) or later, which decodes the
+ * three-field `takerCallbackData` and has `maxMarkets()`. Adapters built before vault-v2 #1430 return nothing from
+ * `take`, so a buy fails with them.
  *
  * **Unaudited:** the MidnightAdapterBundlesV1 contract has not been audited.
  *
@@ -380,7 +385,7 @@ const variantType = (variant: unknown): unknown =>
  * const tx = midnightAdapterBuy({
  *   chainId: 8453,
  *   vault,
- *   // A MidnightAdapter built from vault-v2 #1430 or later, whose take returns (buyerAssets, sellerAssets).
+ *   // A MidnightAdapter built from vault-v2@d3fd441 (the deployed Base factory) or later.
  *   adapter,
  *   market: marketData.params,
  *   target: { type: "assets", assets: 1_000_000n, minUnits: 1_010_000n },

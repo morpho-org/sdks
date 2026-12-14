@@ -11,7 +11,7 @@ import {
   toHex,
   zeroAddress,
 } from 'viem';
-import { arc, mainnet } from 'viem/chains';
+import { mainnet, tempo } from 'viem/chains';
 import { describe, expect, test, vi } from 'vitest';
 
 import {
@@ -646,15 +646,15 @@ describe('MorphoVaultV2.forceWithdraw', () => {
       });
     });
 
-    test('behavior: resolves requirements on a chain without viem multicall3 (Arc)', async () => {
-      expect(arc.contracts?.multicall3).toBeUndefined();
-      const arcBundler = getChainAddress(arc.id, 'bundles.vaultExitBundlesV1');
+    test('behavior: resolves requirements on a chain without viem multicall3 (Tempo)', async () => {
+      expect(tempo.contracts).not.toHaveProperty('multicall3');
+      const tempoBundler = getChainAddress(tempo.id, 'bundles.vaultExitBundlesV1');
       const now = 1_800_000_000n;
       const vaultData = vaultV2ExitData({ penalty: TWO_PERCENT });
-      const handle = createMockClient(arc);
+      const handle = createMockClient(tempo);
       mockRequirements(handle);
       const exit = withChainTimestamp(now, () =>
-        vaultFor(handle, { supportSignature: false, chain: arc }).forceWithdraw({
+        vaultFor(handle, { supportSignature: false, chain: tempo }).forceWithdraw({
           exitAssets: 51n,
           vaultData,
           userAddress: IN_KIND_USER,
@@ -665,7 +665,7 @@ describe('MorphoVaultV2.forceWithdraw', () => {
       expect(approval?.action).toEqual({
         type: 'erc20Approval',
         args: {
-          spender: arcBundler,
+          spender: tempoBundler,
           amount: maxUint256,
         },
       });

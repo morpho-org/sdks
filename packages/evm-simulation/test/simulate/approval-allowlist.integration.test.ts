@@ -22,7 +22,11 @@ import {
   UnexpectedMorphoAuthorizationError,
   UnexpectedTokenApprovalError,
 } from '../../src/index.js';
-import { simulateOrThrow, simulationClientFor } from '../../src/test-helpers/index.js';
+import {
+  type FixtureClient,
+  forkSimulationClient,
+  simulateOrThrow,
+} from '../../src/test-helpers/index.js';
 
 const test = createViemTest(mainnet, {
   forkUrl: getErpcForkUrl(mainnet.id, process.env.ERPC_SECRET),
@@ -48,8 +52,7 @@ const CbbtcUsdcBlue = new MarketParams({
   lltv: 860_000_000_000_000_000n,
 });
 
-const configFor = (client: { transport: { url?: string } }) =>
-  simulationClientFor(client.transport.url, mainnet);
+const configFor = (client: FixtureClient) => forkSimulationClient(client, mainnet);
 
 const expectTokenApprovalFailure = async (
   simulation: Promise<unknown>,

@@ -311,6 +311,22 @@ describe('fetchZeroExQuote swap fee', () => {
     expect((error as ZeroExQuoteSwapFeeMismatchError).field).toBe(field);
   });
 
+  test('error: ZeroExQuoteSwapFeeMismatchError when the integratorFees entry is not an object', async () => {
+    const { fetch } = createJsonFetch(
+      leverFeeResponse({
+        integratorFee: { amount: '10100000', token: loanToken, type: 'volume' },
+        integratorFees: ['10100000'],
+      }),
+    );
+
+    await expect(fetchZeroExQuote({ ...leverRequest, fetch })).rejects.toMatchObject({
+      constructor: ZeroExQuoteSwapFeeMismatchError,
+      field: 'amount',
+      expected: '10100000',
+      actual: 'unknown',
+    });
+  });
+
   test('error: ZeroExQuoteSwapFeeMismatchError names both amounts when the two summaries disagree within the tolerance', async () => {
     const { fetch } = createJsonFetch(
       leverFeeResponse({

@@ -35,8 +35,9 @@ import {
   UnexpectedTokenApprovalError,
 } from '../../src/index.js';
 import {
+  type FixtureClient,
+  forkSimulationClient,
   simulateOrThrow,
-  simulationClientFor,
   unwrapReport,
 } from '../../src/test-helpers/index.js';
 import { describeE2e } from '../e2e/setup.js';
@@ -76,8 +77,7 @@ const market = new MarketParams({
   enterGate: zeroAddress,
   liquidatorGate: zeroAddress,
 });
-const configFor = (client: { transport: { url?: string } }) =>
-  simulationClientFor(client.transport.url, base);
+const configFor = (client: FixtureClient) => forkSimulationClient(client, base);
 
 const supply = (assets: bigint, onBehalf: Address) =>
   midnightSupplyCollateral({ chainId: base.id, market, assets, onBehalf });
@@ -178,7 +178,7 @@ describeE2e(nativeScenario, (nativeTest, { chainId }) => {
             amount: assets - nativeAmount,
           });
         }
-        const config = simulationClientFor(client.transport.url, chainId);
+        const config = forkSimulationClient(client, chainId);
         const deadline = (await client.getBlock()).timestamp + 600n;
         const supplyParams = {
           chainId,

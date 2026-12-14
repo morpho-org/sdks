@@ -1,4 +1,4 @@
-import { type Chain, createPublicClient, defineChain, http } from 'viem';
+import { type Chain, type Client, createPublicClient, custom, defineChain, http } from 'viem';
 
 import type { SimulationClient } from '../types.js';
 
@@ -52,5 +52,26 @@ export function simulationClientFor(
       retryCount: 0,
       timeout,
     }),
+  });
+}
+
+/** Test adapter: the part of a fork fixture's client that {@link forkSimulationClient} uses. */
+export type FixtureClient = Pick<Client, 'request'>;
+
+/**
+ * Test adapter: a simulation client that sends its requests through a fork
+ * fixture's client instead of the Anvil URL, with the same settings as
+ * {@link simulationClientFor}'s defaults: no retries, the fixture's 30 s timeout
+ * and no custom `fetchFn`. The fixture sees every request, so it can revert its
+ * Anvil and reuse it for the next test. Tests that need a proxy, a custom
+ * `fetchFn` or another timeout keep {@link simulationClientFor} on the URL.
+ */
+export function forkSimulationClient(
+  client: FixtureClient,
+  chain: Chain | number,
+): SimulationClient {
+  return createPublicClient({
+    chain: typeof chain === 'number' ? testChain(chain) : chain,
+    transport: custom({ request: client.request }, { retryCount: 0 }),
   });
 }

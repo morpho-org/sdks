@@ -10,6 +10,7 @@ export {
   MidnightAdapterSameMarketFundingError,
   MidnightAdapterSelfFundingError,
   MidnightAdapterSenderNotAllocatorError,
+  MidnightAdapterTooManyMarketsError,
   MidnightAdapterVaultMismatchError,
   MidnightAdapterZeroAddressError,
 } from './errors.js';

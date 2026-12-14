@@ -21,7 +21,16 @@ const mainnetLeverageForkUrl =
  * The fork every leverage fork test of a chain runs on: one pinned block per chain, after the registry's
  * ZeroExLeverageBundlesV1 was deployed, where the recordings of `zeroExRegistryQuotes.ts` replay.
  */
-export const leverageFork = {
+export const leverageFork: {
+  readonly [id in (typeof mainnet | typeof base)['id']]: {
+    readonly chain: Extract<typeof mainnet | typeof base, { id: id }>;
+    readonly options: {
+      readonly forkUrl: string;
+      readonly chainId: id;
+      readonly forkBlockNumber: bigint;
+    };
+  };
+} = {
   [mainnet.id]: {
     chain: mainnet,
     options: {
@@ -38,7 +47,7 @@ export const leverageFork = {
       forkBlockNumber: BASE_LEVERAGE_FORK_BLOCK,
     },
   },
-} as const;
+};
 
 /** A chain the leverage fork tests run on. */
 export type LeverageForkChainId = keyof typeof leverageFork;

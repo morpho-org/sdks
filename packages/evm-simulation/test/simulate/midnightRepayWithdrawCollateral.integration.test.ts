@@ -39,8 +39,9 @@ import {
   toSimulationLimits,
 } from '../../src/index.js';
 import {
+  type FixtureClient,
+  forkSimulationClient,
   simulateOrThrowFirst,
-  simulationClientFor,
   unwrapReport,
 } from '../../src/test-helpers/index.js';
 
@@ -154,8 +155,7 @@ const wNativeLoanFixture = {
 };
 type MarketFixture = typeof baseFixture;
 
-const configFor = (client: { transport: { url?: string } }) =>
-  simulationClientFor(client.transport.url, base);
+const configFor = (client: FixtureClient) => forkSimulationClient(client, base);
 
 const readDebtAt = (
   client: AnvilTestClient<typeof base>,

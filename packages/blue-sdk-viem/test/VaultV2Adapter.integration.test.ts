@@ -22,14 +22,15 @@ import {
   setterRatifierAbi,
   Tree,
 } from '@morpho-org/midnight-sdk';
-import { ChainId, getChainAddress, shippedAddressesRegistry } from '@morpho-org/morpho-ts';
+import { ChainId, getChainAddress } from '@morpho-org/morpho-ts';
 import { type AnvilTestClient, getErpcForkUrl } from '@morpho-org/test';
 import { testAccount } from '@morpho-org/test/fixtures';
 import {
   BASE_MIDNIGHT_FORK_BLOCK_NUMBER,
   createVaultV2MidnightAdapterFixture,
+  installMidnightAdapterFactory,
+  MAX_MIDNIGHT_ADAPTER_MARKETS,
   MIDNIGHT_ADAPTER_IDLE_FUNDING_DATA,
-  TEST_MIDNIGHT_ADAPTER_FACTORY,
   takeVaultV2MidnightAdapterOffer,
 } from '@morpho-org/test/midnight';
 import { createViemTest } from '@morpho-org/test/vitest';
@@ -272,13 +273,10 @@ describe('VaultV2Adapter', () => {
 
 describe('VaultV2 Midnight adapter', () => {
   vaultV2Test(
-    'loads a Blue vault without a shipped Midnight adapter factory',
+    'loads a Blue vault at a block before the shipped Midnight factory deployment',
     async ({ client }) => {
-      expect(shippedAddressesRegistry[ChainId.BaseMainnet]).not.toHaveProperty(
-        'midnightAdapterFactory',
-      );
       const factoryCode = await client.getCode({
-        address: TEST_MIDNIGHT_ADAPTER_FACTORY,
+        address: getChainAddress(ChainId.BaseMainnet, 'midnightAdapterFactory'),
       });
       expect(factoryCode === undefined || factoryCode === '0x').toBe(true);
 
@@ -451,12 +449,25 @@ describe('VaultV2 Midnight adapter', () => {
         ],
       });
       const oneMarketQueryGas = await traceDeploylessGas();
-      const estimated250MarketGas = emptyQueryGas + (oneMarketQueryGas - emptyQueryGas) * 250n;
+      const maxMaxMarkets = await client.readContract({
+        address,
+        abi: midnightAdapterAbi,
+        functionName: 'MAX_MAX_MARKETS',
+      });
+      const estimatedFullMarketGas =
+        emptyQueryGas + (oneMarketQueryGas - emptyQueryGas) * maxMaxMarkets;
       expect(oneMarketQueryGas).toBeGreaterThan(emptyQueryGas);
-      // The frozen adapter stores `minForceSellPrice` in its own slot, which puts
-      // a full 250-market query just above 30M gas; it must stay under geth's
-      // default `eth_call` gas cap (`--rpc.gascap`, 50M).
-      expect(estimated250MarketGas).toBeLessThan(50_000_000n);
+      // The deployed adapter stores `minNetForceSellPrice` in its own slot, so a query of
+      // `MAX_MAX_MARKETS` markets must stay under geth's default `eth_call` gas cap (`--rpc.gascap`, 50M).
+      expect(estimatedFullMarketGas).toBeLessThan(50_000_000n);
+
+      const minNetForceSellPrice = parseUnits('0.95', 18);
+      await client.writeContract({
+        address,
+        abi: midnightAdapterAbi,
+        functionName: 'setMinNetForceSellPrice',
+        args: [MarketUtils.toId(market), minNetForceSellPrice],
+      });
 
       const [deployless, fallback, force] = await Promise.all([
         fetchVaultV2MidnightAdapter(address, client),
@@ -519,7 +530,7 @@ describe('VaultV2 Midnight adapter', () => {
       );
 
       const marketId = MarketUtils.toId(market);
-      const [netCredit, netRate, maturity, index, forceSellable, forceRemoved, minForceSellPrice] =
+      const [netCredit, netRate, maturity, index, forceSellable, forceRemoved, onchainMinPrice] =
         await client.readContract({
           address,
           abi: midnightAdapterAbi,
@@ -533,8 +544,21 @@ describe('VaultV2 Midnight adapter', () => {
         index: BigInt(index),
         forceSellable,
         forceRemoved,
-        minForceSellPrice,
+        minForceSellPrice: onchainMinPrice,
       });
+      for (const fetched of [deployless, fallback, force]) {
+        expect(fetched.marketData[marketId]?.minNetForceSellPrice).toBe(onchainMinPrice);
+        expect(fetched.marketData[marketId]?.minForceSellPrice).toBe(onchainMinPrice);
+      }
+      expect(onchainMinPrice).toBe(minNetForceSellPrice);
+      expect(deployless.maxMarkets).toBe(
+        await client.readContract({
+          address,
+          abi: midnightAdapterAbi,
+          functionName: 'maxMarkets',
+        }),
+      );
+      expect(deployless.maxMarkets).toBe(BigInt(MAX_MIDNIGHT_ADAPTER_MARKETS));
       const [credit, pendingFee, lastLossFactor, lastAccrual] = await client.readContract({
         address: midnight,
         abi: midnightAbi,
@@ -666,6 +690,88 @@ describe('VaultV2 Midnight adapter', () => {
       expect(deploylessVault.liquidityAllocations?.[0]?.id).toBe(
         VaultV2MidnightAdapter.adapterCapId(address),
       );
+    },
+  );
+
+  midnightAdapterTest(
+    'behavior: reads the configured maxMarkets through the deployless query',
+    async ({ client }) => {
+      const { adapters } = await createVaultV2MidnightAdapterFixture({
+        client,
+        asset: getChainAddress(ChainId.BaseMainnet, 'usdc'),
+        salts: [padHex(toHex(15n), { size: 32 })],
+      });
+      const address = adapters[0]?.address;
+      if (address === undefined) throw new Error('Expected a Midnight adapter');
+      const setMaxMarkets = async (
+        functionName: 'decreaseMaxMarkets' | 'increaseMaxMarkets',
+        value: bigint,
+      ) => {
+        const data = encodeFunctionData({ abi: midnightAdapterAbi, functionName, args: [value] });
+        await client.writeContract({
+          address,
+          abi: midnightAdapterAbi,
+          functionName: 'submit',
+          args: [data],
+        });
+        await client.sendTransaction({ to: address, data });
+      };
+
+      for (const [functionName, value] of [
+        ['decreaseMaxMarkets', 0n],
+        ['increaseMaxMarkets', 37n],
+      ] as const) {
+        await setMaxMarkets(functionName, value);
+        const onchain = await client.readContract({
+          address,
+          abi: midnightAdapterAbi,
+          functionName: 'maxMarkets',
+        });
+        // `force` fails instead of retrying with direct reads, so the value comes from the query bytecode.
+        const forced = await fetchVaultV2MidnightAdapter(address, client, { deployless: 'force' });
+
+        expect(onchain).toBe(value);
+        expect(forced.maxMarkets).toBe(value);
+      }
+    },
+  );
+
+  midnightAdapterTest(
+    'behavior: reads the pre-release MAX_MARKETS through the deployless query',
+    async ({ client }) => {
+      // Overwrites the deployed factory with the pre-release one, whose adapters expose `MAX_MARKETS`
+      // and no `maxMarkets`; the fixture then keeps that factory.
+      await installMidnightAdapterFactory({
+        client,
+        address: getChainAddress(ChainId.BaseMainnet, 'midnightAdapterFactory'),
+      });
+      const { adapters } = await createVaultV2MidnightAdapterFixture({
+        client,
+        asset: getChainAddress(ChainId.BaseMainnet, 'usdc'),
+        salts: [padHex(toHex(14n), { size: 32 })],
+      });
+      const address = adapters[0]?.address;
+      if (address === undefined) throw new Error('Expected a Midnight adapter');
+      const legacyMaxMarketsAbi = parseAbi([
+        'function maxMarkets() view returns (uint256)',
+        'function MAX_MARKETS() view returns (uint256)',
+      ]);
+      await expect(
+        client.readContract({ address, abi: legacyMaxMarketsAbi, functionName: 'maxMarkets' }),
+      ).rejects.toThrow();
+      const maxMarkets = await client.readContract({
+        address,
+        abi: legacyMaxMarketsAbi,
+        functionName: 'MAX_MARKETS',
+      });
+
+      // `force` fails instead of retrying with direct reads, so this checks the query's own fallback.
+      const forced = await fetchVaultV2MidnightAdapter(address, client, { deployless: 'force' });
+      const direct = await fetchVaultV2MidnightAdapter(address, client, { deployless: false });
+
+      expect(maxMarkets).toBe(BigInt(MAX_MIDNIGHT_ADAPTER_MARKETS));
+      expect(forced.maxMarkets).toBe(maxMarkets);
+      expect(direct).toStrictEqual(forced);
     },
   );
 });

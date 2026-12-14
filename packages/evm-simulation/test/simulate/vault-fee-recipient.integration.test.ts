@@ -22,7 +22,7 @@ import {
   type InputOperationLimit,
   toSimulationAuthorizations,
 } from '../../src/index.js';
-import { simulateOrThrowFirst, simulationClientFor } from '../../src/test-helpers/index.js';
+import { forkSimulationClient, simulateOrThrowFirst } from '../../src/test-helpers/index.js';
 import { seededVaultData } from '../setup.js';
 
 const test = createViemTest(mainnet, {
@@ -159,7 +159,7 @@ for (const exit of ['redeem', 'withdraw'] as const) {
       }),
       transactions: [{ from: owner, to: tx.to, data: tx.data }],
     };
-    const config = simulationClientFor(client.transport.url, mainnet);
+    const config = forkSimulationClient(client, mainnet);
     const result = await simulateOrThrowFirst(config, {
       ...request,
       limits: {
@@ -301,7 +301,7 @@ for (const exit of ['redeem', 'withdraw', 'migrate'] as const) {
       }),
       transactions: [{ from: owner, to: tx.to, data: tx.data }],
     };
-    const config = simulationClientFor(client.transport.url, mainnet);
+    const config = forkSimulationClient(client, mainnet);
     const result = await simulateOrThrowFirst(config, {
       ...request,
       limits: { operations: [operation] },

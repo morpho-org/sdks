@@ -1087,6 +1087,7 @@ describe('classifyError', () => {
     ['SimulationValidationError', 'config'],
     ['InvalidBigIntInputError', 'config'],
     ['InvalidMidnightNativeAmountTypeError', 'config'],
+    ['MidnightAdapterTooManyMarketsError', 'config'],
     ['UnsupportedChainError', 'config'],
     ['RpcTransportError', 'infra'],
     ['TimeoutError', 'infra'],

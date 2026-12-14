@@ -39,6 +39,7 @@ import {
   zeroExRegistryRecording,
 } from '../../fixtures/zeroExRegistryQuotes.js';
 import { liveBaseForkBlock } from '../../helpers/liveBaseFork.js';
+import { setUpLltvMarket } from '../../helpers/lltvMarket.js';
 import {
   shipZeroExLeverageBundle,
   unshipZeroExLeverageBundle,
@@ -362,6 +363,7 @@ const expectDeleverRevert = async (
     timestamp,
     beforeRevert,
     from = user,
+    params = marketParams,
   }: {
     readonly requirements: readonly {
       readonly to: Address;
@@ -373,6 +375,7 @@ const expectDeleverRevert = async (
     readonly timestamp?: bigint;
     readonly beforeRevert?: () => Promise<void>;
     readonly from?: Address;
+    readonly params?: MarketParams;
   },
 ) => {
   if (requirements.length > 0) {
@@ -387,12 +390,12 @@ const expectDeleverRevert = async (
   const readAccounts = () =>
     Promise.all(
       accounts.map(async (account) => ({
-        position: await readPosition(client, { account }),
-        balances: await readAccountBalances(client, { account }),
+        position: await readPosition(client, { account, params }),
+        balances: await readAccountBalances(client, { account, params }),
       })),
     );
   const before = await readAccounts();
-  const balancesBefore = await readBundleBalances(client);
+  const balancesBefore = await readBundleBalances(client, params);
   const { functionName, args } = decodeFunctionData({
     abi: zeroExLeverageBundlesV1Abi,
     data,
@@ -429,7 +432,7 @@ const expectDeleverRevert = async (
   const receipt = await client.getTransactionReceipt({ hash });
   expect(receipt.status).toBe('reverted');
   expect(await readAccounts()).toEqual(before);
-  expect(await readBundleBalances(client)).toEqual(balancesBefore);
+  expect(await readBundleBalances(client, params)).toEqual(balancesBefore);
 };
 
 describe.sequential('MorphoBlue.delever round trip through 0x on Base and Ethereum forks', () => {
@@ -781,6 +784,49 @@ describe.sequential('MorphoBlue.delever round trip through 0x on Base and Ethere
   );
 
   recordedTest(
+    "behavior: a Delever built for one userAddress and sent by an account with half its debt delevers the sender's position, whose signed maxLtv is the named user's LTV and not the sender's, and leaves the named user untouched",
+    async ({ client }) => {
+      const anvilClient = client as AnvilTestClient;
+      const { delever } = await buildDelever(anvilClient, { quoteFor: recordedDeleverQuote });
+      const requirements = await delever.getRequirements();
+      const tx = delever.buildTx();
+      expect(isAddressEqual(tx.action.args.onBehalf, user)).toBe(true);
+      await openPosition(anvilClient, { account: otherUser, borrowed: debt / 2n });
+      const market = anvilClient
+        .extend(morphoViemExtension())
+        .morpho.blue(marketParams, anvilClient.chain.id);
+      const ltvOf = async (account: Address) => {
+        const data = await market.getLeverageData({ userAddress: account });
+        const { ltv } = data.position.accrueInterest(data.block.timestamp);
+        assert(ltv != null);
+        return ltv;
+      };
+      const senderLtvBefore = await ltvOf(otherUser);
+      // The limit follows the position the Delever was built for: it sits above the sender's LTV, so for the sender
+      // it no longer means "never raise my LTV".
+      const encodedMaxLtv = decodeFunctionData({ abi: zeroExLeverageBundlesV1Abi, data: tx.data })
+        .args?.[4];
+      expect(encodedMaxLtv).toBe(tx.action.args.maxLtv);
+      expect(encodedMaxLtv).toBeGreaterThan(senderLtvBefore);
+      const userBefore = await readPosition(anvilClient);
+      const userBalancesBefore = await readAccountBalances(anvilClient);
+      const bundleBefore = await readBundleBalances(anvilClient);
+
+      await sendInNextBlockAs(anvilClient, { from: otherUser, txs: [...requirements, tx] });
+
+      expect(await readPosition(anvilClient)).toEqual(userBefore);
+      expect(await readAccountBalances(anvilClient)).toEqual(userBalancesBefore);
+      expect(await repaidInLatestBlock(anvilClient)).toBe(0n);
+      expect(await repaidInLatestBlock(anvilClient, { account: otherUser })).toBeGreaterThanOrEqual(
+        tx.action.args.minRepayAssets,
+      );
+      expect(await ltvOf(otherUser)).toBeLessThan(senderLtvBefore);
+      expect(await readBundleBalances(anvilClient)).toEqual(bundleBefore);
+    },
+    leverageRoundTripTimeout,
+  );
+
+  recordedTest(
     "behavior: a signed maxCollateralToSell above the quote's sellAmount sells only sellAmount, supplies the unsold collateral back for the user, repays at least minRepayAssets and sends the output above the debt to the user",
     async ({ client }) => {
       const anvilClient = client as AnvilTestClient;
@@ -942,6 +988,102 @@ describe.sequential('MorphoBlue.delever round trip through 0x on Base and Ethere
     },
     leverageRoundTripTimeout,
   );
+
+  describe.each([
+    { label: '96.5%', lltv: parseUnits('96.5', 16) },
+    { label: '98%', lltv: parseUnits('98', 16) },
+  ])('on a $label LLTV market at the Base leverage fork block', ({ lltv }) => {
+    /** Twice what the recorded quote sells, so the Delever halves the position's collateral. */
+    const collateralAssets = deleverRoute.amount * 2n;
+    const setUp = (client: AnvilTestClient) =>
+      setUpLltvMarket(client, { marketParams, lltv, liquidity: parseUnits('1000', 6) });
+    const debtAt = (ltv: bigint) => (price: bigint) =>
+      MathLib.wMulDown(MathLib.mulDivDown(collateralAssets, price, ORACLE_PRICE_SCALE), ltv);
+    const readPrice = (client: AnvilTestClient) =>
+      client.readContract({
+        address: marketParams.oracle,
+        abi: parseAbi(['function price() view returns (uint256)']),
+        functionName: 'price',
+      });
+
+    recordedTest(
+      '[INV-12] behavior: a position at the safe LTV delevers, signing a maxLtv under its own LTV and ending under it',
+      async ({ client }) => {
+        const anvilClient = client as AnvilTestClient;
+        const params = await setUp(anvilClient);
+        const { tx, leverageData, after } = await deleverRoundTrip(anvilClient, {
+          quoteFor: recordedDeleverQuote,
+          debtFor: debtAt(getSafeLtv(lltv)),
+          params,
+          collateralAssets,
+        });
+        const ltvBefore = leverageData.position.ltv;
+        assert(ltvBefore != null);
+        expect(ltvBefore).toBeGreaterThan(getSafeLtv(lltv) - MathLib.WAD / 10_000n);
+        // Selling half the collateral for at least minRepayAssets lowers the LTV: the signed bound sits under the
+        // position's own LTV, far from the LLTV.
+        expect(tx.action.args.maxLtv).toBeLessThan(ltvBefore);
+        const ltvAfter = MathLib.wDivUp(
+          leverageData.market.toBorrowAssets(after.borrowShares),
+          MathLib.mulDivDown(after.collateral, await readPrice(anvilClient), ORACLE_PRICE_SCALE),
+        );
+        expect(ltvAfter).toBeLessThanOrEqual(tx.action.args.maxLtv);
+      },
+      leverageRoundTripTimeout,
+    );
+
+    recordedTest(
+      'S-13 behavior: a position a quarter of a percent under the LLTV, past the safe LTV, still delevers and ends under its own LTV',
+      async ({ client }) => {
+        const anvilClient = client as AnvilTestClient;
+        const params = await setUp(anvilClient);
+        const { tx, leverageData, after } = await deleverRoundTrip(anvilClient, {
+          quoteFor: recordedDeleverQuote,
+          debtFor: debtAt(lltv - MathLib.WAD / 400n),
+          params,
+          collateralAssets,
+        });
+        const ltvBefore = leverageData.position.ltv;
+        assert(ltvBefore != null);
+        expect(ltvBefore).toBeGreaterThan(getSafeLtv(lltv));
+        expect(ltvBefore).toBeLessThan(lltv);
+        expect(tx.action.args.maxLtv).toBeLessThanOrEqual(ltvBefore);
+        const ltvAfter = MathLib.wDivUp(
+          leverageData.market.toBorrowAssets(after.borrowShares),
+          MathLib.mulDivDown(after.collateral, await readPrice(anvilClient), ORACLE_PRICE_SCALE),
+        );
+        expect(ltvAfter).toBeLessThan(ltvBefore);
+      },
+      leverageRoundTripTimeout,
+    );
+
+    recordedTest(
+      'S-13 error: a Delever built at the safe LTV reverts and moves nothing once a 1% oracle drop puts its fill above the signed maxLtv',
+      async ({ client }) => {
+        const anvilClient = client as AnvilTestClient;
+        const params = await setUp(anvilClient);
+        const { delever } = await buildDelever(anvilClient, {
+          quoteFor: recordedDeleverQuote,
+          debtFor: debtAt(getSafeLtv(lltv)),
+          params,
+          collateralAssets,
+        });
+        const price = await readPrice(anvilClient);
+        await expectDeleverRevert(anvilClient, {
+          requirements: await delever.getRequirements(),
+          data: delever.buildTx().data,
+          errorName: 'LtvExceeded',
+          beforeRevert: () =>
+            anvilClient.setCode({
+              address: marketParams.oracle,
+              bytecode: constantPriceOracleCode((price * 99n) / 100n),
+            }),
+          params,
+        });
+      },
+      leverageRoundTripTimeout,
+    );
+  });
 
   wbtcRecordedTest(
     'behavior: a recorded WBTC (8 decimals) to USDC (6 decimals) quote delevers an Ethereum WBTC/USDC position, selling the quoted collateral, repaying at least minRepayAssets and lowering the LTV',

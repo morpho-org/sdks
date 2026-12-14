@@ -9,7 +9,12 @@ export {
   throwRevert,
   unwrapReport,
 } from './simulate-or-throw.js';
-export { keepErrorStatus, simulationClientFor } from './simulation-client.js';
+export {
+  type FixtureClient,
+  forkSimulationClient,
+  keepErrorStatus,
+  simulationClientFor,
+} from './simulation-client.js';
 export {
   encodeZeroExExec,
   encodeZeroExLever,

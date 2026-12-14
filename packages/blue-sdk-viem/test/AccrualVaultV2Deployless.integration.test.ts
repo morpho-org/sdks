@@ -9,7 +9,6 @@ import {
   type IAccrualVaultV2Adapter,
   MarketParams,
   MathLib,
-  registerCustomAddresses,
   VaultV2MorphoVaultV1Adapter,
 } from '@morpho-org/blue-sdk';
 import {
@@ -29,7 +28,6 @@ import {
   BASE_MIDNIGHT_FORK_BLOCK_NUMBER,
   createVaultV2MidnightAdapterFixture,
   MIDNIGHT_ADAPTER_IDLE_FUNDING_DATA,
-  TEST_MIDNIGHT_ADAPTER_FACTORY,
   takeVaultV2MidnightAdapterOffer,
 } from '@morpho-org/test/midnight';
 import { createViemTest } from '@morpho-org/test/vitest';
@@ -882,12 +880,7 @@ describe('fetchAccrualVaultV2 with Midnight adapters', () => {
   midnightAccrualTest(
     'reads a non-Midnight vault deployless when the registered Midnight factory reverts',
     async ({ client }) => {
-      const factory = TEST_MIDNIGHT_ADAPTER_FACTORY;
-      registerCustomAddresses({
-        addresses: {
-          [ChainId.BaseMainnet]: { midnightAdapterFactory: factory },
-        },
-      });
+      const factory = getChainAddress(ChainId.BaseMainnet, 'midnightAdapterFactory');
       await client.setCode({ address: factory, bytecode: '0x60006000fd' });
 
       await expect(

@@ -26,7 +26,11 @@ import { base } from 'viem/chains';
 import { describe, expect } from 'vitest';
 
 import { ConsumerLimitViolationError, toSimulationLimits } from '../../src/index.js';
-import { simulateOrThrow, simulationClientFor } from '../../src/test-helpers/index.js';
+import {
+  type FixtureClient,
+  forkSimulationClient,
+  simulateOrThrow,
+} from '../../src/test-helpers/index.js';
 
 const test = createViemTest(base, {
   forkUrl: getErpcForkUrl(base.id, process.env.ERPC_SECRET),
@@ -88,8 +92,7 @@ const twoCollateralMarket = new MarketParams({
   enterGate: zeroAddress,
   liquidatorGate: zeroAddress,
 });
-const configFor = (client: { transport: { url?: string } }) =>
-  simulationClientFor(client.transport.url, base);
+const configFor = (client: FixtureClient) => forkSimulationClient(client, base);
 const validation = {
   apiUrl: 'https://api.example/base/',
   fetch: async () =>

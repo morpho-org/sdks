@@ -1,6 +1,6 @@
 {
   "name": "@morpho-org/evm-simulation",
-  "version": "9.6.0",
+  "version": "9.6.1",
   "description": "EVM simulation engine for Morpho transactions.",
   "homepage": "https://github.com/morpho-org/sdks",
   "bugs": {
@@ -50,7 +50,7 @@
     "fast-check": "catalog:",
     "solc": "0.8.36",
     "typescript": "catalog:",
-    "viem": "^2.55.10",
+    "viem": "^2.57.16",
     "vitest": "catalog:"
   },
   "peerDependencies": {

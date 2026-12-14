@@ -19,7 +19,11 @@ import { mainnet } from 'viem/chains';
 import { expect } from 'vitest';
 
 import { ConsumerLimitViolationError, SimulationRevertedError } from '../../src/index.js';
-import { simulateOrThrow, simulationClientFor } from '../../src/test-helpers/index.js';
+import {
+  type FixtureClient,
+  forkSimulationClient,
+  simulateOrThrow,
+} from '../../src/test-helpers/index.js';
 import { seededMarketData } from '../setup.js';
 
 // Pinned after the bundles deployments the verified pipeline routes through.
@@ -63,9 +67,9 @@ const WstethWethBlue = new MarketParams({
   lltv: 945_000_000_000_000_000n,
 });
 
-const configFor = (client: { transport: { url?: string } }) =>
+const configFor = (client: FixtureClient) =>
   // Cold fork reads may exceed viem's default timeout while fetching upstream state.
-  simulationClientFor(client.transport.url, mainnet);
+  forkSimulationClient(client, mainnet);
 
 describe.sequential('simulate — real revert propagation', () => {
   test('error: SimulationRevertedError for insufficient ERC-20 balance', async ({ client }) => {

@@ -17,7 +17,11 @@ import {
   toSimulationLimits,
   UnexpectedMorphoAuthorizationError,
 } from '../../src/index.js';
-import { simulateOrThrow, simulationClientFor } from '../../src/test-helpers/index.js';
+import {
+  forkSimulationClient,
+  simulateOrThrow,
+  simulationClientFor,
+} from '../../src/test-helpers/index.js';
 
 const test = createViemTest(mainnet, {
   forkUrl: getErpcForkUrl(mainnet.id, process.env.ERPC_SECRET),
@@ -76,7 +80,7 @@ test('verifies callback burns and owner proceeds independently on a real Blue wi
     onBehalf: callback,
     expected: { assetsReceived: positionData.supplyAssets },
   });
-  const config = simulationClientFor(client.transport.url, mainnet);
+  const config = forkSimulationClient(client, mainnet);
   const run = (
     transaction: { to: Address; data: `0x${string}`; value: bigint },
     selectedLimits = limits,

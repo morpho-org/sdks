@@ -52,7 +52,12 @@ import {
   SlippageCheckUnavailableError,
   toSimulationAuthorizations,
 } from '../../src/index.js';
-import { simulateOrThrow, simulationClientFor } from '../../src/test-helpers/index.js';
+import {
+  type FixtureClient,
+  forkSimulationClient,
+  simulateOrThrow,
+  simulationClientFor,
+} from '../../src/test-helpers/index.js';
 import { deployIdleVaultV2, seededMarketData, seededVaultData } from '../setup.js';
 
 // The near-LLTV borrow below depends on this block's cbBTC oracle price.
@@ -84,8 +89,7 @@ const CbbtcUsdcBlue = new MarketParams({
   lltv: 860_000_000_000_000_000n,
 });
 
-const configFor = (client: { transport: { url?: string } }) =>
-  simulationClientFor(client.transport.url, mainnet);
+const configFor = (client: FixtureClient) => forkSimulationClient(client, mainnet);
 
 const executeApprovals = async (
   client: AnvilTestClient<typeof mainnet>,

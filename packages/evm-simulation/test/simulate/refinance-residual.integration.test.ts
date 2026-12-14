@@ -18,7 +18,7 @@ import { mainnet } from 'viem/chains';
 import { expect } from 'vitest';
 
 import { simulate, toSimulationAuthorizations } from '../../src/index.js';
-import { simulationClientFor } from '../../src/test-helpers/index.js';
+import { forkSimulationClient } from '../../src/test-helpers/index.js';
 
 const test = createViemTest(mainnet, {
   forkUrl: process.env.MAINNET_RPC_URL ?? getErpcForkUrl(mainnet.id, process.env.ERPC_SECRET),
@@ -76,7 +76,7 @@ test('warns about a refinance into a newly created market with different collate
     functionName: 'supplyCollateral',
     args: [sourceMarket, assets, owner, '0x'],
   });
-  const report = await simulate(simulationClientFor(client.transport.url, mainnet), {
+  const report = await simulate(forkSimulationClient(client, mainnet), {
     limits: {
       operations: [
         {
@@ -217,7 +217,7 @@ test('allows an SDK refinance into a same-token market created in the bundle', a
     deadline: maxUint256,
   });
   const tx = refinance.buildTx();
-  const report = await simulate(simulationClientFor(client.transport.url, mainnet), {
+  const report = await simulate(forkSimulationClient(client, mainnet), {
     mode: 'preview',
     authorizations: toSimulationAuthorizations({
       owner,
@@ -302,7 +302,7 @@ test.for([false, true])(
       deadline: maxUint256,
     });
     const tx = refinance.buildTx();
-    const report = await simulate(simulationClientFor(client.transport.url, mainnet), {
+    const report = await simulate(forkSimulationClient(client, mainnet), {
       mode: 'preview',
       authorizations: toSimulationAuthorizations({
         owner,

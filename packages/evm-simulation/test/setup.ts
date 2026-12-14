@@ -29,7 +29,7 @@ import { mainnet } from 'viem/chains';
  * when a fork spec actually runs, so offline test collection can import this
  * module without a key. Without it, Anvil uses mainnet's public RPC.
  */
-export const test = createViemTest(mainnet, {
+export const test: ReturnType<typeof createViemTest<typeof mainnet>> = createViemTest(mainnet, {
   forkUrl: getErpcForkUrl(mainnet.id, process.env.ERPC_SECRET),
   chainId: mainnet.id,
   forkBlockNumber: MAINNET_FORK_BLOCK,

@@ -9,6 +9,8 @@ export {
   AnvilStartupError,
   MidnightAdapterFactoryCodeError,
   MidnightAdapterFactoryDeploymentError,
+  MidnightAdapterFactoryMismatchError,
+  MidnightAdapterFactoryUnknownCodeError,
 } from './errors.js';
 export * from './fixtures.js';
 export {

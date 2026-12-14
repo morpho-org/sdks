@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity ^0.8.0;
 
-/// @dev Subset of morpho-org/vault-v2@e7821fd `IMidnightAdapter` read by the deployless queries.
+/// @dev Subset of morpho-org/vault-v2@d3fd441 `IMidnightAdapter` read by the deployless queries, plus the
+/// pre-release `MAX_MARKETS` constant read when an adapter has no `maxMarkets`.
 interface IMidnightAdapter {
     function parentVault() external view returns (address);
     function asset() external view returns (address);
@@ -12,6 +13,8 @@ interface IMidnightAdapter {
     function minNetBuyRate() external view returns (uint128);
     function maxNetSellRate() external view returns (uint128);
     function shortfallAllowance() external view returns (uint128);
+    function maxMarkets() external view returns (uint256);
+    function MAX_MARKETS() external view returns (uint256);
     function durations() external view returns (uint256[] memory);
     function durationAllocations(uint256 length) external view returns (uint256[] memory);
     function marketIdsLength() external view returns (uint256);
@@ -26,6 +29,6 @@ interface IMidnightAdapter {
             uint8 index,
             bool forceSellable,
             bool forceRemoved,
-            uint256 minForceSellPrice
+            uint256 minNetForceSellPrice
         );
 }

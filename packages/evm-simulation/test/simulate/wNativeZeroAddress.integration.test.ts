@@ -27,7 +27,7 @@ import { type Address, type Hex, isAddressEqual, parseEther, zeroAddress } from 
 import { mainnet } from 'viem/chains';
 import { expect } from 'vitest';
 
-import { simulateOrThrow, simulationClientFor } from '../../src/test-helpers/index.js';
+import { forkSimulationClient, simulateOrThrow } from '../../src/test-helpers/index.js';
 import { test } from '../setup.js';
 
 const WETH: Address = '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2';
@@ -43,7 +43,7 @@ describe('simulate — unwrapped WETH sent to zero', () => {
     expect(await client.balanceOf({ erc20: WETH, owner: HELPER })).toBe(AMOUNT * 2n);
     await client.call({ to: HELPER, data: '0xe8d1eb73' });
 
-    const result = await simulateOrThrow(simulationClientFor(client.transport.url, mainnet), {
+    const result = await simulateOrThrow(forkSimulationClient(client, mainnet), {
       limits: 'none',
       transactions: [
         {

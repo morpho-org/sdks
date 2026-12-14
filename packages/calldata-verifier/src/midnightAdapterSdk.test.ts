@@ -317,8 +317,10 @@ describe('verifyCalldata for midnightAdapterBuy', () => {
         CalldataAmountError,
       );
       const otherFunding = encodeAbiParameters(
-        [{ type: 'address' }, { type: 'bytes' }],
-        funding[0].type === 'idle' ? [otherAdapter, '0x'] : [zeroAddress, '0x'],
+        [{ type: 'address' }, { type: 'bytes' }, { type: 'address' }],
+        funding[0].type === 'idle'
+          ? [otherAdapter, '0x', zeroAddress]
+          : [zeroAddress, '0x', zeroAddress],
       );
       expect(() => verifyCalldata(intent, [changedCall(bound, otherFunding)])).toThrow(
         CalldataTargetError,

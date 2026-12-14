@@ -64,7 +64,7 @@ const guards = {
   sell: { units: 'min_assets', assets: 'max_units' },
   buy: { units: 'max_assets', assets: 'min_units' },
 } as const;
-const takerCallbackParams = [{ type: 'address' }, { type: 'bytes' }] as const;
+const takerCallbackParams = [{ type: 'address' }, { type: 'bytes' }, { type: 'address' }] as const;
 
 /**
  * Rejects a bound the SDK builder never encodes. A `slippage` guard carries no value to compare the bound with, so
@@ -283,7 +283,8 @@ function requireFundingAdapter(
 }
 
 /**
- * Matches `takerCallbackData = abi.encode(fundingAdapter, fundingData)` against the requested funding source. It
+ * Matches `takerCallbackData = abi.encode(fundingAdapter, fundingData, boundContract)` against the requested funding
+ * source, with `boundContract` the zero address as the SDK builder encodes it. It
  * cannot show that a funding adapter belongs to the vault or is of the requested kind: the vault's `deallocate`
  * reverts onchain for an address that is not one of its adapters.
  */
@@ -301,12 +302,15 @@ function checkFunding(
     readonly chain: ChainAddresses;
   },
 ) {
-  const [fundingAdapter, fundingData] = decodeExact(takerCallbackData, {
+  const [fundingAdapter, fundingData, boundContract] = decodeExact(takerCallbackData, {
     field: 'taker_callback_data',
     call,
     decode: (data) => decodeAbiParameters(takerCallbackParams, data),
     encode: (values) => encodeAbiParameters(takerCallbackParams, values),
   });
+  if (!sameAddress(boundContract, zeroAddress)) {
+    throw new CalldataUnsupportedError('funding.bound_contract', call.id);
+  }
   const { funding } = intent;
   switch (funding?.type) {
     case 'idle':

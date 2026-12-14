@@ -345,8 +345,11 @@ const marketParams = {
 } as const;
 const encodedParams = encodeAbiParameters([marketParamsAbi], [marketParams]);
 const encodedFundingMarket = encodeAbiParameters([midnightMarketAbi], [fundingMarket]);
-const callback = (fundingAdapter: Address, data: Hex) =>
-  encodeAbiParameters([{ type: 'address' }, { type: 'bytes' }], [fundingAdapter, data]);
+const callback = (fundingAdapter: Address, data: Hex, boundContract: Address = zeroAddress) =>
+  encodeAbiParameters(
+    [{ type: 'address' }, { type: 'bytes' }, { type: 'address' }],
+    [fundingAdapter, data, boundContract],
+  );
 const buyIntent: MidnightAdapterBuyIntent = {
   action: 'vault_v2.midnight_adapter_buy',
   chain_id: chainId,
@@ -612,14 +615,25 @@ describe('vault_v2.midnight_adapter_buy', () => {
     ).toThrow(error(CalldataDecodeError, 'funding.data'));
   });
 
-  test.each(['0x', '0x1234', `${callback(zeroAddress, '0x')}00`] as const)(
-    'rejects a malformed taker callback %#',
-    (data) => {
-      expect(() => verifyCalldata(buyIntent, [buyCall({ takerCallbackData: data })])).toThrow(
-        error(CalldataDecodeError, 'taker_callback_data'),
-      );
-    },
-  );
+  test.each([
+    '0x',
+    '0x1234',
+    `${callback(zeroAddress, '0x')}00`,
+    // The pre-deployment two-field encoding, which the deployed adapter's `buyerAssetsBound` misreads.
+    encodeAbiParameters([{ type: 'address' }, { type: 'bytes' }], [adapter, encodedFundingMarket]),
+  ] as const)('rejects a malformed taker callback %#', (data) => {
+    expect(() => verifyCalldata(buyIntent, [buyCall({ takerCallbackData: data })])).toThrow(
+      error(CalldataDecodeError, 'taker_callback_data'),
+    );
+  });
+
+  test('error: CalldataUnsupportedError for a nonzero boundContract', () => {
+    expect(() =>
+      verifyCalldata(buyIntent, [
+        buyCall({ takerCallbackData: callback(zeroAddress, '0x', otherAdapter) }),
+      ]),
+    ).toThrow(error(CalldataUnsupportedError, 'funding.bound_contract'));
+  });
 
   test.each([
     [

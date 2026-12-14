@@ -24,12 +24,15 @@ import { type MorphoClientType, morphoViemExtension } from '../../src/index.js';
 const MIDNIGHT_CHAOS_FORK_BLOCK = 52_252_000n;
 
 /** Base fork fixture for Midnight chaos tests. */
-export const midnightChaosTest = createViemTest(base, {
-  forkUrl: getErpcForkUrl(base.id, process.env.ERPC_SECRET),
-  chainId: base.id,
-  forkBlockNumber: MIDNIGHT_CHAOS_FORK_BLOCK,
-  stepsTracing: false,
-}).extend<{ client: AnvilTestClient<typeof base> }>({
+export const midnightChaosTest: ReturnType<typeof createViemTest<typeof base>> = createViemTest(
+  base,
+  {
+    forkUrl: getErpcForkUrl(base.id, process.env.ERPC_SECRET),
+    chainId: base.id,
+    forkBlockNumber: MIDNIGHT_CHAOS_FORK_BLOCK,
+    stepsTracing: false,
+  },
+).extend<{ client: AnvilTestClient<typeof base> }>({
   client: async ({ client }, use) => {
     await client.setCode({
       address: client.account.address,

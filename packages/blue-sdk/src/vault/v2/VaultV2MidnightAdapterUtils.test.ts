@@ -1,5 +1,5 @@
 import { MidnightPositionLib } from '@morpho-org/morpho-ts';
-import { getAddress, IntegerOutOfRangeError, InvalidAddressError, isAddress } from 'viem';
+import { getAddress, IntegerOutOfRangeError, InvalidAddressError, isAddress, zeroHash } from 'viem';
 import { describe, expect, test } from 'vitest';
 
 import type { Hash } from '../../types.js';
@@ -9,7 +9,7 @@ import { MathLib } from '../../math/index.js';
 import { CapacityLimitReason } from '../../utils.js';
 import {
   type IVaultV2MidnightAdapterAccrualMarket,
-  type IVaultV2MidnightAdapterMarketData,
+  type IVaultV2MidnightAdapterMarketDataInput,
   VaultV2MidnightAdapterUtils,
 } from './VaultV2MidnightAdapterUtils.js';
 import { VaultV2Utils } from './VaultV2Utils.js';
@@ -18,14 +18,14 @@ const ADDRESS = '0x0000000000000000000000000000000000000001' as const;
 const OTHER = '0x0000000000000000000000000000000000000002' as const;
 const ID = `0x${'01'.padStart(64, '0')}` as Hash;
 const SECOND_ID = `0x${'02'.padStart(64, '0')}` as Hash;
-const MARKET_DATA: IVaultV2MidnightAdapterMarketData = {
+const MARKET_DATA: IVaultV2MidnightAdapterMarketDataInput = {
   netCredit: 800n,
   netRate: 0n,
   maturity: 200n,
   index: 0n,
   forceSellable: false,
   forceRemoved: false,
-  minForceSellPrice: 0n,
+  minNetForceSellPrice: 0n,
 };
 
 function createMarket(id: Hash = ID): IVaultV2MidnightAdapterAccrualMarket {
@@ -49,7 +49,7 @@ const marketData = {
     index: 0n,
     forceSellable: false,
     forceRemoved: false,
-    minForceSellPrice: 0n,
+    minNetForceSellPrice: 0n,
   },
   [OTHER]: {
     netCredit: '20',
@@ -58,7 +58,7 @@ const marketData = {
     index: 1,
     forceSellable: true,
     forceRemoved: false,
-    minForceSellPrice: 0n,
+    minNetForceSellPrice: 0n,
   },
 };
 
@@ -83,6 +83,47 @@ describe('VaultV2MidnightAdapterUtils.durationAllocations', () => {
         timestamp: 1_000n,
       }),
     ).toStrictEqual([30n, 10n]);
+  });
+
+  test('behavior: returns zero for holes in a sparse durations array', () => {
+    const durations: bigint[] = new Array(2);
+    durations[0] = 0n;
+
+    const allocations = VaultV2MidnightAdapterUtils.durationAllocations({
+      marketData,
+      durations,
+      length: 2,
+      timestamp: 1_000n,
+    });
+
+    expect(allocations).toStrictEqual([30n, 0n]);
+    expect(1 in allocations).toBe(true);
+  });
+
+  test('error: rejects an explicit undefined duration', () => {
+    expect(() =>
+      VaultV2MidnightAdapterUtils.durationAllocations({
+        marketData,
+        durations: [0n, undefined] as unknown as bigint[],
+        length: 2,
+        timestamp: 1_000n,
+      }),
+    ).toThrow(TypeError);
+  });
+
+  test('behavior: does not convert netCredit of markets no threshold counts', () => {
+    expect(
+      VaultV2MidnightAdapterUtils.durationAllocations({
+        marketData: {
+          [zeroHash]: { maturity: 1_000n, netCredit: 'invalid' },
+        } as unknown as Parameters<
+          typeof VaultV2MidnightAdapterUtils.durationAllocations
+        >[0]['marketData'],
+        durations: [1n],
+        length: 1,
+        timestamp: 1_000n,
+      }),
+    ).toStrictEqual([0n]);
   });
 
   test('behavior: truncates durations beyond length', () => {
@@ -320,7 +361,7 @@ describe('VaultV2MidnightAdapterUtils accrual', () => {
           index: 0n,
           forceSellable: false,
           forceRemoved: false,
-          minForceSellPrice: 0n,
+          minNetForceSellPrice: 0n,
         },
         [SECOND_ID]: {
           netCredit: 900n,
@@ -329,9 +370,9 @@ describe('VaultV2MidnightAdapterUtils accrual', () => {
           index: 1n,
           forceSellable: true,
           forceRemoved: false,
-          minForceSellPrice: 0n,
+          minNetForceSellPrice: 0n,
         },
-      } satisfies Record<Hash, IVaultV2MidnightAdapterMarketData>,
+      } satisfies Record<Hash, IVaultV2MidnightAdapterMarketDataInput>,
     };
     const markets: readonly IVaultV2MidnightAdapterAccrualMarket[] = [
       {
@@ -371,9 +412,9 @@ describe('VaultV2MidnightAdapterUtils accrual', () => {
           index: 0n,
           forceSellable: false,
           forceRemoved: false,
-          minForceSellPrice: 0n,
+          minNetForceSellPrice: 0n,
         },
-      } satisfies Record<Hash, IVaultV2MidnightAdapterMarketData>,
+      } satisfies Record<Hash, IVaultV2MidnightAdapterMarketDataInput>,
     };
     const lossFactor = 2n ** 127n;
     const markets: readonly IVaultV2MidnightAdapterAccrualMarket[] = [
@@ -410,9 +451,9 @@ describe('VaultV2MidnightAdapterUtils accrual', () => {
           index: 0n,
           forceSellable: false,
           forceRemoved: false,
-          minForceSellPrice: 0n,
+          minNetForceSellPrice: 0n,
         },
-      } satisfies Record<Hash, IVaultV2MidnightAdapterMarketData>,
+      } satisfies Record<Hash, IVaultV2MidnightAdapterMarketDataInput>,
     };
     const markets: readonly IVaultV2MidnightAdapterAccrualMarket[] = [
       {
@@ -445,7 +486,10 @@ describe('VaultV2MidnightAdapterUtils accrual', () => {
   test('error: rejects a held market without a position', () => {
     const adapter = {
       marketIds: [ID],
-      marketData: { [ID]: MARKET_DATA } satisfies Record<Hash, IVaultV2MidnightAdapterMarketData>,
+      marketData: { [ID]: MARKET_DATA } satisfies Record<
+        Hash,
+        IVaultV2MidnightAdapterMarketDataInput
+      >,
     };
 
     expect(() => VaultV2MidnightAdapterUtils.validateMarkets(adapter, [])).toThrow(
@@ -456,7 +500,10 @@ describe('VaultV2MidnightAdapterUtils accrual', () => {
   test('error: rejects duplicate market ids', () => {
     const adapter = {
       marketIds: [ID, ID],
-      marketData: { [ID]: MARKET_DATA } satisfies Record<Hash, IVaultV2MidnightAdapterMarketData>,
+      marketData: { [ID]: MARKET_DATA } satisfies Record<
+        Hash,
+        IVaultV2MidnightAdapterMarketDataInput
+      >,
     };
 
     expect(() => VaultV2MidnightAdapterUtils.validateMarkets(adapter, [createMarket()])).toThrow(
@@ -467,7 +514,10 @@ describe('VaultV2MidnightAdapterUtils accrual', () => {
   test('error: rejects duplicate position ids', () => {
     const adapter = {
       marketIds: [ID],
-      marketData: { [ID]: MARKET_DATA } satisfies Record<Hash, IVaultV2MidnightAdapterMarketData>,
+      marketData: { [ID]: MARKET_DATA } satisfies Record<
+        Hash,
+        IVaultV2MidnightAdapterMarketDataInput
+      >,
     };
 
     expect(() =>
@@ -481,7 +531,7 @@ describe('VaultV2MidnightAdapterUtils accrual', () => {
       marketData: {
         [ID]: MARKET_DATA,
         [SECOND_ID]: { ...MARKET_DATA, netCredit: 1n },
-      } satisfies Record<Hash, IVaultV2MidnightAdapterMarketData>,
+      } satisfies Record<Hash, IVaultV2MidnightAdapterMarketDataInput>,
     };
 
     expect(() => VaultV2MidnightAdapterUtils.validateMarkets(adapter, [createMarket()])).toThrow(
@@ -494,7 +544,7 @@ describe('VaultV2MidnightAdapterUtils accrual', () => {
       marketIds: [],
       marketData: {
         [SECOND_ID]: { ...MARKET_DATA, netCredit: 1n },
-      } satisfies Record<Hash, IVaultV2MidnightAdapterMarketData>,
+      } satisfies Record<Hash, IVaultV2MidnightAdapterMarketDataInput>,
     };
 
     expect(() => VaultV2MidnightAdapterUtils.validateMarkets(adapter, [])).toThrow(
@@ -508,7 +558,7 @@ describe('VaultV2MidnightAdapterUtils accrual', () => {
       marketData: {
         [ID]: MARKET_DATA,
         [SECOND_ID]: { ...MARKET_DATA, netCredit: 1n },
-      } satisfies Record<Hash, IVaultV2MidnightAdapterMarketData>,
+      } satisfies Record<Hash, IVaultV2MidnightAdapterMarketDataInput>,
     };
 
     expect(() => VaultV2MidnightAdapterUtils.realAssets(adapter, [createMarket()], 100n)).toThrow(
@@ -521,7 +571,7 @@ describe('VaultV2MidnightAdapterUtils accrual', () => {
       marketIds: [],
       marketData: {
         [SECOND_ID]: { ...MARKET_DATA, netCredit: 1n },
-      } satisfies Record<Hash, IVaultV2MidnightAdapterMarketData>,
+      } satisfies Record<Hash, IVaultV2MidnightAdapterMarketDataInput>,
     };
 
     expect(() => VaultV2MidnightAdapterUtils.realAssets(adapter, [], 100n)).toThrow(
@@ -532,7 +582,7 @@ describe('VaultV2MidnightAdapterUtils accrual', () => {
   test('error: realAssets rejects a held market without market data', () => {
     const adapter = {
       marketIds: [ID],
-      marketData: {} satisfies Record<Hash, IVaultV2MidnightAdapterMarketData>,
+      marketData: {} satisfies Record<Hash, IVaultV2MidnightAdapterMarketDataInput>,
     };
 
     expect(() => VaultV2MidnightAdapterUtils.realAssets(adapter, [createMarket()], 100n)).toThrow(
@@ -543,7 +593,10 @@ describe('VaultV2MidnightAdapterUtils accrual', () => {
   test('error: accrueMarkets rejects a position for an unheld market', () => {
     const adapter = {
       marketIds: [ID],
-      marketData: { [ID]: MARKET_DATA } satisfies Record<Hash, IVaultV2MidnightAdapterMarketData>,
+      marketData: { [ID]: MARKET_DATA } satisfies Record<
+        Hash,
+        IVaultV2MidnightAdapterMarketDataInput
+      >,
     };
 
     expect(() =>

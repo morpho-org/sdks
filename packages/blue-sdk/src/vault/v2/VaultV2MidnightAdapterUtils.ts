@@ -54,13 +54,42 @@ export interface IVaultV2MidnightAdapterMarketData {
   readonly maturity: BigIntish;
   /** Position of the market in the adapter's `marketIds` array (swap-and-pop on removal). */
   readonly index: BigIntish;
-  /** Whether the market can be sold at a loss down to `minForceSellPrice`, also after maturity; sales then don't lower `netRate` and buying is blocked. */
+  /** Whether the market can be sold at a loss down to `minNetForceSellPrice`, also after maturity; sales then don't lower `netRate` and buying is blocked. */
   readonly forceSellable: boolean;
   /** Whether the curator permanently removed the market; buys, sales, withdrawals and in-kind redemptions in it then revert. */
   readonly forceRemoved: boolean;
-  /** WAD-scaled minimum assets received per unit of sold net credit (WAD = face value) while `forceSellable`. */
+  /** WAD-scaled minimum assets received per unit of sold net credit (WAD = face value) while `forceSellable`; the adapter's `marketData(id).minNetForceSellPrice`. Takes precedence over `minForceSellPrice`. Becomes required in the next major. */
+  readonly minNetForceSellPrice?: BigIntish;
+  /**
+   * WAD-scaled minimum assets received per unit of sold net credit while `forceSellable`.
+   *
+   * @deprecated Use `minNetForceSellPrice`, the deployed adapter's name for the same field, through {@link IVaultV2MidnightAdapterMarketDataInput}, which lets you omit this one. Will be removed in the next major.
+   */
   readonly minForceSellPrice: BigIntish;
 }
+
+/**
+ * Midnight adapter market data accepted by the `VaultV2MidnightAdapter` constructor: {@link IVaultV2MidnightAdapterMarketData}
+ * with either price name, `minNetForceSellPrice` taking precedence when both are set.
+ */
+export type IVaultV2MidnightAdapterMarketDataInput = Omit<
+  IVaultV2MidnightAdapterMarketData,
+  'minNetForceSellPrice' | 'minForceSellPrice'
+> &
+  (
+    | {
+        /** WAD-scaled minimum assets received per unit of sold net credit (WAD = face value) while `forceSellable`; the adapter's `marketData(id).minNetForceSellPrice`. */
+        readonly minNetForceSellPrice: BigIntish;
+        /** @deprecated Use `minNetForceSellPrice`; ignored when it is set. Will be removed in the next major. */
+        readonly minForceSellPrice?: BigIntish;
+      }
+    | {
+        /** WAD-scaled minimum assets received per unit of sold net credit (WAD = face value) while `forceSellable`; the adapter's `marketData(id).minNetForceSellPrice`. */
+        readonly minNetForceSellPrice?: BigIntish;
+        /** @deprecated Use `minNetForceSellPrice`. Will be removed in the next major. */
+        readonly minForceSellPrice: BigIntish;
+      }
+  );
 
 /** Normalized Midnight adapter market data. */
 export interface VaultV2MidnightAdapterMarketData {
@@ -72,11 +101,17 @@ export interface VaultV2MidnightAdapterMarketData {
   readonly maturity: bigint;
   /** Position of the market in the adapter's `marketIds` array (swap-and-pop on removal). */
   readonly index: bigint;
-  /** Whether the market can be sold at a loss down to `minForceSellPrice`, also after maturity; sales then don't lower `netRate` and buying is blocked. */
+  /** Whether the market can be sold at a loss down to `minNetForceSellPrice`, also after maturity; sales then don't lower `netRate` and buying is blocked. */
   readonly forceSellable: boolean;
   /** Whether the curator permanently removed the market; buys, sales, withdrawals and in-kind redemptions in it then revert. */
   readonly forceRemoved: boolean;
-  /** WAD-scaled minimum assets received per unit of sold net credit (WAD = face value) while `forceSellable`. */
+  /** WAD-scaled minimum assets received per unit of sold net credit (WAD = face value) while `forceSellable`; the adapter's `marketData(id).minNetForceSellPrice`. `VaultV2MidnightAdapter` sets it as a non-enumerable property, so a spread copy, `JSON.stringify` or `structuredClone` carries only `minForceSellPrice` and this field is then `undefined`: read `minNetForceSellPrice ?? minForceSellPrice` on copies. Becomes required and enumerable in the next major. */
+  readonly minNetForceSellPrice?: bigint;
+  /**
+   * Same value as `minNetForceSellPrice`.
+   *
+   * @deprecated Use `minNetForceSellPrice`, the deployed adapter's name for the same field. Will be removed in the next major.
+   */
   readonly minForceSellPrice: bigint;
 }
 
@@ -170,7 +205,7 @@ export namespace VaultV2MidnightAdapterUtils {
    *         index: 0n,
    *         forceSellable: false,
    *         forceRemoved: false,
-   *         minForceSellPrice: 0n,
+   *         minNetForceSellPrice: 0n,
    *       },
    *     },
    *   },
@@ -192,7 +227,7 @@ export namespace VaultV2MidnightAdapterUtils {
   export function validateMarkets(
     adapter: {
       readonly marketIds: readonly Hash[];
-      readonly marketData: Readonly<Record<Hash, IVaultV2MidnightAdapterMarketData>>;
+      readonly marketData: Readonly<Record<Hash, IVaultV2MidnightAdapterMarketDataInput>>;
     },
     markets: readonly IVaultV2MidnightAdapterAccrualMarket[],
   ): void {
@@ -256,7 +291,7 @@ export namespace VaultV2MidnightAdapterUtils {
    *         index: 0n,
    *         forceSellable: false,
    *         forceRemoved: false,
-   *         minForceSellPrice: 0n,
+   *         minNetForceSellPrice: 0n,
    *       },
    *     },
    *   },
@@ -281,7 +316,7 @@ export namespace VaultV2MidnightAdapterUtils {
   export function realAssets(
     adapter: {
       readonly marketIds: readonly Hash[];
-      readonly marketData: Readonly<Record<Hash, IVaultV2MidnightAdapterMarketData>>;
+      readonly marketData: Readonly<Record<Hash, IVaultV2MidnightAdapterMarketDataInput>>;
     },
     markets: readonly IVaultV2MidnightAdapterAccrualMarket[],
     timestamp: BigIntish,
@@ -295,6 +330,7 @@ export namespace VaultV2MidnightAdapterUtils {
       // validateMarkets guarantees a position and market data for every held id.
       const market = marketsById.get(id);
       const marketData = adapter.marketData[id];
+      /* v8 ignore next 3 -- validateMarkets already threw for a held id without a position or market data. */
       if (market === undefined || marketData === undefined) {
         throw new InvalidVaultV2MidnightAdapterMarketsError(id);
       }
@@ -341,7 +377,7 @@ export namespace VaultV2MidnightAdapterUtils {
    *         index: 0n,
    *         forceSellable: false,
    *         forceRemoved: false,
-   *         minForceSellPrice: 0n,
+   *         minNetForceSellPrice: 0n,
    *       },
    *     },
    *   },
@@ -366,7 +402,7 @@ export namespace VaultV2MidnightAdapterUtils {
   export function accrueMarkets(
     adapter: {
       readonly marketIds: readonly Hash[];
-      readonly marketData: Readonly<Record<Hash, IVaultV2MidnightAdapterMarketData>>;
+      readonly marketData: Readonly<Record<Hash, IVaultV2MidnightAdapterMarketDataInput>>;
     },
     markets: readonly IVaultV2MidnightAdapterAccrualMarket[],
     timestamp: BigIntish,
@@ -378,6 +414,7 @@ export namespace VaultV2MidnightAdapterUtils {
     return markets.map((market) => {
       // validateMarkets guarantees market data for every position id.
       const marketData = adapter.marketData[market.id];
+      /* v8 ignore next 3 -- validateMarkets already threw for a position without market data. */
       if (marketData === undefined) {
         throw new InvalidVaultV2MidnightAdapterMarketsError(market.id);
       }
@@ -479,7 +516,7 @@ export namespace VaultV2MidnightAdapterUtils {
   export function maxWithdraw(
     adapter: {
       readonly asset: Address;
-      readonly marketData: Readonly<Record<Hash, IVaultV2MidnightAdapterMarketData>>;
+      readonly marketData: Readonly<Record<Hash, IVaultV2MidnightAdapterMarketDataInput>>;
       readonly lastUpdate: BigIntish;
       readonly markets: readonly VaultV2MidnightAdapterAccrualMarket[];
     },
@@ -694,7 +731,7 @@ export namespace VaultV2MidnightAdapterUtils {
     timestamp,
   }: {
     readonly marketData: Readonly<
-      Record<Hash, IVaultV2MidnightAdapterMarketData | VaultV2MidnightAdapterMarketData>
+      Record<Hash, IVaultV2MidnightAdapterMarketDataInput | VaultV2MidnightAdapterMarketData>
     >;
     readonly durations: readonly BigIntish[];
     readonly length: number;
@@ -704,20 +741,24 @@ export namespace VaultV2MidnightAdapterUtils {
       throw new VaultV2Errors.InvalidMidnightDurationsLength(length, durations.length);
     }
 
-    const allocations = Array.from({ length }, () => 0n);
-    const thresholds = durations.slice(0, length).map(BigInt);
     const now = BigInt(timestamp);
+    const positions = Object.values(marketData).map((data) => ({
+      ttm: MathLib.zeroFloorSub(BigInt(data.maturity), now),
+      netCredit: data.netCredit,
+    }));
 
-    for (const data of Object.values(marketData)) {
-      const ttm = MathLib.zeroFloorSub(BigInt(data.maturity), now);
-      thresholds.forEach((threshold, i) => {
-        if (threshold <= ttm) {
-          allocations[i] = (allocations[i] ?? 0n) + BigInt(data.netCredit);
-        }
-      });
-    }
-
-    return allocations;
+    return Array.from({ length }, (_, i) => {
+      // A hole in a sparse `durations` array counts no market, as a missing threshold; an
+      // explicit invalid entry still reaches `BigInt` and throws.
+      if (!(i in durations)) {
+        return 0n;
+      }
+      const threshold = BigInt(durations[i] as BigIntish);
+      return positions.reduce(
+        (total, { ttm, netCredit }) => (threshold <= ttm ? total + BigInt(netCredit) : total),
+        0n,
+      );
+    });
   }
 
   /**

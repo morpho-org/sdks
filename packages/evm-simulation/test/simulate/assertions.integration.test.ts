@@ -25,7 +25,11 @@ import {
   SimulationLogAssertError,
   SimulationRevertedError,
 } from '../../src/index.js';
-import { simulateOrThrow, simulationClientFor } from '../../src/test-helpers/index.js';
+import {
+  type FixtureClient,
+  forkSimulationClient,
+  simulateOrThrow,
+} from '../../src/test-helpers/index.js';
 import { test } from '../setup.js';
 
 const USDC: Address = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
@@ -33,8 +37,7 @@ const STEAKHOUSE: Address = '0xBEEF01735c132Ada46AA9aA4c54623cAA92A64CB';
 const RECIPIENT: Address = '0x3333333333333333333333333333333333333333';
 const APPROVAL_TOPIC = toEventSelector('Approval(address,address,uint256)');
 
-const configFor = (client: { transport: { url?: string } }) =>
-  simulationClientFor(client.transport.url, mainnet);
+const configFor = (client: FixtureClient) => forkSimulationClient(client, mainnet);
 
 const expectAssertionFailure = async (
   result: Promise<unknown>,

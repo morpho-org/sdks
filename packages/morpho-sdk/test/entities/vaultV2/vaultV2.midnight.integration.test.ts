@@ -1,4 +1,4 @@
-import { ChainId, getChainAddress, MathLib } from '@morpho-org/blue-sdk';
+import { CapacityLimitReason, ChainId, getChainAddress, MathLib } from '@morpho-org/blue-sdk';
 import { midnightAdapterAbi, vaultV2Abi } from '@morpho-org/blue-sdk-viem';
 import {
   MarketUtils,
@@ -11,6 +11,7 @@ import {
   Tree,
 } from '@morpho-org/midnight-sdk';
 import { Time } from '@morpho-org/morpho-ts';
+import { midnightMarketAbi } from '@morpho-org/morpho-ts/abis/midnight';
 import { type AnvilTestClient, getErpcForkUrl } from '@morpho-org/test';
 import { testAccount } from '@morpho-org/test/fixtures';
 import {
@@ -24,9 +25,13 @@ import { createViemTest } from '@morpho-org/test/vitest';
 import {
   type Address,
   concatHex,
+  ContractFunctionExecutionError,
+  ContractFunctionRevertedError,
+  encodeAbiParameters,
   encodeFunctionData,
   erc20Abi,
   type Hash,
+  type Hex,
   maxUint128,
   maxUint256,
   padHex,
@@ -110,6 +115,175 @@ const execute = async (
   await client.sendTransaction(action.buildTx());
 };
 
+const midnight = getChainAddress(ChainId.BaseMainnet, 'midnight');
+const setterRatifier = getChainAddress(ChainId.BaseMainnet, 'setterRatifier');
+const wNative = getChainAddress(ChainId.BaseMainnet, 'wNative');
+const midnightOracle: Address = '0x0000000000000000000000000000000000080000';
+
+const readMidnightLiquidity = async (
+  client: AnvilTestClient<typeof base>,
+  market: MidnightMarketParams,
+  adapter: Address,
+) => {
+  const marketId = MarketUtils.toId(market);
+  const [[credit], [, , withdrawable], realAssets] = await Promise.all([
+    client.readContract({
+      address: midnight,
+      abi: midnightAbi,
+      functionName: 'updatePositionView',
+      args: [MarketUtils.toStruct(market), marketId, adapter],
+    }),
+    client.readContract({
+      address: midnight,
+      abi: midnightAbi,
+      functionName: 'marketState',
+      args: [marketId],
+    }),
+    client.readContract({
+      address: adapter,
+      abi: midnightAdapterAbi,
+      functionName: 'realAssets',
+    }),
+  ]);
+  return { credit, withdrawable, realAssets };
+};
+
+/**
+ * Creates a Blue + Midnight vault whose SDK deposit the Midnight adapter partly lends to a borrower,
+ * who then repays `repaid` of its debt so the adapter's credit becomes withdrawable. The vault then
+ * routes its liquidity through the Midnight adapter on that market.
+ */
+const setUpWithdrawableMidnightVault = async (
+  client: AnvilTestClient<typeof base>,
+  repaid: 'full' | 'half',
+) => {
+  const market = new MidnightMarketParams({
+    chainId: base.id,
+    midnight,
+    loanToken: usdc,
+    collateralParams: [
+      {
+        token: wNative,
+        lltv: 770000000000000000n,
+        liquidationCursor: 300000000000000000n,
+        oracle: midnightOracle,
+      },
+    ],
+    maturity: (await client.timestamp()) + Time.s.from.d(30n),
+    rcfThreshold: 0n,
+    enterGate: zeroAddress,
+    liquidatorGate: zeroAddress,
+  });
+  const { vault, midnightAdapter } = await setUpMixedVault(client, [market]);
+  const entity = vaultEntity(client, vault);
+  const userAddress = client.account.address;
+  const deposited = parseUnits('100', 6);
+  await client.deal({ erc20: usdc, amount: deposited });
+  await execute(
+    client,
+    entity.deposit({ amount: deposited, userAddress, vaultData: await entity.getData() }),
+  );
+
+  // A borrower sells 50 USDC of fixed-rate credit, which the adapter buys from the vault's idle assets.
+  const borrower = testAccount(1);
+  const collateral = parseEther('10');
+  await client.setCode({
+    address: midnightOracle,
+    bytecode: concatHex(['0x7f', padHex(toHex(10n ** 36n), { size: 32 }), '0x60005260206000f3']),
+  });
+  await client.setBalance({ address: borrower.address, value: parseEther('1') });
+  await client.deal({ erc20: wNative, account: borrower.address, amount: collateral });
+  await client.writeContract({
+    account: borrower,
+    address: wNative,
+    abi: erc20Abi,
+    functionName: 'approve',
+    args: [midnight, collateral],
+  });
+  await client.writeContract({
+    account: borrower,
+    address: midnight,
+    abi: midnightAbi,
+    functionName: 'supplyCollateral',
+    args: [MarketUtils.toStruct(market), 0n, collateral, borrower.address],
+  });
+  await client.writeContract({
+    account: borrower,
+    address: midnight,
+    abi: midnightAbi,
+    functionName: 'setIsAuthorized',
+    args: [setterRatifier, true, borrower.address],
+  });
+  const units = parseUnits('50', 6);
+  const tree = Tree.create([
+    Offer.create({
+      market,
+      buy: false,
+      maker: borrower.address,
+      expiry: market.maturity,
+      tick: 5_000n,
+      ratifier: setterRatifier,
+      maxUnits: units,
+    }),
+  ]);
+  await client.writeContract({
+    account: borrower,
+    address: setterRatifier,
+    abi: setterRatifierAbi,
+    functionName: 'setIsRootRatified',
+    args: [borrower.address, tree.root, true],
+  });
+  const item = SetterRatifierUtils.ratify({ tree })[0]!;
+  await takeVaultV2MidnightAdapterOffer({
+    client,
+    adapter: midnightAdapter,
+    args: [
+      OfferUtils.toStruct({ offer: item.offer }),
+      item.ratifierData,
+      units,
+      MIDNIGHT_ADAPTER_IDLE_FUNDING_DATA,
+    ],
+  });
+
+  // Repaid debt becomes the market's withdrawable liquidity for credit holders such as the adapter.
+  const debt = await client.readContract({
+    address: midnight,
+    abi: midnightAbi,
+    functionName: 'debt',
+    args: [MarketUtils.toId(market), borrower.address],
+  });
+  const repayment = repaid === 'full' ? debt : debt / 2n;
+  await client.deal({ erc20: usdc, account: borrower.address, amount: repayment });
+  await client.writeContract({
+    account: borrower,
+    address: usdc,
+    abi: erc20Abi,
+    functionName: 'approve',
+    args: [midnight, repayment],
+  });
+  await client.writeContract({
+    account: borrower,
+    address: midnight,
+    abi: midnightAbi,
+    functionName: 'repay',
+    args: [MarketUtils.toStruct(market), repayment, borrower.address, zeroAddress, '0x'],
+  });
+
+  // `withdrawToVault` decodes the liquidity data as the Midnight market to withdraw from.
+  const liquidityData: Hex = encodeAbiParameters(
+    [midnightMarketAbi],
+    [MarketUtils.toStruct(market)],
+  );
+  await client.writeContract({
+    address: vault,
+    abi: vaultV2Abi,
+    functionName: 'setLiquidityAdapterAndData',
+    args: [midnightAdapter, liquidityData],
+  });
+
+  return { vault, midnightAdapter, market, liquidityData, entity, userAddress };
+};
+
 describe('MorphoVaultV2 on a vault holding a Midnight adapter', () => {
   test('default: deposit, withdraw and redeem on a Blue + Midnight vault match the preview', async ({
     client,
@@ -152,10 +326,6 @@ describe('MorphoVaultV2 on a vault holding a Midnight adapter', () => {
   test('behavior: the previewed share price matches onchain after Midnight credit accrues', async ({
     client,
   }) => {
-    const midnight = getChainAddress(ChainId.BaseMainnet, 'midnight');
-    const setterRatifier = getChainAddress(ChainId.BaseMainnet, 'setterRatifier');
-    const wNative = getChainAddress(ChainId.BaseMainnet, 'wNative');
-    const oracle = '0x0000000000000000000000000000000000080000';
     const market = new MidnightMarketParams({
       chainId: base.id,
       midnight,
@@ -165,7 +335,7 @@ describe('MorphoVaultV2 on a vault holding a Midnight adapter', () => {
           token: wNative,
           lltv: 770000000000000000n,
           liquidationCursor: 300000000000000000n,
-          oracle,
+          oracle: midnightOracle,
         },
       ],
       maturity: 1_800_000_000n,
@@ -211,7 +381,7 @@ describe('MorphoVaultV2 on a vault holding a Midnight adapter', () => {
       args: [midnight, collateral],
     });
     await client.setCode({
-      address: oracle,
+      address: midnightOracle,
       bytecode: concatHex(['0x7f', padHex(toHex(10n ** 36n), { size: 32 }), '0x60005260206000f3']),
     });
     await client.writeContract({
@@ -341,6 +511,115 @@ describe('MorphoVaultV2 on a vault holding a Midnight adapter', () => {
     const withdrawn = idle / 2n;
     await execute(client, entity.withdraw({ amount: withdrawn, userAddress, vaultData }));
     expect(await client.balanceOf({ erc20: usdc })).toBe(idle + withdrawn);
+  });
+
+  test('behavior: SDK withdraw beyond idle assets is served through the Midnight liquidity adapter', async ({
+    client,
+  }) => {
+    const { vault, midnightAdapter, market, liquidityData, entity, userAddress } =
+      await setUpWithdrawableMidnightVault(client, 'half');
+    const vaultData = await entity.getData();
+    const idle = vaultData.assetBalance;
+    const before = await readMidnightLiquidity(client, market, midnightAdapter);
+    const adapterLiquidity = vaultData.accrualLiquidityAdapter!.maxWithdraw(liquidityData).value;
+    expect(vaultData.accrualLiquidityAdapter?.type).toBe('VaultV2MidnightAdapter');
+    expect(adapterLiquidity).toBe(MathLib.min(before.credit, before.withdrawable));
+    expect(adapterLiquidity).toBeGreaterThan(0n);
+    const shares = await client.balanceOf({ erc20: vault });
+    // Half the debt is repaid, so the vault's liquidity, not the user's position, bounds the exit.
+    expect(vaultData.toAssets(shares)).toBeGreaterThan(idle + adapterLiquidity);
+    expect(vaultData.maxWithdraw(shares)).toEqual({
+      value: idle + adapterLiquidity,
+      limiter: CapacityLimitReason.liquidity,
+    });
+
+    const fromAdapter = adapterLiquidity / 2n;
+    const amount = idle + fromAdapter;
+    const assetsBefore = await client.balanceOf({ erc20: usdc });
+    await execute(client, entity.withdraw({ amount, userAddress, vaultData }));
+
+    const { timestamp } = await client.getBlock();
+    expect((await client.balanceOf({ erc20: usdc })) - assetsBefore).toBe(amount);
+    expect(shares - (await client.balanceOf({ erc20: vault }))).toBe(
+      vaultData.accrueInterest(timestamp).vault.toShares(amount, 'Up'),
+    );
+    expect(await client.balanceOf({ erc20: usdc, owner: vault })).toBe(0n);
+    const after = await readMidnightLiquidity(client, market, midnightAdapter);
+    expect(after.credit).toBe(before.credit - fromAdapter);
+    expect(after.withdrawable).toBe(before.withdrawable - fromAdapter);
+    // Midnight values the remaining credit with time discounting, so only credit drops one for one.
+    expect(after.realAssets).toBeLessThan(before.realAssets);
+    expect((await entity.getData()).accrualLiquidityAdapter!.realAssets(timestamp)).toBe(
+      after.realAssets,
+    );
+    expect(
+      await client.readContract({ address: vault, abi: vaultV2Abi, functionName: 'totalAssets' }),
+    ).toBe(vaultData.accrueInterest(timestamp).vault._totalAssets - amount);
+  });
+
+  test('behavior: SDK redeem of all shares exits through idle assets and the Midnight liquidity adapter', async ({
+    client,
+  }) => {
+    const { vault, midnightAdapter, market, liquidityData, entity, userAddress } =
+      await setUpWithdrawableMidnightVault(client, 'full');
+    const vaultData = await entity.getData();
+    const shares = await client.balanceOf({ erc20: vault });
+    const before = await readMidnightLiquidity(client, market, midnightAdapter);
+    const adapterLiquidity = vaultData.accrualLiquidityAdapter!.maxWithdraw(liquidityData).value;
+    expect(adapterLiquidity).toBe(MathLib.min(before.credit, before.withdrawable));
+    // The full exit needs Midnight liquidity: the user's assets exceed the vault's idle assets.
+    expect(vaultData.toAssets(shares)).toBeGreaterThan(vaultData.assetBalance);
+    expect(vaultData.maxWithdraw(shares).limiter).toBe(CapacityLimitReason.balance);
+
+    const assetsBefore = await client.balanceOf({ erc20: usdc });
+    await execute(client, entity.redeem({ shares, userAddress }));
+
+    const { timestamp } = await client.getBlock();
+    const preview = vaultData.accrueInterest(timestamp).vault.toAssets(shares);
+    expect(await client.balanceOf({ erc20: vault })).toBe(0n);
+    expect((await client.balanceOf({ erc20: usdc })) - assetsBefore).toBe(preview);
+    const fromAdapter = preview - vaultData.assetBalance;
+    const after = await readMidnightLiquidity(client, market, midnightAdapter);
+    expect(fromAdapter).toBeGreaterThan(0n);
+    expect(after.credit).toBe(before.credit - fromAdapter);
+    expect(await client.balanceOf({ erc20: usdc, owner: vault })).toBe(0n);
+  });
+
+  test('error: InputExceedsMaxError for a withdraw just above idle plus withdrawable Midnight liquidity', async ({
+    client,
+  }) => {
+    const { vault, liquidityData, entity, userAddress } = await setUpWithdrawableMidnightVault(
+      client,
+      'half',
+    );
+    const vaultData = await entity.getData();
+    const max =
+      vaultData.assetBalance + vaultData.accrualLiquidityAdapter!.maxWithdraw(liquidityData).value;
+    expect(vaultData.toAssets(await client.balanceOf({ erc20: vault }))).toBeGreaterThan(max);
+
+    expect(() => entity.withdraw({ amount: max + 1n, userAddress, vaultData })).toThrow(
+      InputExceedsMaxError,
+    );
+    // The SDK bound is tight: the vault serves exactly `max`, and one unit above it the pull from
+    // Midnight exceeds the withdrawable liquidity and panics with an arithmetic underflow (0x11).
+    const revert = await client
+      .simulateContract({
+        address: vault,
+        abi: vaultV2Abi,
+        functionName: 'withdraw',
+        args: [max + 1n, userAddress, userAddress],
+      })
+      .catch((error: unknown) => error);
+    expect(revert).toBeInstanceOf(ContractFunctionExecutionError);
+    const reverted = (revert as ContractFunctionExecutionError).cause;
+    expect(reverted).toBeInstanceOf(ContractFunctionRevertedError);
+    expect((reverted as ContractFunctionRevertedError).data).toMatchObject({
+      errorName: 'Panic',
+      args: [0x11n],
+    });
+    const assetsBefore = await client.balanceOf({ erc20: usdc });
+    await execute(client, entity.withdraw({ amount: max, userAddress, vaultData }));
+    expect((await client.balanceOf({ erc20: usdc })) - assetsBefore).toBe(max);
   });
 
   test('error: exits reject Blue + Midnight and sole-Midnight vaults', async ({ client }) => {

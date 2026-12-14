@@ -40,6 +40,7 @@ import {
   MidnightAdapterInsufficientParLiquidityError,
   MidnightAdapterNotAllocatorError,
   MidnightAdapterSenderNotAllocatorError,
+  MidnightAdapterTooManyMarketsError,
   MidnightAdapterVaultMismatchError,
   MidnightAdapterZeroAddressError,
 } from './errors.js';
@@ -107,6 +108,7 @@ const orders = [
         adapter,
       }),
     adapterReads: [`isAllocator(${adapter})`, `isSentinel(${adapter})`],
+    capacityReads: [],
     balanceReads: [`updatePositionView(${adapter})`],
   },
   {
@@ -121,6 +123,7 @@ const orders = [
         adapter,
       }),
     adapterReads: [`isAllocator(${adapter})`],
+    capacityReads: [`marketData(${marketId})`, 'marketIdsLength()', 'maxMarkets()'],
     balanceReads: [],
   },
 ] as const;
@@ -140,6 +143,12 @@ interface Roles {
   readonly withdrawable?: bigint;
   /** Adapter's `parentVault()`; defaults to `vault`. */
   readonly parentVault?: Address;
+  /** Adapter's stored `netCredit` on `midnightMarket`; defaults to `0n`, a market the adapter does not hold. */
+  readonly heldNetCredit?: bigint;
+  /** Adapter's `marketIdsLength()`; defaults to `0n`. */
+  readonly markets?: bigint;
+  /** Adapter's `maxMarkets()`; defaults to `256n`. */
+  readonly maxMarkets?: bigint;
 }
 
 /**
@@ -156,6 +165,24 @@ const mockAdapter = (roles: Roles, bundleCode: Hex = '0x6080') => {
     abi: midnightAdapterAbi,
     functionName: 'parentVault',
     result: roles.parentVault ?? vault,
+  });
+  mockRead(handle, {
+    address: adapter,
+    abi: midnightAdapterAbi,
+    functionName: 'marketData',
+    result: [roles.heldNetCredit ?? 0n, 0n, 0, 0, false, false, 0n],
+  });
+  mockRead(handle, {
+    address: adapter,
+    abi: midnightAdapterAbi,
+    functionName: 'marketIdsLength',
+    result: roles.markets ?? 0n,
+  });
+  mockRead(handle, {
+    address: adapter,
+    abi: midnightAdapterAbi,
+    functionName: 'maxMarkets',
+    result: roles.maxMarkets ?? 256n,
   });
   mockRead(handle, {
     address: midnight,
@@ -231,7 +258,10 @@ const reads = (handle: Handle) =>
     if (method === 'eth_getCode') return `eth_getCode(${params?.[0]})`;
     if (method !== 'eth_call') return method;
     const [{ to, data }] = params as [{ to: Address; data: Hex }];
-    if (isAddressEqual(to, adapter)) return 'parentVault()';
+    if (isAddressEqual(to, adapter)) {
+      const { functionName, args } = decodeFunctionData({ abi: midnightAdapterAbi, data });
+      return `${functionName}(${args?.[0] ?? ''})`;
+    }
     if (isAddressEqual(to, midnight)) {
       const { functionName, args } = decodeFunctionData({
         abi: midnightAbi,
@@ -318,7 +348,7 @@ describe('MorphoVaultV2MidnightAdapter', () => {
   });
 
   describe.each(orders)('$name', (kind) => {
-    const { place, build, adapterReads, balanceReads } = kind;
+    const { place, build, adapterReads, capacityReads, balanceReads } = kind;
     test("default: getRequirements checks the sender, bundle and adapter roles and buildTx returns the pure builder's transaction", async () => {
       const handle = mockAdapter({ sender: true, bundle: true });
 
@@ -334,13 +364,16 @@ describe('MorphoVaultV2MidnightAdapter', () => {
         `isAllocator(${sender})`,
         `isAllocator(${bundle})`,
         ...adapterReads,
+        ...capacityReads,
         ...balanceReads,
       ]);
       const tx = order.buildTx();
       expect(tx).toStrictEqual(build());
       expect(Object.isFrozen(tx)).toBe(true);
       expect(Object.isFrozen(tx.action.args)).toBe(true);
-      expect(handle.request).toHaveBeenCalledTimes(6 + adapterReads.length + balanceReads.length);
+      expect(handle.request).toHaveBeenCalledTimes(
+        6 + adapterReads.length + capacityReads.length + balanceReads.length,
+      );
     });
 
     test('behavior: every state read is pinned to one block number fetched once per call', async () => {
@@ -352,7 +385,9 @@ describe('MorphoVaultV2MidnightAdapter', () => {
 
       expect(reads(handle).filter((read) => read === 'eth_blockNumber')).toHaveLength(2);
       const blocks = callBlocks(handle);
-      expect(blocks).toHaveLength(2 * (4 + adapterReads.length + balanceReads.length));
+      expect(blocks).toHaveLength(
+        2 * (4 + adapterReads.length + capacityReads.length + balanceReads.length),
+      );
       expect(new Set(blocks)).toStrictEqual(new Set([`0x${block.toString(16)}`]));
     });
 
@@ -423,7 +458,7 @@ describe('MorphoVaultV2MidnightAdapter', () => {
       await order.getRequirements();
       await order.getRequirements();
       expect(handle.request).toHaveBeenCalledTimes(
-        2 * (6 + adapterReads.length + balanceReads.length),
+        2 * (6 + adapterReads.length + capacityReads.length + balanceReads.length),
       );
     });
 
@@ -993,6 +1028,72 @@ describe('MorphoVaultV2MidnightAdapter', () => {
       await expect(
         assetsBuy(mockAdapter({ sender: true, bundle: true, idle: 1_000n })).getRequirements(),
       ).resolves.toStrictEqual([]);
+    });
+
+    test('error: MidnightAdapterTooManyMarketsError when a buy enters a new market at maxMarkets', async () => {
+      const handle = mockAdapter({
+        sender: true,
+        bundle: true,
+        markets: 3n,
+        maxMarkets: 3n,
+        idle: 0n,
+      });
+
+      const failure = await assetsBuy(handle)
+        .getRequirements()
+        .catch((error: unknown) => error);
+
+      expect(failure).toBeInstanceOf(MidnightAdapterTooManyMarketsError);
+      expect(failure).toMatchObject({
+        name: 'MidnightAdapterTooManyMarketsError',
+        adapter,
+        marketId,
+        markets: 3n,
+        maxMarkets: 3n,
+        chainId: midnightChainId,
+      });
+      // The capacity error comes before the idle balance read.
+      expect(reads(handle)).not.toContain(`balanceOf(${vault})`);
+    });
+
+    test('error: MidnightAdapterTooManyMarketsError for a new adapter whose maxMarkets is still 0', async () => {
+      await expect(
+        place(
+          entityOn(mockAdapter({ sender: true, bundle: true, maxMarkets: 0n })),
+        ).getRequirements(),
+      ).rejects.toBeInstanceOf(MidnightAdapterTooManyMarketsError);
+    });
+
+    test('behavior: a buy in a market the adapter already holds passes at maxMarkets', async () => {
+      await expect(
+        place(
+          entityOn(
+            mockAdapter({
+              sender: true,
+              bundle: true,
+              heldNetCredit: 1n,
+              markets: 3n,
+              maxMarkets: 3n,
+            }),
+          ),
+        ).getRequirements(),
+      ).resolves.toStrictEqual([]);
+    });
+
+    test('behavior: a buy entering a new market passes below maxMarkets', async () => {
+      await expect(
+        place(
+          entityOn(mockAdapter({ sender: true, bundle: true, markets: 2n, maxMarkets: 3n })),
+        ).getRequirements(),
+      ).resolves.toStrictEqual([]);
+    });
+
+    test('behavior: the adapter role error comes before the market capacity error', async () => {
+      await expect(
+        place(
+          entityOn(mockAdapter({ sender: true, bundle: true, adapter: false, maxMarkets: 0n })),
+        ).getRequirements(),
+      ).rejects.toBeInstanceOf(MidnightAdapterNotAllocatorError);
     });
 
     test('behavior: the adapter role error comes before the idle error', async () => {

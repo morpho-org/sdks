@@ -1,18 +1,15 @@
 import {
   AccrualVaultV2,
-  ChainId,
   DEAD_ADDRESS,
   getChainAddresses,
   Holding,
   Market,
   MarketParams,
   permissionedBackedTokens,
-  registerCustomAddresses,
   UnknownOfFactory,
   UnsupportedVaultV2AdapterError,
 } from '@morpho-org/blue-sdk';
 import { classifyError, expectFailClosed } from '@morpho-org/test/chaos';
-import { TEST_MIDNIGHT_ADAPTER_FACTORY } from '@morpho-org/test/midnight';
 import {
   type AbiFunction,
   type AbiParameter,
@@ -737,12 +734,7 @@ describe('chaos: S7 partial reads', () => {
     const address = '0x0000000000000000000000000000000000000003';
     const addresses = getChainAddresses(1);
     const baseAddresses = getChainAddresses(8453);
-    const midnightFactory = TEST_MIDNIGHT_ADAPTER_FACTORY;
-    registerCustomAddresses({
-      addresses: {
-        [ChainId.BaseMainnet]: { midnightAdapterFactory: midnightFactory },
-      },
-    });
+    const midnightFactory = baseAddresses.midnightAdapterFactory!;
     const factoryReads = [
       {
         chainId: 1,

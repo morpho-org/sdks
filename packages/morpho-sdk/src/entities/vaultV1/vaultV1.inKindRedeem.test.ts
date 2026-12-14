@@ -3,7 +3,7 @@ import { blueAbi, erc2612Abi, metaMorphoAbi } from '@morpho-org/blue-sdk-viem';
 import { Time } from '@morpho-org/morpho-ts';
 import { createMockClient, mockRead } from '@morpho-org/test/mock';
 import { type Address, erc20Abi, maxUint256, serializeSignature } from 'viem';
-import { arc, mainnet } from 'viem/chains';
+import { mainnet, tempo } from 'viem/chains';
 import { describe, expect, test, vi } from 'vitest';
 
 import {
@@ -453,15 +453,15 @@ describe('MorphoVaultV1.inKindRedeem', () => {
     });
   });
 
-  test('behavior: resolves requirements on a chain without viem multicall3 (Arc)', async () => {
-    expect(arc.contracts?.multicall3).toBeUndefined();
-    const arcBlue = getChainAddress(arc.id, 'blue');
-    const arcBundler = getChainAddress(arc.id, 'bundles.vaultExitBundlesV1');
-    const handle = createMockClient(arc);
-    mockV1Requirements(handle, { allowance: 0n, blue: arcBlue });
+  test('behavior: resolves requirements on a chain without viem multicall3 (Tempo)', async () => {
+    expect(tempo.contracts).not.toHaveProperty('multicall3');
+    const tempoBlue = getChainAddress(tempo.id, 'blue');
+    const tempoBundler = getChainAddress(tempo.id, 'bundles.vaultExitBundlesV1');
+    const handle = createMockClient(tempo);
+    mockV1Requirements(handle, { allowance: 0n, blue: tempoBlue });
     const vault = handle.client
       .extend(morphoViemExtension({ supportSignature: false }))
-      .morpho.vaultV1(IN_KIND_VAULT, arc.id);
+      .morpho.vaultV1(IN_KIND_VAULT, tempo.id);
     const [approval] = await vault
       .inKindRedeem({
         amount: 500n,
@@ -473,7 +473,7 @@ describe('MorphoVaultV1.inKindRedeem', () => {
 
     expect(approval?.action).toEqual({
       type: 'erc20Approval',
-      args: { spender: arcBundler, amount: maxUint256 },
+      args: { spender: tempoBundler, amount: maxUint256 },
     });
     expect(handle.request.mock.calls.map(([call]) => call.method)).toEqual([
       'eth_chainId',

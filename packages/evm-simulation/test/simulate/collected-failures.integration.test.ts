@@ -24,7 +24,7 @@ import {
   simulate,
   UnexpectedTokenApprovalError,
 } from '../../src/index.js';
-import { simulationClientFor } from '../../src/test-helpers/index.js';
+import { forkSimulationClient, simulationClientFor } from '../../src/test-helpers/index.js';
 
 const test = createViemTest(mainnet, {
   forkUrl: getErpcForkUrl(mainnet.id, process.env.ERPC_SECRET),
@@ -78,7 +78,6 @@ const createVault = async (client: AnvilTestClient<typeof mainnet>): Promise<Add
   });
   return vault;
 };
-const configFor = (url: string) => simulationClientFor(url, mainnet);
 
 describe.sequential('simulate collected failures', () => {
   test('reports the slippage failure, then the retention failure', async ({ client }) => {
@@ -86,7 +85,7 @@ describe.sequential('simulate collected failures', () => {
     await client.setCode({ address: client.account.address, bytecode: '0x' });
     await client.deal({ erc20: USDC, amount });
     const report = await simulate(
-      configFor(client.transport.url!),
+      forkSimulationClient(client, mainnet),
       {
         limits: limitsFor(vault),
         transactions: [
@@ -178,7 +177,7 @@ describe.sequential('simulate collected failures', () => {
     await client.deal({ erc20: USDC, amount });
     const from = client.account.address;
     const report = await simulate(
-      configFor(client.transport.url!),
+      forkSimulationClient(client, mainnet),
       {
         limits: limitsFor(vault),
         transactions: [
@@ -238,7 +237,7 @@ describe.sequential('simulate collected failures', () => {
     await client.deal({ erc20: USDC, amount: 0n });
     const from = client.account.address;
     const report = await simulate(
-      configFor(client.transport.url!),
+      forkSimulationClient(client, mainnet),
       {
         limits: 'none',
         transactions: [

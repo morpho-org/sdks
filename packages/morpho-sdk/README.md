@@ -426,9 +426,12 @@ underlying MidnightAdapterBundlesV1 contract has not been audited. The builder
 throws `UnknownAddressError` unless the chain registry supplies a bundle address.
 The vault, not the allocator, pays. Both the sender and the bundle must be
 allocators of the adapter's parent vault. The adapter must be an allocator of
-that vault too, and it must be built from vault-v2 #1430 or later (the SDK pins
-600b2cc), whose `take` returns `(buyerAssets, sellerAssets)`. Adapters built
-before that change return nothing from `take`, so a buy fails with them.
+that vault too, and it must be built from vault-v2@d3fd441 (the deployed Base
+factory) or later, which decodes the three-field `takerCallbackData` and has
+`maxMarkets()`. Adapters built before vault-v2 #1430 return nothing from `take`,
+so a buy fails with them, and `MorphoVaultV2MidnightAdapter.buy(...)
+.getRequirements()` fails on the `maxMarkets()` read on adapters built before
+d3fd441.
 No approvals or ETH are needed.
 
 Choose an assets target with a minimum of units bought, or a units target with

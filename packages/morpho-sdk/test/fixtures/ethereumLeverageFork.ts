@@ -23,4 +23,7 @@ export const ethereumMarket = new MarketParams({
 });
 
 /** The Ethereum leverage fork, where the recorded swap replays with no live quote dependency. */
-export const ethereumTest = createViemTest(mainnet, leverageFork[mainnet.id].options);
+export const ethereumTest: ReturnType<typeof createViemTest<typeof mainnet>> = createViemTest(
+  mainnet,
+  leverageFork[mainnet.id].options,
+);

@@ -1,6 +1,9 @@
 # @morpho-org/wdk-protocol-lending-morpho-evm
 
-Note: This package is in beta. Please test in a dev setup first.
+> [!WARNING]
+> `@morpho-org/wdk-protocol-lending-morpho-evm` is deprecated. Its source is planned for removal from the SDKs repository no earlier than **2027-01-11** (at least one month after the npm deprecation notice covers all published versions). Published versions will remain installable from npm.
+>
+> No drop-in WDK adapter replacement is planned. For direct Morpho integrations, use [`@morpho-org/morpho-sdk`](https://www.npmjs.com/package/@morpho-org/morpho-sdk).
 
 A WDK lending module for Morpho on EVM chains. It keeps the same package shape as the Aave WDK lending module, but delegates Morpho vault and market transaction construction to `@morpho-org/morpho-sdk`.
 

@@ -1,5 +1,69 @@
 # @morpho-org/test
 
+## 2.19.0
+
+### Minor Changes
+
+- Align the Midnight adapter with the deployed contract (vault-v2@d3fd441).
+
+  - `morpho-ts`: `midnightAdapterAbi` adds the deployed adapter's `maxMarkets`,
+    `MAX_MAX_MARKETS`, `increaseMaxMarkets`, `decreaseMaxMarkets`,
+    `buyerAssetsBound` and `setMinNetForceSellPrice` functions, the
+    `IncreaseMaxMarkets`, `DecreaseMaxMarkets` and `SetMinNetForceSellPrice`
+    events, and the `SameMarketFunding`, `SellNotReduceOnly`, `SubRatifierNotSet`,
+    `ForceSellNetPriceTooLow`, `InvalidMaxMarkets`, `MaxMarketsNotIncreasing` and
+    `MaxMarketsNotDecreasing` errors. Existing entries and field names are
+    unchanged. `MAX_MARKETS`, `setMinForceSellPrice`, `SetMinForceSellPrice`,
+    `ForceSellPriceTooLow` and `SubRatifierFailed` stay in the ABI, but no
+    deployed adapter implements them: calls to `MAX_MARKETS` and
+    `setMinForceSellPrice` revert.
+  - `blue-sdk`: `VaultV2MidnightAdapterUtils.durationAllocations` is computed
+    without a dead fallback branch; results are unchanged.
+  - `test`: the Midnight fixture uses the deployed Base `MidnightAdapterFactory`
+    instead of installing pre-release bytecode, so forks must start at
+    `BASE_MIDNIGHT_FORK_BLOCK_NUMBER` (now 69,115,000) or later, after the factory
+    and both V1 ratifiers are deployed. A fork with no code at the factory (before
+    block 69,114,102), or with the pre-release factory a previous call installed,
+    keeps working as before: the fixture installs the deprecated
+    pre-release factory at the same address and skips `increaseMaxMarkets`; this
+    fallback will be removed in the next major. A fork between 69,114,102 and
+    69,115,000 is not checked and may fail later with a contract revert. A morpho-ts
+    release that registers a different Base factory throws the new
+    `MidnightAdapterFactoryMismatchError`, and any other code at the factory
+    address throws the new `MidnightAdapterFactoryUnknownCodeError` before anything is
+    written. The fixture raises
+    each adapter's `maxMarkets` to `MAX_MIDNIGHT_ADAPTER_MARKETS` (250, the pre-release adapters' fixed limit) and
+    encodes `MIDNIGHT_ADAPTER_IDLE_FUNDING_DATA` as `(address(0), "", address(0))`.
+    `installMidnightAdapterFactory` and `TEST_MIDNIGHT_ADAPTER_FACTORY` are
+    deprecated.
+
+### Patch Changes
+
+- Encode Midnight adapter buy callback data in the deployed adapter's format.
+
+  - `morpho-sdk/unaudited`: `midnightAdapterBuy` encodes `takerCallbackData` as
+    `abi.encode(fundingAdapter, fundingData, boundContract)`, the format the
+    deployed MidnightAdapter decodes, with `boundContract` the zero address, so
+    the adapter's `buyerAssetsBound` returns `type(uint256).max` instead of
+    forwarding to an address read from the funding data's length.
+    `MorphoVaultV2MidnightAdapter.buy(...).getRequirements()` also reads the
+    adapter's `maxMarkets` and throws the new `MidnightAdapterTooManyMarketsError`
+    when the buy enters a market the adapter does not hold while it holds
+    `maxMarkets` markets, which includes every buy of a new adapter. Onchain, the
+    bundle reports that case as `OutOfOffers`. Buys now require an adapter built
+    from vault-v2@d3fd441 (the deployed Base factory) or later: on earlier
+    adapters, which have no `maxMarkets()`, `getRequirements()` fails on that
+    read.
+  - `calldata-verifier`: `vault_v2.midnight_adapter_buy` requires the
+    three-field `takerCallbackData` with a zero `boundContract`; the previous
+    two-field encoding throws `CalldataDecodeError` and a nonzero `boundContract`
+    throws `CalldataUnsupportedError`.
+  - `test`: `classifyError` from `@morpho-org/test/chaos` classifies
+    `MidnightAdapterTooManyMarketsError` as `config`.
+
+- Updated dependencies
+  - @morpho-org/morpho-ts@4.8.0
+
 ## 2.18.0
 
 ### Minor Changes

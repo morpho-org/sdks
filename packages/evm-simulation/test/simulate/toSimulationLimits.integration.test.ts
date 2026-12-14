@@ -7,7 +7,11 @@ import { mainnet } from 'viem/chains';
 import { expect } from 'vitest';
 
 import { toSimulationLimits } from '../../src/index.js';
-import { simulateOrThrow, simulationClientFor } from '../../src/test-helpers/index.js';
+import {
+  type FixtureClient,
+  forkSimulationClient,
+  simulateOrThrow,
+} from '../../src/test-helpers/index.js';
 import { seededMarketData } from '../setup.js';
 
 /**
@@ -26,8 +30,7 @@ const test = createViemTest(mainnet, {
   },
 });
 
-const configFor = (client: { transport: { url?: string } }) =>
-  simulationClientFor(client.transport.url, mainnet);
+const configFor = (client: FixtureClient) => forkSimulationClient(client, mainnet);
 
 const USDC: Address = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
 const CBBTC: Address = '0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf';

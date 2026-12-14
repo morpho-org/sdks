@@ -33,7 +33,11 @@ import {
   type OperationLimit,
   toSimulationLimits,
 } from '../../src/index.js';
-import { simulateOrThrow, simulationClientFor } from '../../src/test-helpers/index.js';
+import {
+  type FixtureClient,
+  forkSimulationClient,
+  simulateOrThrow,
+} from '../../src/test-helpers/index.js';
 
 /** Pinned after the Base Midnight deployment, matching morpho-sdk's Midnight fork tests. */
 const test = createViemTest(base, {
@@ -87,8 +91,7 @@ const marketId = MarketUtils.toId(market);
 /** Non-round credit, so an off-by-one payout or credit change is visible. */
 const LENT = 1_234_567n;
 
-const configFor = (client: { transport: { url?: string } }) =>
-  simulationClientFor(client.transport.url, base);
+const configFor = (client: FixtureClient) => forkSimulationClient(client, base);
 const redeem = (
   units: bigint,
   accounts: { readonly onBehalf: Address; readonly receiver?: Address },

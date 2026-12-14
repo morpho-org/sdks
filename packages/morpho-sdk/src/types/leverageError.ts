@@ -2096,10 +2096,15 @@ export class ZeroExSwapFeeRecipientMissingError extends ZeroExQuoteError {
 
 /**
  * Thrown when the integrator fee of a 0x quote is not the one the action declares. `field` names what differs:
- * `pct` or `recipient` when the quote was requested with another fee (or with none), `token` or `amount` when 0x's
- * response reports another fee than requested, and `calldata` when the swap calldata does not encode exactly the
- * declared fee: the Settler action after the sell-token pull must transfer the declared share of the sell token to
- * the declared recipient, and no quote without a declared fee may carry one.
+ * `pct` or `recipient` when the quote was requested with another fee (or with none), `token` when 0x's response
+ * reports a fee in another token, `amount` when the reported fee is outside the accepted range (from the calculated
+ * floor through one base unit above it), 0x reports no fee when one was requested or a fee when none was requested,
+ * the fee list contains several entries or is empty alongside a reported fee, or the two fee copies' amounts
+ * differ. The `amount` field also applies when non-null `fees` or `integratorFee` is not an object, non-null
+ * `integratorFees` is not an array, or a fee list entry is not an object. The field is `calldata`
+ * when the swap calldata does not encode exactly the declared fee: the Settler action after the sell-token pull
+ * must transfer the declared share of the sell token to the declared recipient, and no quote without a declared fee
+ * may carry one.
  *
  * @example
  * ```ts

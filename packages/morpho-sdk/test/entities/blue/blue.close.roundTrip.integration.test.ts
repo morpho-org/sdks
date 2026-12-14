@@ -37,6 +37,9 @@ import { zeroExLeverageBundlesV1Abi } from '../../../src/abis.js';
 import {
   computeCloseInterestBuffer,
   fetchZeroExQuote,
+  getSafeLtv,
+  LEVERAGE_MAX_ORACLE_DEVIATION,
+  LeverageCloseInputExceedsCollateralError,
   LeverageCloseWithoutDebtError,
   LeverageOraclePriceUnavailableError,
   leverageDeadline,
@@ -53,6 +56,7 @@ import {
   zeroExRegistryRecording,
 } from '../../fixtures/zeroExRegistryQuotes.js';
 import { liveBaseForkBlock } from '../../helpers/liveBaseFork.js';
+import { setUpLltvMarket } from '../../helpers/lltvMarket.js';
 import {
   shipZeroExLeverageBundle,
   unshipZeroExLeverageBundle,
@@ -423,7 +427,12 @@ const closeRoundTrip = async (
   expect(flows.collateralToUser).toBe(collateral - flows.collateralSold);
   expect((await balanceOf(marketParams.loanToken, user)) - userLoanBefore).toBe(surplus);
   expect(flows.loanToUser).toBe(surplus);
-  return flows;
+  return {
+    ...flows,
+    oracleDeviation: tx.action.args.oracleDeviation,
+    maxCollateralIn: tx.action.args.maxCollateralIn,
+    encodedMaxCollateralIn: decodeCloseArgs(tx.data)[1],
+  };
 };
 
 /**
@@ -1182,6 +1191,79 @@ describe.sequential('MorphoBlue.close round trip through 0x on Base and Ethereum
   );
 
   recordedTest(
+    'behavior: a forged exact-output quote whose calldata and maxSellAmount allow selling all the collateral builds with the slippage unchanged, the SDK signing that cap, and its fill sells more than the recorded cap: 4.2% above the estimate of the quote at 0.5% slippage, the rest returning to the user',
+    async ({ client }) => {
+      assert(closeResponse.maxSellAmount != null);
+      const recordedCap = BigInt(closeResponse.maxSellAmount);
+      const word = (value: bigint) => value.toString(16).padStart(64, '0');
+      const data = closeResponse.transaction.data.replaceAll(word(recordedCap), word(collateral));
+      expect(data).not.toBe(closeResponse.transaction.data);
+      expect(collateral).toBeGreaterThan(recordedCap * 10n);
+      let signedCap = 0n;
+      let estimate = 0n;
+      const flows = await closeRoundTrip(client as AnvilTestClient, {
+        quoteFor: async (amount, deadline) => {
+          const quote = await fetchZeroExQuote({
+            chainId: base.id,
+            kind: 'closeKeepCollateral',
+            marketParams,
+            userAddress: user,
+            amount,
+            slippage,
+            deadline,
+            apiKey: 'recorded',
+            fetch: recordedZeroExFetch({
+              ...closeResponse,
+              maxSellAmount: collateral.toString(),
+              transaction: { ...closeResponse.transaction, data },
+            } as typeof closeResponse),
+          });
+          assert(quote.mode === 'exactOutput');
+          signedCap = quote.maxSellAmount;
+          estimate = quote.estimatedNetSellAmount;
+          return quote;
+        },
+      });
+      // Nothing in the SDK compares the cap with the slippage or the estimate: only the route's pools bound the fill.
+      expect(signedCap).toBe(collateral);
+      expect(flows.maxCollateralIn).toBe(collateral);
+      expect(flows.encodedMaxCollateralIn).toBe(collateral);
+      // The same route given a larger cap sells more for the same buyAmount: past the cap 0x quoted, so past the
+      // caller's slippage, which the recorded quote's cap would have refused.
+      expect(flows.loanBought).toBe(closeBuyAmount);
+      expect(flows.collateralSold).toBeGreaterThan(recordedCap);
+      expect(estimate).toBeGreaterThan(0n);
+      expect(flows.collateralSold).toBeGreaterThan((estimate * 104n) / 100n);
+      expect(flows.collateralSold).toBeLessThan((estimate * 105n) / 100n);
+    },
+    leverageRoundTripTimeout,
+  );
+
+  recordedTest(
+    'behavior: with the oracle pricing the collateral 30% above the swap, the Close reports a deviation above the 15% a Lever refuses, is not refused and repays everything within its signed bounds',
+    async ({ client }) => {
+      const anvilClient = client as AnvilTestClient;
+      const { oracleDeviation } = await closeRoundTrip(anvilClient, {
+        quoteFor: recordedCloseQuote,
+        beforeBuild: async () => {
+          const price = await anvilClient.readContract({
+            address: marketParams.oracle,
+            abi: parseAbi(['function price() view returns (uint256)']),
+            functionName: 'price',
+          });
+          await anvilClient.setCode({
+            address: marketParams.oracle,
+            bytecode: constantPriceOracleCode((price * 130n) / 100n),
+          });
+        },
+      });
+      assert(oracleDeviation.status === 'measured');
+      expect(oracleDeviation.deviation).toBeGreaterThan(LEVERAGE_MAX_ORACLE_DEVIATION);
+    },
+    leverageRoundTripTimeout,
+  );
+
+  recordedTest(
     "S-29 error: a Close fill that delivers less than the signed minLoanOut reverts with the bundle's InsufficientOutput, and nothing moves",
     async ({ client }) => {
       // The exact-output fill lands at the quote's buyAmount: a floor 1% above it stands for a fill short of minLoanOut.
@@ -1559,6 +1641,200 @@ describe.sequential('MorphoBlue.close round trip through 0x on Base and Ethereum
     },
     leverageRoundTripTimeout,
   );
+
+  describe.each([
+    { label: '96.5%', lltv: parseUnits('96.5', 16) },
+    { label: '98%', lltv: parseUnits('98', 16) },
+  ])('on a $label LLTV market at the Base leverage fork block', ({ lltv }) => {
+    const readPrice = (client: AnvilTestClient) =>
+      client.readContract({
+        address: marketParams.oracle,
+        abi: parseAbi(['function price() view returns (uint256)']),
+        functionName: 'price',
+      });
+
+    /**
+     * Opens, on the market at `lltv`, a position at the safe LTV whose debt plus the Close interest buffer equals the
+     * recorded quote's buy amount, and builds its keep-collateral Close from that quote.
+     */
+    const prepareLeveredClose = async (client: AnvilTestClient) => {
+      const { blue } = getChainAddresses(base.id);
+      const params = await setUpLltvMarket(client, {
+        marketParams,
+        lltv,
+        liquidity: parseUnits('1000', 6),
+      });
+      await deployedZeroExLeverageBundle(client);
+      const collateralAssets = MathLib.mulDivUp(
+        MathLib.wDivUp(closeBuyAmount, getSafeLtv(lltv)),
+        ORACLE_PRICE_SCALE,
+        await readPrice(client),
+      );
+      const blueTx = (
+        functionName: 'supplyCollateral' | 'borrow' | 'repay',
+        assets: bigint,
+      ): { to: Address; data: Hex } => ({
+        to: blue,
+        data: encodeFunctionData({
+          abi: blueAbi,
+          functionName,
+          args:
+            functionName === 'borrow'
+              ? [params, assets, 0n, user, user]
+              : functionName === 'repay'
+                ? [params, assets, 0n, user, '0x']
+                : [params, assets, user, '0x'],
+        } as never),
+      });
+      await client.impersonateAccount({ address: user });
+      await client.setBalance({ address: user, value: parseUnits('1', 18) });
+      await client.deal({ erc20: params.collateralToken, account: user, amount: collateralAssets });
+      await client.deal({ erc20: params.loanToken, account: user, amount: parseUnits('1', 6) });
+      await sendInNextBlockAs(client, {
+        from: user,
+        txs: [
+          ...[params.collateralToken, params.loanToken].map((token) => ({
+            to: token,
+            data: encodeFunctionData({
+              abi: erc20Abi,
+              functionName: 'approve',
+              args: [blue, maxUint256],
+            }),
+          })),
+          blueTx('supplyCollateral', collateralAssets),
+          blueTx('borrow', closeBuyAmount - closeBuyAmount / 10_000n),
+        ],
+      });
+      const market = client.extend(morphoViemExtension()).morpho.blue(params, base.id);
+      for (let attempt = 0; attempt < 6; attempt++) {
+        const leverageData = await market.getLeverageData({ userAddress: user });
+        const gap =
+          closeBuyAmount -
+          leverageData.position.borrowAssets -
+          computeCloseInterestBuffer(leverageData);
+        if (gap === 0n) {
+          const quote = await fetchZeroExQuote({
+            chainId: base.id,
+            kind: 'closeKeepCollateral',
+            marketParams: params,
+            userAddress: user,
+            amount: closeBuyAmount,
+            slippage,
+            deadline: leverageDeadline(leverageData),
+            apiKey: 'recorded',
+            fetch: recordedZeroExFetch(closeResponse),
+          });
+          assert(quote.mode === 'exactOutput');
+          const closeWith = (data: typeof leverageData) =>
+            market.close({
+              userAddress: user,
+              leverageData: data,
+              quote,
+              slippage,
+              now: data.block.timestamp,
+            });
+          return { params, market, collateralAssets, leverageData, quote, closeWith };
+        }
+        await sendInNextBlockAs(client, {
+          from: user,
+          txs: [gap > 0n ? blueTx('borrow', gap) : blueTx('repay', -gap)],
+        });
+      }
+      throw new Error('debt plus the Close interest buffer never matched the quote');
+    };
+
+    recordedTest(
+      'behavior: a position at the safe LTV closes, selling most of its collateral within maxCollateralIn and returning the rest to the user',
+      async ({ client }) => {
+        const anvilClient = client as AnvilTestClient;
+        const { params, collateralAssets, leverageData, quote, closeWith } =
+          await prepareLeveredClose(anvilClient);
+        const ltv = leverageData.position.ltv;
+        assert(ltv != null);
+        expect(ltv).toBeGreaterThan(getSafeLtv(lltv) - MathLib.WAD / 1000n);
+        expect(ltv).toBeLessThanOrEqual(getSafeLtv(lltv));
+        const close = closeWith(leverageData);
+        const tx = close.buildTx();
+        const { maxCollateralIn, minLoanOut } = tx.action.args;
+        expect(maxCollateralIn).toBe(quote.maxSellAmount);
+        expect(maxCollateralIn).toBeLessThanOrEqual(collateralAssets);
+        // The whole position is at stake: the swap may take more than nine tenths of the collateral.
+        expect(maxCollateralIn * 10n).toBeGreaterThan(collateralAssets * 9n);
+        const balances = (account: Address) => readBalances(anvilClient, { account, params });
+        const userBefore = await balances(user);
+        const bundleBefore = await balances(bundle);
+
+        await sendInNextBlockAs(anvilClient, {
+          from: user,
+          txs: [...(await close.getRequirements()), tx],
+        });
+
+        expect(
+          await anvilClient.readContract({
+            address: getChainAddresses(base.id).blue,
+            abi: blueAbi,
+            functionName: 'position',
+            args: [params.id, user],
+          }),
+        ).toEqual([0n, 0n, 0n]);
+        const flows = await readCloseFlows(anvilClient, params);
+        expect(flows.loanBought).toBeGreaterThanOrEqual(minLoanOut);
+        expect(flows.collateralSold).toBeLessThanOrEqual(maxCollateralIn);
+        expect(await balances(user)).toEqual([
+          userBefore[0] + flows.loanBought - flows.repaid,
+          userBefore[1] + collateralAssets - flows.collateralSold,
+        ]);
+        expect(await balances(bundle)).toEqual(bundleBefore);
+      },
+      leverageRoundTripTimeout,
+    );
+
+    recordedTest(
+      'error: a healthy position holding 5% less collateral than the quote may sell, the oracle pricing it 10% above the swap, is refused with LeverageCloseInputExceedsCollateralError before any transaction',
+      async ({ client }) => {
+        const anvilClient = client as AnvilTestClient;
+        const { params, market, quote, closeWith } = await prepareLeveredClose(anvilClient);
+        // With the oracle 10% higher, Blue lets the position keep less collateral than the swap may take.
+        const { blue } = getChainAddresses(base.id);
+        const kept = (quote.maxSellAmount * 95n) / 100n;
+        const [, , held] = await anvilClient.readContract({
+          address: blue,
+          abi: blueAbi,
+          functionName: 'position',
+          args: [params.id, user],
+        });
+        await anvilClient.setCode({
+          address: marketParams.oracle,
+          bytecode: constantPriceOracleCode(((await readPrice(anvilClient)) * 110n) / 100n),
+        });
+        await sendInNextBlockAs(anvilClient, {
+          from: user,
+          txs: [
+            {
+              to: blue,
+              data: encodeFunctionData({
+                abi: blueAbi,
+                functionName: 'withdrawCollateral',
+                args: [params, held - kept, user, user],
+              }),
+            },
+          ],
+        });
+        const leverageData = await market.getLeverageData({ userAddress: user });
+        expect(leverageData.position.isHealthy).toBe(true);
+        const before = await readBalances(anvilClient, { account: user, params });
+        expect(() => closeWith(leverageData)).toThrow(
+          expect.objectContaining({
+            constructor: LeverageCloseInputExceedsCollateralError,
+            cap: quote.maxSellAmount,
+            collateral: kept,
+          }),
+        );
+        expect(await readBalances(anvilClient, { account: user, params })).toEqual(before);
+      },
+      leverageRoundTripTimeout,
+    );
+  });
 
   /**
    * Opt-in only (`ZEROEX_API_KEY` and `ZEROEX_LIVE_CLOSE=1`), never part of CI's gate: a live route can draw on a

@@ -12,7 +12,11 @@ import {
   ConsumerLimitViolationError,
   SimulationValidationError,
 } from '../../src/index.js';
-import { simulateOrThrow, simulationClientFor } from '../../src/test-helpers/index.js';
+import {
+  type FixtureClient,
+  forkSimulationClient,
+  simulateOrThrow,
+} from '../../src/test-helpers/index.js';
 import { deployIdleVaultV2 } from '../setup.js';
 
 /**
@@ -39,8 +43,7 @@ const test = createViemTest(mainnet, {
 const USDC: Address = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
 const EOA: Address = getAddress('0x00000000000000000000000000000000DeaDBeef');
 
-const configFor = (client: { transport: { url?: string } }) =>
-  simulationClientFor(client.transport.url, mainnet);
+const configFor = (client: FixtureClient) => forkSimulationClient(client, mainnet);
 
 describe.sequential('chaos: S8 missing contract', () => {
   test('error: SimulationValidationError when the calldata target has no code', async ({

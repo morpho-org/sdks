@@ -32,6 +32,7 @@ import {
   MidnightAdapterInsufficientParLiquidityError,
   MidnightAdapterNotAllocatorError,
   MidnightAdapterSenderNotAllocatorError,
+  MidnightAdapterTooManyMarketsError,
   MidnightAdapterVaultMismatchError,
   MidnightAdapterZeroAddressError,
 } from './errors.js';
@@ -83,6 +84,8 @@ interface OrderCheck {
   readonly now: bigint | undefined;
   readonly adapterRoles: readonly AdapterRole[];
   readonly offerExpiries?: readonly bigint[];
+  /** Market a buy enters, checked against the adapter's `maxMarkets`; sells never enter a market. */
+  readonly enteredMarketId?: Hex;
   readonly balance: BalanceCheck | undefined;
 }
 
@@ -409,11 +412,15 @@ export class MorphoVaultV2MidnightAdapter {
    * calls. `getRequirements()` checks the deadline against the same `now`, or the device clock when `now` was
    * omitted, then sends one `eth_chainId` request, reads the latest block number, and makes every read at that
    * block: the bundle's code, the adapter's `parentVault()` and the vault's `isAllocator` for `userAddress`, for the
-   * bundle and for the adapter, which allocates for each offer taken. For an assets target with `{ type: "idle" }`
-   * funding, it then reads the vault's balance of the market's loan token. It throws, in this order, when the bundle
-   * has no code, when the parent vault is not the entity's `vault`, when any of the three is not an allocator, or
-   * when the idle balance is below `target.assets`. A units target is not checked, since `maxBuyerAssets` is a cap,
+   * bundle and for the adapter, which allocates for each offer taken. It then reads the adapter's `marketData` for the
+   * order's market, `marketIdsLength()` and `maxMarkets()`. For an assets target with `{ type: "idle" }` funding, it
+   * then reads the vault's balance of the market's loan token. It throws, in this order, when the bundle has no code,
+   * when the parent vault is not the entity's `vault`, when any of the three is not an allocator, when the buy enters
+   * a market the adapter does not hold while it holds `maxMarkets` markets, or when the idle balance is below
+   * `target.assets`. A units target is not checked, since `maxBuyerAssets` is a cap,
    * and neither is other funding. `buildTx()` returns the builder's transaction unchanged and reads nothing.
+   * The adapter must be built from vault-v2@d3fd441 (the deployed Base factory) or later: earlier adapters have no
+   * `maxMarkets()`, so `getRequirements()` fails on that read, and they decode the callback data differently.
    *
    * **Unaudited:** the MidnightAdapterBundlesV1 contract has not been audited.
    *
@@ -454,6 +461,9 @@ export class MorphoVaultV2MidnightAdapter {
    *   the parent vault.
    * @throws {MidnightAdapterNotAllocatorError} from `getRequirements()` when the adapter is not an allocator of the
    *   parent vault.
+   * @throws {MidnightAdapterTooManyMarketsError} from `getRequirements()` when the adapter holds no credit in the
+   *   order's market and already holds `maxMarkets` markets, which includes every buy of a new adapter before the
+   *   curator raises `maxMarkets`.
    * @throws {MidnightAdapterInsufficientIdleError} from `getRequirements()` when `target` is an assets target,
    *   `funding` is `{ type: "idle" }` and the vault holds less than `target.assets` of the market's loan token.
    * @throws {viem.BaseError} from `getRequirements()` when a read fails, such as for an address that is not a
@@ -513,6 +523,7 @@ export class MorphoVaultV2MidnightAdapter {
       now,
       adapterRoles: ['isAllocator'],
       offerExpiries: order.takeableOffers.map(({ offer }) => offer.expiry),
+      enteredMarketId: tx.action.args.market,
       balance:
         order.target.type === 'assets' && order.funding.type === 'idle'
           ? {
@@ -540,7 +551,8 @@ export class MorphoVaultV2MidnightAdapter {
    * Checks, in this order: the deadline and offer expiries and the client's chain, then at one block number read
    * once, that `bundle`, the order's target, has code, that the adapter's parent vault is the entity's `vault`, that
    * `userAddress` and `bundle` are allocators of it, that the adapter holds one of `adapterRoles` when any is listed,
-   * and only then that the balance the order spends covers it. Reading at one block keeps the checks consistent with
+   * that a buy's market fits within the adapter's `maxMarkets`, and only then that the balance the order spends
+   * covers it. Reading at one block keeps the checks consistent with
    * each other, and reading the balance last keeps a failing balance read from hiding a missing role.
    */
   private async checkOrder(
@@ -584,6 +596,9 @@ export class MorphoVaultV2MidnightAdapter {
       userAddress,
       adapterRoles,
     });
+    if (order.enteredMarketId !== undefined) {
+      await this.assertMarketCapacity(order.enteredMarketId, blockNumber);
+    }
     const balance = await this.readBalance(order.balance, {
       vault,
       blockNumber,
@@ -654,6 +669,41 @@ export class MorphoVaultV2MidnightAdapter {
       throw new MidnightAdapterNotAllocatorError({
         vault,
         account: adapter,
+        chainId,
+      });
+    }
+  }
+
+  /**
+   * Throws when the adapter does not hold `marketId` and already holds `maxMarkets` markets at `blockNumber`: its
+   * `onBuy` then reverts with `TooManyMarkets`. A held market has a nonzero stored `netCredit`.
+   */
+  private async assertMarketCapacity(marketId: Hex, blockNumber: bigint): Promise<void> {
+    const { chainId, adapter } = this;
+    const read = <const T extends 'marketIdsLength' | 'maxMarkets'>(functionName: T) =>
+      readContract(this.client, {
+        address: adapter,
+        abi: midnightAdapterAbi,
+        functionName,
+        blockNumber,
+      });
+    const [[netCredit], markets, maxMarkets] = await Promise.all([
+      readContract(this.client, {
+        address: adapter,
+        abi: midnightAdapterAbi,
+        functionName: 'marketData',
+        args: [marketId],
+        blockNumber,
+      }),
+      read('marketIdsLength'),
+      read('maxMarkets'),
+    ]);
+    if (netCredit === 0n && markets >= maxMarkets) {
+      throw new MidnightAdapterTooManyMarketsError({
+        adapter,
+        marketId,
+        markets,
+        maxMarkets,
         chainId,
       });
     }

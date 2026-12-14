@@ -80,7 +80,7 @@ test.prop([scenarioArb], { numRuns: 1_000 })(
           index: BigInt(index),
           forceSellable: false,
           forceRemoved: false,
-          minForceSellPrice: 0n,
+          minNetForceSellPrice: 0n,
         },
       ]),
     );
@@ -142,7 +142,7 @@ test.prop([lossAndFeeScenarioArb], { numRuns: 1_000 })(
           index: BigInt(index),
           forceSellable: false,
           forceRemoved: false,
-          minForceSellPrice: 0n,
+          minNetForceSellPrice: 0n,
         },
       };
     });

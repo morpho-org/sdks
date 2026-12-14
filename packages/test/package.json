@@ -1,6 +1,6 @@
 {
   "name": "@morpho-org/test",
-  "version": "2.18.0",
+  "version": "2.19.0",
   "description": "Viem-based package that exports utilities to build Vitest & Playwright fixtures that spawn anvil forks as child processes.",
   "homepage": "https://github.com/morpho-org/sdks",
   "bugs": {
@@ -128,7 +128,7 @@
     "@playwright/test": "^1.62.1",
     "@types/lodash.kebabcase": "^4.1.9",
     "typescript": "catalog:",
-    "viem": "^2.55.10",
+    "viem": "^2.57.16",
     "vitest": "catalog:"
   },
   "peerDependencies": {

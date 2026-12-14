@@ -3,7 +3,7 @@ import { createViemTest } from '@morpho-org/test/vitest';
 import { mainnet } from 'viem/chains';
 
 // The shared fixture owns the Anvil lifecycle for each test.
-export const test = createViemTest(mainnet, {
+export const test: ReturnType<typeof createViemTest<typeof mainnet>> = createViemTest(mainnet, {
   forkUrl: getErpcForkUrl(mainnet.id, process.env.ERPC_SECRET),
   chainId: mainnet.id,
   forkBlockNumber: MAINNET_FORK_BLOCK,

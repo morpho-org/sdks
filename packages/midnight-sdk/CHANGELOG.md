@@ -1,5 +1,25 @@
 # @morpho-org/midnight-sdk
 
+## 2.11.1
+
+### Patch Changes
+
+- Register the Midnight adapter factory and its V1 rate and price ratifiers, with
+  their deployment blocks, on Ethereum, Base, Arbitrum, Optimism, Polygon, World
+  Chain, Unichain, Katana, Monad, Stable, Tempo, Robinhood Chain, Arc, and Alpen.
+
+  When upgrading, remove any custom `registerCustomAddresses` entries for
+  `midnightAdapterFactory`, `midnightAdapterRateRatifierV1`, and
+  `midnightAdapterPriceRatifierV1`, including their deployment blocks, on the 14
+  chains listed above. Use the shipped values instead. A different address or
+  deployment block now throws `RegistryValueAlreadyRegisteredError` and rejects
+  the entire registration call, including unrelated entries in the same call.
+  Vault V2 adapter discovery checks the shipped factory, so it will no longer
+  recognize Midnight adapters created by a different factory.
+
+- Updated dependencies
+  - @morpho-org/morpho-ts@4.8.0
+
 ## 2.11.0
 
 ### Minor Changes

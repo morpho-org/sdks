@@ -20,7 +20,6 @@ import {
   VaultV2MorphoMarketV1AdapterV2,
   VaultV2MorphoVaultV1Adapter,
 } from '@morpho-org/blue-sdk';
-import { TEST_MIDNIGHT_ADAPTER_FACTORY } from '@morpho-org/test/midnight';
 import { createMockClient, expectReadCall, mockRead } from '@morpho-org/test/mock';
 import {
   type Address,
@@ -103,6 +102,7 @@ const emptyMidnightAdapterResponse = {
   minNetBuyRate: 0n,
   maxNetSellRate: 0n,
   shortfallAllowance: 0n,
+  maxMarkets: 0n,
   enterGateFactory: '0x0000000000000000000000000000000000000000',
   durations: [],
   durationAllocations: [],
@@ -222,6 +222,18 @@ function mockTokenReads(handle: ReturnType<typeof createMockClient>) {
   });
 }
 
+function mockUnrecognizedMidnightAdapter(handle: ReturnType<typeof createMockClient>) {
+  const midnightFactory = addressesRegistry[handle.client.chain.id]?.midnightAdapterFactory;
+  if (midnightFactory != null) {
+    mockRead(handle, {
+      address: midnightFactory,
+      abi: midnightAdapterFactoryAbi,
+      functionName: 'isCreated',
+      result: false,
+    });
+  }
+}
+
 function mockVaultV2BaseReads(
   handle: ReturnType<typeof createMockClient>,
   {
@@ -237,6 +249,7 @@ function mockVaultV2BaseReads(
   } = {},
 ) {
   mockTokenReads(handle);
+  mockUnrecognizedMidnightAdapter(handle);
   mockRead(handle, {
     address: factoryAddress,
     abi: vaultV2FactoryAbi,
@@ -474,14 +487,7 @@ describe('fetchVaultV2', () => {
     ).toEqual([[DEAD_ADDRESS]]);
   });
 
-  test('uses the Midnight adapter cap id for fallback liquidity allocations', async () => {
-    registerCustomAddresses({
-      addresses: {
-        [ChainId.BaseMainnet]: {
-          midnightAdapterFactory: TEST_MIDNIGHT_ADAPTER_FACTORY,
-        },
-      },
-    });
+  test('uses the shipped Midnight factory to resolve fallback liquidity allocations', async () => {
     const handle = createMockClient(base);
     mockVaultV2BaseReads(handle, {
       factoryAddress: BASE_ADDRESSES.vaultV2Factory!,
@@ -499,7 +505,7 @@ describe('fetchVaultV2', () => {
       result: false,
     });
     mockRead(handle, {
-      address: TEST_MIDNIGHT_ADAPTER_FACTORY,
+      address: BASE_ADDRESSES.midnightAdapterFactory,
       abi: midnightAdapterFactoryAbi,
       functionName: 'isCreated',
       result: true,
@@ -512,6 +518,13 @@ describe('fetchVaultV2', () => {
     });
 
     expect(vault.liquidityAllocations?.[0]?.id).toBe(adapterCapId);
+    expect(
+      expectReadCall(handle, {
+        address: BASE_ADDRESSES.midnightAdapterFactory,
+        abi: midnightAdapterFactoryAbi,
+        functionName: 'isCreated',
+      }).map(({ args }) => args),
+    ).toEqual([[ADAPTER]]);
   });
 
   test.each([
@@ -778,6 +791,11 @@ describe('fetchVaultV2Adapter', () => {
   test('defaults parameters and catches factory read failures', async () => {
     const handle = createMockClient(mainnet);
     mockReadFailure(handle, {
+      address: ADDRESSES.midnightAdapterFactory,
+      abi: midnightAdapterFactoryAbi,
+      functionName: 'isCreated',
+    });
+    mockReadFailure(handle, {
       address: ADDRESSES.morphoVaultV1AdapterFactory,
       abi: morphoVaultV1AdapterFactoryAbi,
       functionName: 'isMorphoVaultV1Adapter',
@@ -800,6 +818,7 @@ describe('fetchVaultV2Adapter', () => {
 
   test('routes to the MorphoVaultV1 adapter fetcher', async () => {
     const handle = createMockClient(mainnet);
+    mockUnrecognizedMidnightAdapter(handle);
     mockRead(handle, {
       address: ADDRESSES.morphoVaultV1AdapterFactory,
       abi: morphoVaultV1AdapterFactoryAbi,
@@ -837,6 +856,7 @@ describe('fetchVaultV2Adapter', () => {
 
   test('routes to the MorphoMarketV1 adapter fetcher', async () => {
     const handle = createMockClient(mainnet);
+    mockUnrecognizedMidnightAdapter(handle);
     mockRead(handle, {
       address: ADDRESSES.morphoVaultV1AdapterFactory,
       abi: morphoVaultV1AdapterFactoryAbi,
@@ -869,6 +889,7 @@ describe('fetchVaultV2Adapter', () => {
 
   test('routes to the MorphoMarketV1 adapter V2 fetcher', async () => {
     const handle = createMockClient(mainnet);
+    mockUnrecognizedMidnightAdapter(handle);
     mockRead(handle, {
       address: ADDRESSES.morphoVaultV1AdapterFactory,
       abi: morphoVaultV1AdapterFactoryAbi,
@@ -902,6 +923,7 @@ describe('fetchVaultV2Adapter', () => {
 
   test('throws when no known adapter factory recognizes the address', async () => {
     const handle = createMockClient(mainnet);
+    mockUnrecognizedMidnightAdapter(handle);
     mockRead(handle, {
       address: ADDRESSES.morphoVaultV1AdapterFactory,
       abi: morphoVaultV1AdapterFactoryAbi,
@@ -928,6 +950,11 @@ describe('fetchVaultV2Adapter', () => {
 
   test('fetchAccrualVaultV2Adapter catches factory read failures', async () => {
     const handle = createMockClient(mainnet);
+    mockReadFailure(handle, {
+      address: ADDRESSES.midnightAdapterFactory,
+      abi: midnightAdapterFactoryAbi,
+      functionName: 'isCreated',
+    });
     mockReadFailure(handle, {
       address: ADDRESSES.morphoVaultV1AdapterFactory,
       abi: morphoVaultV1AdapterFactoryAbi,
@@ -1501,6 +1528,7 @@ describe('individual adapter fetchers', () => {
 
   test('fetchAccrualVaultV2Adapter routes to the V2 accrual fetcher', async () => {
     const handle = createMockClient(mainnet);
+    mockUnrecognizedMidnightAdapter(handle);
     mockRead(handle, {
       address: ADDRESSES.morphoVaultV1AdapterFactory,
       abi: morphoVaultV1AdapterFactoryAbi,
@@ -1537,6 +1565,7 @@ describe('individual adapter fetchers', () => {
 
   test('fetchAccrualVaultV2Adapter routes to the market V1 accrual fetcher', async () => {
     const handle = createMockClient(mainnet);
+    mockUnrecognizedMidnightAdapter(handle);
     mockRead(handle, {
       address: ADDRESSES.morphoVaultV1AdapterFactory,
       abi: morphoVaultV1AdapterFactoryAbi,
@@ -1578,6 +1607,7 @@ describe('individual adapter fetchers', () => {
 
   test('fetchAccrualVaultV2Adapter routes to the Vault V1 accrual fetcher', async () => {
     const handle = createMockClient(mainnet);
+    mockUnrecognizedMidnightAdapter(handle);
     mockRead(handle, {
       address: ADDRESSES.vaultV2Factory,
       abi: vaultV2FactoryAbi,
@@ -1782,6 +1812,7 @@ describe('fetchAccrualVaultV2 deployless path', () => {
 
   test('falls back to sequential adapter and penalty reads when the single call fails', async () => {
     const handle = createMockClient(mainnet);
+    mockUnrecognizedMidnightAdapter(handle);
     mockBlockNumber(handle);
     mockDeploylessReads(handle, [
       // GetAccrualVaultV2 single-call query fails, forcing the sequential fallback.
@@ -2155,6 +2186,7 @@ describe('fetchAccrualVaultV2 deployless path (full tree)', () => {
             parentVault: VAULT,
             asset: ASSET,
             skimRecipient: RECIPIENT,
+            maxMarkets: 7n,
             markets: [
               {
                 id: ID,
@@ -2165,7 +2197,7 @@ describe('fetchAccrualVaultV2 deployless path (full tree)', () => {
                   index: 0n,
                   forceSellable: false,
                   forceRemoved: false,
-                  minForceSellPrice: 0n,
+                  minNetForceSellPrice: 950n,
                 },
                 position: {
                   credit: 100n,
@@ -2192,6 +2224,9 @@ describe('fetchAccrualVaultV2 deployless path (full tree)', () => {
     expect(adapter.marketIds).toEqual([ID]);
     expect(adapter.lastUpdate).toBe(timestamp);
     expect(adapter.realAssets(timestamp)).toBe(100n);
+    expect(adapter.maxMarkets).toBe(7n);
+    expect(adapter.marketData[ID]?.minNetForceSellPrice).toBe(950n);
+    expect(adapter.marketData[ID]?.minForceSellPrice).toBe(950n);
 
     const liquidityAdapter = vault.accrualLiquidityAdapter;
     expect(liquidityAdapter).toBeInstanceOf(AccrualVaultV2MidnightAdapter);
@@ -2200,6 +2235,9 @@ describe('fetchAccrualVaultV2 deployless path (full tree)', () => {
     expect(liquidityAdapter.address).toBe(ADAPTER);
     expect(liquidityAdapter.marketIds).toEqual([ID]);
     expect(liquidityAdapter.realAssets(timestamp)).toBe(100n);
+    expect(liquidityAdapter.maxMarkets).toBe(7n);
+    expect(liquidityAdapter.marketData[ID]?.minNetForceSellPrice).toBe(950n);
+    expect(liquidityAdapter.marketData[ID]?.minForceSellPrice).toBe(950n);
   });
 
   test('hydrates a non-member Midnight liquidity adapter from its full response', async () => {
@@ -2215,6 +2253,7 @@ describe('fetchAccrualVaultV2 deployless path (full tree)', () => {
           parentVault: VAULT,
           asset: ASSET,
           skimRecipient: RECIPIENT,
+          maxMarkets: 9n,
           markets: [
             {
               id: ID,
@@ -2225,7 +2264,7 @@ describe('fetchAccrualVaultV2 deployless path (full tree)', () => {
                 index: 0n,
                 forceSellable: false,
                 forceRemoved: false,
-                minForceSellPrice: 0n,
+                minNetForceSellPrice: 960n,
               },
               position: {
                 credit: 100n,
@@ -2252,6 +2291,9 @@ describe('fetchAccrualVaultV2 deployless path (full tree)', () => {
     expect(liquidityAdapter.marketIds).toEqual([ID]);
     expect(liquidityAdapter.lastUpdate).toBe(timestamp);
     expect(liquidityAdapter.realAssets(timestamp)).toBeGreaterThan(0n);
+    expect(liquidityAdapter.maxMarkets).toBe(9n);
+    expect(liquidityAdapter.marketData[ID]?.minNetForceSellPrice).toBe(960n);
+    expect(liquidityAdapter.marketData[ID]?.minForceSellPrice).toBe(960n);
   });
 
   test('behavior: detects the adaptive IRM case-insensitively', async () => {
@@ -2567,6 +2609,7 @@ describe('fetchAccrualVaultV2 deployless path (full tree)', () => {
 
   test('falls back to sequential reads when the pinned re-query fails', async () => {
     const handle = createMockClient(mainnet);
+    mockUnrecognizedMidnightAdapter(handle);
     mockBlockNumber(handle);
     mockDeploylessReads(handle, [
       encodeReadResult(accrualVaultV2QueryAbi, 'query', {

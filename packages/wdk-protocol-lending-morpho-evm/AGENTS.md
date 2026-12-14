@@ -8,6 +8,7 @@
 - **Per-process EOA send queue.** EOA sends are serialized per chain and address in a module-level queue so concurrent sends don't reuse the same pending nonce. It is the only module-level mutable state allowed here: entries are removed when they settle, and it must not carry data between `getRequirements`/`sign` and `buildTx`.
 - **Errors.** Every failure throws an exported, named class from `src/errors.ts` or a reused `morpho-sdk` class, re-exported from `src/index.ts`.
 - **License.** Apache-2.0, unlike the rest of the monorepo; keep `LICENSE` and `package.json#license` as they are (see [docs/EXCEPTIONS.md](../../docs/EXCEPTIONS.md#wdk-apache-20-license)).
+- **Deprecation window.** See [docs/EXCEPTIONS.md](../../docs/EXCEPTIONS.md#wdk-lending-module-deprecation-window) for the scoped source-removal wait.
 
 ## Tests
 

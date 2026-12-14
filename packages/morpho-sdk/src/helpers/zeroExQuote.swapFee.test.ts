@@ -445,6 +445,37 @@ describe('validateZeroExQuote swap fee', () => {
     expect(() => validate(quoteWith(data, quotedFee), {})).toThrow(ZeroExQuoteSwapFeeMismatchError);
   });
 
+  test.each([
+    { quoted: null, feeParams: {}, expected: 'none' },
+    { quoted: 1, feeParams: {}, expected: 'none' },
+    { quoted: [quotedFee], feeParams: {}, expected: 'none' },
+    { quoted: null, feeParams: declared, expected: String(onePercent) },
+    { quoted: [quotedFee], feeParams: declared, expected: String(onePercent) },
+  ])(
+    'error: ZeroExQuoteSwapFeeMismatchError when the quote carries $quoted as its fee and the action expects $expected',
+    ({ quoted, feeParams, expected }) => {
+      const quote = quoteWith(encodeZeroExSwapData(swapData), quoted as never);
+      expect(() => validate(quote, feeParams)).toThrow(
+        expect.objectContaining({
+          constructor: ZeroExQuoteSwapFeeMismatchError,
+          field: 'pct',
+          expected,
+          actual: 'unknown',
+        }),
+      );
+    },
+  );
+
+  test('[INV-14] error: ZeroExQuoteMalformedCalldataError for a BASIC token transfer whose arguments do not decode', () => {
+    const truncated = fee({ data: '0xa9059cbb' });
+    expect(() => validate(withActions([pull({}), truncated, refund]))).toThrow(
+      expect.objectContaining({
+        constructor: ZeroExQuoteMalformedCalldataError,
+        reason: 'Settler BASIC token transfer does not decode',
+      }),
+    );
+  });
+
   test('[INV-14] error: refuses calldata that pays a third party when neither the quote nor the action declares a fee', () => {
     const data = encodeZeroExSwapData({
       ...swapData,

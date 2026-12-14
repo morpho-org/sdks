@@ -1,4 +1,4 @@
-import { vaultV2Abi } from '@morpho-org/morpho-sdk/abis';
+import { midnightAdapterAbi, vaultV2Abi } from '@morpho-org/morpho-sdk/abis';
 import { midnightAbi, midnightEventsAbi } from '@morpho-org/morpho-sdk/midnight/abis';
 import { MAX_TICK } from '@morpho-org/morpho-sdk/midnight/constants';
 import { Offer, Tree } from '@morpho-org/morpho-sdk/midnight/entities';
@@ -10,6 +10,7 @@ import {
   MidnightAdapterInsufficientParLiquidityError,
   MidnightAdapterNotAllocatorError,
   MidnightAdapterSenderNotAllocatorError,
+  MidnightAdapterTooManyMarketsError,
   MidnightAdapterVaultMismatchError,
   MorphoVaultV2MidnightAdapter,
   midnightAdapterBuy,
@@ -42,6 +43,7 @@ import {
   maxUint256,
   parseEther,
   parseEventLogs,
+  toFunctionSelector,
   zeroAddress,
   zeroHash,
 } from 'viem';
@@ -303,6 +305,55 @@ describe('MorphoVaultV2MidnightAdapter on Base', () => {
       available: idle,
       chainId: base.id,
     });
+  });
+
+  test("error: MidnightAdapterTooManyMarketsError when the buy enters a new market at the adapter's maxMarkets, as the adapter would revert", async ({
+    client,
+  }) => {
+    const { adapter, market, now, order, midnightAdapter } = await fixture(client, {
+      bundleIsAllocator: true,
+    });
+    const setMaxMarkets = async (
+      functionName: 'decreaseMaxMarkets' | 'increaseMaxMarkets',
+      value: bigint,
+    ) => {
+      const data = encodeFunctionData({ abi: midnightAdapterAbi, functionName, args: [value] });
+      await client.writeContract({
+        address: adapter,
+        abi: midnightAdapterAbi,
+        functionName: 'submit',
+        args: [data],
+      });
+      await client.waitForTransactionReceipt({
+        hash: await client.sendTransaction({ to: adapter, data }),
+      });
+    };
+    await setMaxMarkets('decreaseMaxMarkets', 0n);
+    const handle = midnightAdapter.buy({ ...order, now, userAddress: client.account.address });
+
+    const failure = await handle.getRequirements().catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(MidnightAdapterTooManyMarketsError);
+    expect(failure).toMatchObject({
+      adapter,
+      marketId: MarketUtils.toId(market),
+      markets: 0n,
+      maxMarkets: 0n,
+      chainId: base.id,
+    });
+    const tx = handle.buildTx();
+    // The bundle skips the offer whose take reverts with TooManyMarkets, then reverts with OutOfOffers, which hides
+    // the cause; the preflight names it.
+    await expect(
+      client.call({ account: client.account, to: tx.to, data: tx.data, value: tx.value }),
+    ).rejects.toThrow(toFunctionSelector('OutOfOffers()'));
+
+    await setMaxMarkets('increaseMaxMarkets', 1n);
+    await expect(handle.getRequirements()).resolves.toStrictEqual([]);
+    const receipt = await client.waitForTransactionReceipt({
+      hash: await client.sendTransaction({ to: tx.to, data: tx.data, value: tx.value }),
+    });
+    expect(receipt.status).toBe('success');
   });
 
   test("error: MidnightAdapterInsufficientCreditError when a sell targets more than the adapter's credit, MidnightAdapterInsufficientParLiquidityError while it is lent out, and a par-only sell of repaid credit passes and executes", async ({
