@@ -149,7 +149,7 @@ test.for(['assets', 'units'] as const)(
       user: borrower,
       blockNumber: block.number,
     });
-    const nativeAmount = full ? initialDebt + repayment : undefined;
+    const nativeAmount = full ? (initialDebt * 109n) / 100n : undefined;
     const plan = await prepareMidnightTakeRepayWithdrawCollateral(client, {
       chainId,
       account: borrower,
@@ -162,7 +162,7 @@ test.for(['assets', 'units'] as const)(
         ? {
             type: 'units',
             units: maxUint256,
-            maxBuyerAssets: initialDebt + repayment,
+            maxBuyerAssets: (initialDebt * 109n) / 100n,
           }
         : { type: 'assets', assets: repayment, minUnits: repayment },
       collateralReceiver: receiver,
@@ -170,7 +170,7 @@ test.for(['assets', 'units'] as const)(
         { collateralIndex: 0n, assets: full ? maxUint256 : partialWithdrawal },
       ],
       repayEnabled: full,
-      maxContinuousFee: maxUint256,
+      maxContinuousFee: 0n,
       nativeAmount,
     });
     if (cancelled) {

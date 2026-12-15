@@ -171,7 +171,13 @@ describe('buildTransaction', () => {
         .filter(([, role]) => role === 'prerequisite')
         .map(([type]) => type)
         .sort(),
-    ).toEqual(['erc20Approval', 'midnightAuthorization', 'morphoAuthorization']);
+    ).toEqual([
+      'erc20Approval',
+      'midnightAuthorization',
+      'morphoAuthorization',
+      'zeroExLeverageAuthorization',
+      'zeroExLeverageRevocation',
+    ]);
   });
 
   test('behavior: the origin rule follows the step type, not its position', () => {

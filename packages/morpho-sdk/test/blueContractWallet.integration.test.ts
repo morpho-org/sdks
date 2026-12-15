@@ -1,18 +1,7 @@
+import type { AnvilTestClient } from '@morpho-org/test';
+
 import { getChainAddress } from '@morpho-org/morpho-ts';
-import { type AnvilTestClient, getErpcForkUrl, MAINNET_FORK_BLOCK } from '@morpho-org/test';
-import { createViemTest } from '@morpho-org/test/vitest';
-import {
-  type Address,
-  concatHex,
-  createWalletClient,
-  custom,
-  encodeAbiParameters,
-  type Hex,
-  isAddressEqual,
-  maxUint256,
-  parseUnits,
-} from 'viem';
-import { generatePrivateKey, privateKeyToAccount, toAccount } from 'viem/accounts';
+import { type Address, createWalletClient, custom, maxUint256, parseUnits } from 'viem';
 import { mainnet } from 'viem/chains';
 import { assert, describe, expect } from 'vitest';
 
@@ -20,49 +9,40 @@ import { fetchAccrualPosition, fetchMarket } from '../src/blue/fetch.js';
 import { morphoViemExtension } from '../src/client/index.js';
 import {
   applySignatures,
-  BundlesPermitMismatchError,
   buildTransactions,
-  InvalidSignatureError,
   isRequirementSignature,
-  MalformedSignatureError,
+  prepareBlueBorrow,
   prepareBlueSupply,
   prepareBlueSupplyCollateral,
+  prepareBlueSupplyCollateralBorrow,
   prepareBlueWithdraw,
   prepareBlueWithdrawCollateral,
 } from '../src/index.js';
 import { CbbtcUsdcBlue } from './fixtures/blue.js';
 import { seedDeadSupply } from './helpers/blue.js';
+import {
+  CONTRACT_WALLET as WALLET,
+  contractSignatures,
+  contractWalletAccount,
+  contractWalletTest as test,
+  expectRejection,
+  expectWalletAcceptedSignature,
+  sendFromWallet,
+  type WalletTx,
+} from './helpers/contractWallet.js';
 
-/** Keyless contract wallet: its owner (the test EOA) sends every call through it, and its owner's key signs for it. */
-const WALLET: Address = '0x5aFE00000000000000000000000000000000C0De';
-/**
- * Forwarding wallet: calldata `target ++ payload` makes it call `target` with `payload` and the call value,
- * bubbling up the return data or revert. Empty calldata (a native transfer) stops without effect.
- */
-const FORWARDER_BYTECODE: Hex =
-  '0x36600557005b3660149003806014600037600060008260003460003560601c5af13d600060003e602e573d6000fd5b3d6000f3';
 const SUPPLY = parseUnits('1000', 6);
 const COLLATERAL = parseUnits('0.01', 8);
+const BORROW = parseUnits('100', 6);
 
-type Flow = 'supply' | 'supplyCollateral' | 'withdraw' | 'withdrawCollateral';
+type Flow =
+  | 'supply'
+  | 'supplyCollateral'
+  | 'withdraw'
+  | 'withdrawCollateral'
+  | 'borrow'
+  | 'supplyCollateralBorrow';
 type Surface = 'entity' | 'plan';
-interface Tx {
-  readonly to: Address;
-  readonly data: Hex;
-  readonly value?: bigint;
-}
-
-const test = createViemTest(mainnet, {
-  forkUrl: process.env.MAINNET_RPC_URL ?? getErpcForkUrl(mainnet.id, process.env.ERPC_SECRET),
-  forkBlockNumber: MAINNET_FORK_BLOCK,
-}).extend<{ client: AnvilTestClient<typeof mainnet> }>({
-  client: async ({ client }, use) => {
-    await client.setCode({ address: client.account.address, bytecode: '0x' });
-    await client.setCode({ address: WALLET, bytecode: FORWARDER_BYTECODE });
-    await use(client);
-  },
-});
-
 const position = (client: AnvilTestClient) =>
   fetchAccrualPosition(WALLET, CbbtcUsdcBlue.id, client);
 
@@ -70,7 +50,7 @@ const position = (client: AnvilTestClient) =>
 const prepare = async (
   client: AnvilTestClient,
   { surface, flow }: { readonly surface: Surface; readonly flow: Flow },
-): Promise<{ prerequisites: string[]; txs: Tx[] }> => {
+): Promise<{ prerequisites: string[]; txs: WalletTx[] }> => {
   const market = await fetchMarket(CbbtcUsdcBlue.id, client);
   const positionData = await position(client);
   if (surface === 'entity') {
@@ -78,22 +58,31 @@ const prepare = async (
       .extend(morphoViemExtension({ supportSignature: false }))
       .morpho.blue(CbbtcUsdcBlue, mainnet.id);
     const common = { userAddress: WALLET, deadline: maxUint256 };
-    const action =
-      flow === 'supply'
-        ? blue.supply({ ...common, marketData: market, assets: SUPPLY })
-        : flow === 'supplyCollateral'
-          ? blue.supplyCollateral({ ...common, collateralAssets: COLLATERAL })
-          : flow === 'withdraw'
-            ? blue.withdraw({
-                ...common,
-                positionData,
-                shares: positionData.supplyShares,
-              })
-            : blue.withdrawCollateral({
-                ...common,
-                positionData,
-                collateralAssets: positionData.collateral,
-              });
+    const action = (() => {
+      switch (flow) {
+        case 'supply':
+          return blue.supply({ ...common, marketData: market, assets: SUPPLY });
+        case 'supplyCollateral':
+          return blue.supplyCollateral({ ...common, collateralAssets: COLLATERAL });
+        case 'withdraw':
+          return blue.withdraw({ ...common, positionData, shares: positionData.supplyShares });
+        case 'withdrawCollateral':
+          return blue.withdrawCollateral({
+            ...common,
+            positionData,
+            collateralAssets: positionData.collateral,
+          });
+        case 'borrow':
+          return blue.borrow({ ...common, positionData, borrowAssets: BORROW });
+        case 'supplyCollateralBorrow':
+          return blue.supplyCollateralBorrow({
+            ...common,
+            positionData,
+            collateralAssets: COLLATERAL,
+            borrowAssets: BORROW,
+          });
+      }
+    })();
     const requirements = await action.getRequirements();
     expect(requirements.some(isRequirementSignature)).toBe(false);
     return {
@@ -115,25 +104,39 @@ const prepare = async (
     now: (await client.getBlock()).timestamp,
   };
   const positionSnapshot = { chainId: mainnet.id, position: positionData };
-  const plan =
-    flow === 'supply'
-      ? await prepareBlueSupply(client, { ...common, assets: SUPPLY })
-      : flow === 'supplyCollateral'
-        ? await prepareBlueSupplyCollateral(client, {
-            ...common,
-            collateralAssets: COLLATERAL,
-          })
-        : flow === 'withdraw'
-          ? await prepareBlueWithdraw(client, {
-              ...common,
-              positionData: positionSnapshot,
-              shares: positionData.supplyShares,
-            })
-          : await prepareBlueWithdrawCollateral(client, {
-              ...common,
-              positionData: positionSnapshot,
-              collateralAssets: positionData.collateral,
-            });
+  const plan = await (() => {
+    switch (flow) {
+      case 'supply':
+        return prepareBlueSupply(client, { ...common, assets: SUPPLY });
+      case 'supplyCollateral':
+        return prepareBlueSupplyCollateral(client, { ...common, collateralAssets: COLLATERAL });
+      case 'withdraw':
+        return prepareBlueWithdraw(client, {
+          ...common,
+          positionData: positionSnapshot,
+          shares: positionData.supplyShares,
+        });
+      case 'withdrawCollateral':
+        return prepareBlueWithdrawCollateral(client, {
+          ...common,
+          positionData: positionSnapshot,
+          collateralAssets: positionData.collateral,
+        });
+      case 'borrow':
+        return prepareBlueBorrow(client, {
+          ...common,
+          positionData: positionSnapshot,
+          borrowAssets: BORROW,
+        });
+      case 'supplyCollateralBorrow':
+        return prepareBlueSupplyCollateralBorrow(client, {
+          ...common,
+          positionData: positionSnapshot,
+          collateralAssets: COLLATERAL,
+          borrowAssets: BORROW,
+        });
+    }
+  })();
   expect(plan.signatureRequests).toEqual([]);
   return {
     prerequisites: plan.steps.slice(0, -1).map(({ action }) => action.type),
@@ -141,52 +144,8 @@ const prepare = async (
   };
 };
 
-/** Sends each transaction from the owner EOA through the wallet, so targets see the wallet as caller. */
-const sendFromWallet = async (client: AnvilTestClient, txs: Tx[]) => {
-  for (const { to, data, value } of txs) {
-    const hash = await client.sendTransaction({
-      to: WALLET,
-      data: concatHex([to, data]),
-      value,
-    });
-    const receipt = await client.waitForTransactionReceipt({ hash });
-    expect(receipt.to && isAddressEqual(receipt.to, WALLET)).toBe(true);
-    expect(receipt.status).toBe('success');
-  }
-};
-
 const balance = (client: AnvilTestClient, erc20: Address) =>
   client.balanceOf({ erc20, owner: WALLET });
-
-/**
- * Signatures a contract wallet's signTypedData returns, its owner's ECDSA signature as is or wrapped,
- * with the typed error each surface throws before any transaction.
- */
-const contractSignatures = [
-  {
-    wallet: 'a 1-of-1 Safe (owner ECDSA signature)',
-    wrap: (ownerSignature: Hex) => ownerSignature,
-    rejects: {
-      entity: { error: InvalidSignatureError, fields: {} },
-      plan: { error: InvalidSignatureError, fields: {} },
-    },
-  },
-  {
-    wallet: 'a smart account (ERC-1271 owner-index wrapper)',
-    wrap: (ownerSignature: Hex) =>
-      encodeAbiParameters([{ type: 'uint256' }, { type: 'bytes' }], [0n, ownerSignature]),
-    rejects: {
-      entity: {
-        error: MalformedSignatureError,
-        fields: { signatureByteLength: 192 },
-      },
-      plan: {
-        error: BundlesPermitMismatchError,
-        fields: { field: 'signature' },
-      },
-    },
-  },
-] as const;
 
 describe.each(['entity', 'plan'] as const)('%s', (surface) => {
   const authorization = surface === 'entity' ? 'blueAuthorization' : 'morphoAuthorization';
@@ -249,13 +208,7 @@ describe.each(['entity', 'plan'] as const)('%s', (surface) => {
         market: CbbtcUsdcBlue,
       });
       await client.deal({ erc20: usdc, account: WALLET, amount: SUPPLY });
-      const owner = privateKeyToAccount(generatePrivateKey());
-      const walletAccount = toAccount({
-        address: WALLET,
-        signMessage: () => Promise.reject(new Error('unused')),
-        signTransaction: () => Promise.reject(new Error('unused')),
-        signTypedData: async (typedData) => wrap(await owner.signTypedData(typedData)),
-      });
+      const walletAccount = contractWalletAccount(wrap);
       const blockBefore = await client.getBlockNumber({ cacheTime: 0 });
 
       let rejection: unknown;
@@ -279,6 +232,7 @@ describe.each(['entity', 'plan'] as const)('%s', (surface) => {
           transport: custom(client),
         });
         rejection = await permit.sign(walletClient, WALLET).catch((cause: unknown) => cause);
+        await expectWalletAcceptedSignature(client, walletAccount, permit.action.typedData);
       } else {
         const market = await fetchMarket(CbbtcUsdcBlue.id, client);
         const plan = await prepareBlueSupply(client, {
@@ -300,12 +254,125 @@ describe.each(['entity', 'plan'] as const)('%s', (surface) => {
         } catch (cause) {
           rejection = cause;
         }
+        await expectWalletAcceptedSignature(client, walletAccount, permit.typedData);
       }
 
-      expect(rejection).toBeInstanceOf(rejects[surface].error);
-      expect(rejection).toMatchObject(rejects[surface].fields);
+      expectRejection(rejection, rejects[surface]);
       expect(await client.getBlockNumber({ cacheTime: 0 })).toBe(blockBefore);
       expect(await balance(client, usdc)).toBe(SUPPLY);
+    },
+  );
+  test('contract wallet with supportSignature false: supplyCollateralBorrow by approval and on-chain authorization, then borrow more', async ({
+    client,
+  }) => {
+    const { collateralToken: cbbtc, loanToken: usdc } = CbbtcUsdcBlue;
+    await client.deal({ erc20: cbbtc, account: WALLET, amount: COLLATERAL });
+
+    const supplyBorrow = await prepare(client, { surface, flow: 'supplyCollateralBorrow' });
+    expect(supplyBorrow.prerequisites).toEqual(['erc20Approval', authorization]);
+    await sendFromWallet(client, supplyBorrow.txs);
+    const opened = await position(client);
+    expect(opened.collateral).toBe(COLLATERAL);
+    expect(opened.borrowShares).toBeGreaterThan(0n);
+    expect(await balance(client, cbbtc)).toBe(0n);
+    expect(await balance(client, usdc)).toBe(BORROW);
+
+    const borrow = await prepare(client, { surface, flow: 'borrow' });
+    expect(borrow.prerequisites).toEqual([]);
+    await sendFromWallet(client, borrow.txs);
+    expect((await position(client)).borrowShares).toBeGreaterThan(opened.borrowShares);
+    expect(await balance(client, usdc)).toBe(2n * BORROW);
+  });
+
+  test('contract wallet with supportSignature false: supplyCollateral then borrow by on-chain authorization', async ({
+    client,
+  }) => {
+    const { collateralToken: cbbtc, loanToken: usdc } = CbbtcUsdcBlue;
+    await client.deal({ erc20: cbbtc, account: WALLET, amount: COLLATERAL });
+    await sendFromWallet(
+      client,
+      (await prepare(client, { surface, flow: 'supplyCollateral' })).txs,
+    );
+
+    const borrow = await prepare(client, { surface, flow: 'borrow' });
+    expect(borrow.prerequisites).toEqual([authorization]);
+    await sendFromWallet(client, borrow.txs);
+    const borrowed = await position(client);
+    expect(borrowed.collateral).toBe(COLLATERAL);
+    expect(borrowed.borrowShares).toBeGreaterThan(0n);
+    expect(borrowed.borrowAssets).toBeGreaterThanOrEqual(BORROW);
+    expect(await balance(client, usdc)).toBe(BORROW);
+  });
+
+  test.for(contractSignatures)(
+    'contract wallet with supportSignature true: borrow rejects the Morpho authorization signed by $wallet before any transaction',
+    async ({ wrap, rejects }, { client }) => {
+      const { collateralToken: cbbtc, loanToken: usdc } = CbbtcUsdcBlue;
+      await client.deal({ erc20: cbbtc, account: WALLET, amount: COLLATERAL });
+      await sendFromWallet(
+        client,
+        (await prepare(client, { surface, flow: 'supplyCollateral' })).txs,
+      );
+      const walletAccount = contractWalletAccount(wrap);
+      const positionData = await position(client);
+      const blockBefore = await client.getBlockNumber({ cacheTime: 0 });
+
+      let rejection: unknown;
+      if (surface === 'entity') {
+        const blue = client
+          .extend(morphoViemExtension({ supportSignature: true }))
+          .morpho.blue(CbbtcUsdcBlue, mainnet.id);
+        const action = blue.borrow({
+          userAddress: WALLET,
+          positionData,
+          borrowAssets: BORROW,
+          deadline: maxUint256,
+        });
+        const requirements = await action.getRequirements();
+        expect(requirements.map(({ action: step }) => step.type)).toEqual(['authorization']);
+        const [signatureRequirement] = requirements;
+        assert(signatureRequirement !== undefined && isRequirementSignature(signatureRequirement));
+        const walletClient = createWalletClient({
+          account: walletAccount,
+          chain: mainnet,
+          transport: custom(client),
+        });
+        rejection = await signatureRequirement
+          .sign(walletClient, WALLET)
+          .catch((cause: unknown) => cause);
+        await expectWalletAcceptedSignature(
+          client,
+          walletAccount,
+          signatureRequirement.action.typedData,
+        );
+      } else {
+        const market = await fetchMarket(CbbtcUsdcBlue.id, client);
+        const plan = await prepareBlueBorrow(client, {
+          chainId: mainnet.id,
+          account: WALLET,
+          marketId: market.id,
+          marketData: { chainId: mainnet.id, market },
+          positionData: { chainId: mainnet.id, position: positionData },
+          borrowAssets: BORROW,
+          supportSignature: true,
+          now: (await client.getBlock()).timestamp,
+        });
+        expect(plan.steps.map(({ action }) => action.type)).toEqual(['blueBorrow']);
+        const [request] = plan.signatureRequests;
+        assert(request?.kind === 'morphoAuthorization');
+        const signature = await walletAccount.signTypedData(request.typedData);
+        try {
+          applySignatures(plan, [{ id: request.id, signature }]);
+        } catch (cause) {
+          rejection = cause;
+        }
+        await expectWalletAcceptedSignature(client, walletAccount, request.typedData);
+      }
+
+      expectRejection(rejection, rejects[surface]);
+      expect(await client.getBlockNumber({ cacheTime: 0 })).toBe(blockBefore);
+      expect((await position(client)).borrowShares).toBe(0n);
+      expect(await balance(client, usdc)).toBe(0n);
     },
   );
 });

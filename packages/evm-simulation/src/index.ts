@@ -49,6 +49,7 @@ export {
   LeverageOracleDeviationError,
   LeverageOraclePriceUnavailableError,
   LimitAccountMismatchError,
+  MidnightTakeBoundTooLooseSimulationError,
   MissingExpectedQuoteError,
   RpcTransportError,
   SIMULATION_ERROR_CODES,

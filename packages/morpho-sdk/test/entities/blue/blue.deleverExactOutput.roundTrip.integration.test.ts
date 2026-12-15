@@ -23,11 +23,15 @@ import { assert, beforeAll, describe, expect, vi } from 'vitest';
 
 import { zeroExLeverageBundlesV1Abi } from '../../../src/abis.js';
 import {
+  buildTransactions,
   fetchZeroExQuote,
   LEVERAGE_MAX_ORACLE_DEVIATION,
   LeverageWorstFillLtvError,
   leverageDeadline,
   morphoViemExtension,
+  parseTransactionPlan,
+  prepareBlueDelever,
+  serializeTransactionPlan,
   ZeroExQuoteSellAmountMismatchError,
 } from '../../../src/index.js';
 import { executeZeroExPoolMover, zeroExMovedPoolQuotes } from '../../fixtures/zeroExMovedPool.js';
@@ -208,6 +212,17 @@ describe.sequential('MorphoBlue.delever with an exact-output quote on a Base for
       });
       const requirements = await delever.getRequirements();
       const tx = delever.buildTx();
+      const plan = await prepareBlueDelever(anvilClient, {
+        chainId: base.id,
+        account: user,
+        marketParams,
+        leverageData,
+        quote,
+        slippage,
+        now,
+      });
+      const txs = buildTransactions(parseTransactionPlan(serializeTransactionPlan(plan)));
+      expect(txs.slice(0, -1)).toEqual([...requirements, tx]);
       const { args } = tx.action;
       expect(args.swapMode).toBe('exactOutput');
       expect(args.minRepayAssets).toBe(repayAmount);
@@ -231,8 +246,16 @@ describe.sequential('MorphoBlue.delever with an exact-output quote on a Base for
 
       await sendInNextBlockAs(anvilClient, {
         from: user,
-        txs: [...requirements, tx],
+        txs,
       });
+      expect(
+        await anvilClient.readContract({
+          address: blue,
+          abi: blueAbi,
+          functionName: 'isAuthorized',
+          args: [user, bundle],
+        }),
+      ).toBe(false);
 
       // An exact-output fill buys exactly buyAmount, so the debt repaid is exactly buyAmount: no surplus.
       expect(await assetsInLatestBlock(anvilClient, 'Repay')).toBe(repayAmount);

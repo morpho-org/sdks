@@ -52,7 +52,7 @@ const reduceOnly = ({
     deadline,
     referralFeePct: 0n,
     fallbackUnits,
-    target: { type: 'units', units: 50n, minSellerAssets: 1n },
+    target: { type: 'units', units: 50n, minSellerAssets: 42n },
     increasesDebt: false,
     credit,
   });
@@ -88,7 +88,7 @@ describe('validateMidnightReduceOnlySellFeasibility', () => {
         deadline,
         referralFeePct: 100_000000000000000n,
         fallbackUnits: 0n,
-        target: { type: 'assets', assets: 50n, maxUnits: 100n },
+        target: { type: 'assets', assets: 50n, maxUnits: 64n },
         increasesDebt: false,
         credit: 50n,
       }),
@@ -178,7 +178,7 @@ describe('validateMidnightReduceOnlySellFeasibility', () => {
         deadline,
         referralFeePct: 0n,
         fallbackUnits: 20n,
-        target: { type: 'units', units: 50n, minSellerAssets: 1n },
+        target: { type: 'units', units: 50n, minSellerAssets: 42n },
         increasesDebt: false,
       }),
     ).not.toThrow();

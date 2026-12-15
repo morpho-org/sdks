@@ -186,6 +186,9 @@ The tooling decision is recorded in [ADR-2026-11-18](./docs/adrs/ADR-2026-11-18-
   This includes `prepareBlueRepayWithdrawCollateral` and `BlueRepayWithdrawCollateralPlanParams`.
   The Blue refinance exports `prepareBlueRefinance` and `BlueRefinancePlanParams` are also covered.
   It also includes `prepareBlueWithdrawBuyCallback` and `BlueWithdrawBuyCallbackPlanParams`.
+  It also includes `prepareBlueDelever` and `BlueDeleverPlanParams`.
+  It also includes `prepareBlueClose` and `BlueClosePlanParams`.
+  It also includes `prepareBlueLever` and `BlueLeverPlanParams`.
 - **`evm-simulation` 9.0 `simulate` retype.** Only the successor, deprecation and coexistence-minor steps are waived, for `simulate` in `@morpho-org/evm-simulation` 9.0.0: its return type, its client-first signature, and the removal of `params.chainId`, `SimulationConfig`, `ChainSimulationConfig` and `InvalidChainIdError`, plus 8.9.0's `ChainSimulationClientConfig` and `ChainSimulationConfigEntry` and 8.8.0's `findings` and `SimulationRejectedError` name; the major changeset, migration guide and dependent audit remain required (see [docs/EXCEPTIONS.md](./docs/EXCEPTIONS.md#evm-simulation-report-returning-simulate)).
 - **Unaudited Midnight adapter market orders.** Until MidnightAdapterBundlesV1 is audited, only the symbols tied to it in `morpho-sdk`'s `/unaudited` subpath, `morpho-ts`, `evm-simulation` and `calldata-verifier` are exempt from major bumps and deprecation steps, within each package's current major; changesets and the dependent bump audit remain required (see [docs/EXCEPTIONS.md](./docs/EXCEPTIONS.md#unaudited-midnight-adapter-market-orders)).
 - **Cantina audit on every major release**, with the public report linked from the CHANGELOG entry. Critical CVEs trigger out-of-band patches.

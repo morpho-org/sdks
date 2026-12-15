@@ -34,6 +34,7 @@ export const SIMULATION_ERROR_CODES = [
   'UNUSED_AUTHORIZATION',
   'SIMULATION_EFFECT_FAILED',
   'LEVERAGE_ORACLE_DEVIATION',
+  'MIDNIGHT_TAKE_BOUND_TOO_LOOSE',
   'LEVERAGE_ORACLE_PRICE_UNAVAILABLE',
   'LEVERAGE_OPERATION_MISMATCH',
   'LEVERAGE_LIMIT_VIOLATION',
@@ -343,6 +344,53 @@ export class SimulationLogAssertError extends SimulationExecutionError {
 }
 
 /**
+ * A MidnightBundlesV2 take signs a slippage bound more than the SDK's Midnight take maximum (10%) looser than the
+ * outcome at the best tick among the offers in its calldata, at the largest settlement fee. The SDK's take builders
+ * refuse the same bound. Not bypassable. Extends {@link SimulationSafetyError}.
+ */
+export class MidnightTakeBoundTooLooseSimulationError extends SimulationSafetyError {
+  override readonly name = 'MidnightTakeBoundTooLooseSimulationError';
+  readonly code = 'MIDNIGHT_TAKE_BOUND_TOO_LOOSE';
+  /** Zero-based index of the take in the caller's transactions. */
+  readonly transactionIndex: number;
+  /** Bound that is too loose, named as in the SDK's take targets. */
+  readonly field:
+    | 'target.minUnits'
+    | 'target.minSellerAssets'
+    | 'target.maxBuyerAssets'
+    | 'target.maxUnits';
+  /** Signed bound. */
+  readonly value: bigint;
+  /** Loosest bound accepted for the take's offers. */
+  readonly limit: bigint;
+
+  /**
+   * @param transactionIndex - Zero-based index of the take in the caller's transactions.
+   * @param bound - The loose bound, its signed value and the loosest accepted value.
+   * @param bound.field - Bound that is too loose.
+   * @param bound.value - Signed bound.
+   * @param bound.limit - Loosest bound accepted for the take's offers.
+   */
+  constructor(
+    transactionIndex: number,
+    bound: {
+      readonly field: MidnightTakeBoundTooLooseSimulationError['field'];
+      readonly value: bigint;
+      readonly limit: bigint;
+    },
+  ) {
+    const isFloor = bound.field === 'target.minUnits' || bound.field === 'target.minSellerAssets';
+    super(
+      `Transaction "${transactionIndex}" signs a Midnight take whose "${bound.field}" "${bound.value}" is ${isFloor ? 'below' : 'above'} "${bound.limit}", the loosest bound within 10% of the best price among its offers. Rebuild the take from a fresh quote with a tighter bound.`,
+    );
+    this.transactionIndex = transactionIndex;
+    this.field = bound.field;
+    this.value = bound.value;
+    this.limit = bound.limit;
+  }
+}
+
+/**
  * A ZeroExLeverageBundlesV1 Lever signs a worst swap price more than the shared leverage maximum (15%) above the
  * market oracle price at the simulation block: its swap input cap `loanAssets + maxBorrowAssets - penaltyAssets`
  * per collateral to buy, scaled by `ORACLE_PRICE_SCALE`. The SDK's Lever builder refuses the same deviation; a lower
@@ -416,6 +464,7 @@ export class LeverageOraclePriceUnavailableError extends SimulationSafetyError {
 
 /** Why a {@link LeverageOperationMismatchError} was raised. */
 export const LEVERAGE_OPERATION_MISMATCH_REASONS = [
+  'account',
   'missingCall',
   'ambiguousCall',
   'wrongTarget',
@@ -431,6 +480,8 @@ export const LEVERAGE_OPERATION_MISMATCH_REASONS = [
 
 /**
  * Reason of a {@link LeverageOperationMismatchError}:
+ * - `account`: the limit's `account`, the account the call was built for, is not the transaction sender, whose
+ *   position the bundle acts on.
  * - `missingCall`: no sender call runs the operation's entry point on its market.
  * - `ambiguousCall`: several sender calls run it.
  * - `wrongTarget`: the call targets another contract than the chain's registered ZeroExLeverageBundlesV1.
@@ -453,7 +504,8 @@ export const LEVERAGE_OPERATION_MISMATCH_REASONS = [
 export type LeverageOperationMismatchReason = (typeof LEVERAGE_OPERATION_MISMATCH_REASONS)[number];
 
 /**
- * A ZeroExLeverageBundlesV1 Lever, Delever or Close does not match its operation limit: its call is missing,
+ * A ZeroExLeverageBundlesV1 Lever, Delever or Close does not match its operation limit: it was built for another
+ * account than the sender, its call is missing,
  * ambiguous or sent to another contract, its calldata disagrees with the typed inputs or the 0x quote, or its
  * execution lacks the swap evidence the quote implies. Not bypassable. Extends {@link SimulationSafetyError}.
  */
@@ -1329,6 +1381,7 @@ const ERROR_NAME_BY_CODE: Readonly<Record<SimulationErrorCode, readonly string[]
   UNUSED_AUTHORIZATION: ['UnusedAuthorizationError'],
   SIMULATION_EFFECT_FAILED: ['SimulationEffectError'],
   LEVERAGE_ORACLE_DEVIATION: ['LeverageOracleDeviationError'],
+  MIDNIGHT_TAKE_BOUND_TOO_LOOSE: ['MidnightTakeBoundTooLooseSimulationError'],
   LEVERAGE_ORACLE_PRICE_UNAVAILABLE: ['LeverageOraclePriceUnavailableError'],
   LEVERAGE_OPERATION_MISMATCH: ['LeverageOperationMismatchError'],
   LEVERAGE_LIMIT_VIOLATION: ['LeverageLimitViolationError'],

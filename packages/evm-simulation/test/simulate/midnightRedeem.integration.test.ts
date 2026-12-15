@@ -197,7 +197,7 @@ const setUp = async (client: AnvilTestClient<typeof base>, continuousFee = 0n) =
 
   await client.deal({ erc20: usdc, amount: LENT });
   const lend = entity.takeLend({
-    marketData,
+    marketData: new Market({ ...marketData, continuousFee: Number(continuousFee) }),
     accountAddress: user,
     target: { type: 'units', units: LENT, maxBuyerAssets: LENT },
     takeableOffers: [
@@ -207,7 +207,7 @@ const setUp = async (client: AnvilTestClient<typeof base>, continuousFee = 0n) =
         ratifierData: item.ratifierData,
       },
     ],
-    maxContinuousFee: maxUint256,
+    maxContinuousFee: continuousFee,
     deadline: Time.timestamp() + 600n,
   });
   for (const requirement of await lend.getRequirements()) {

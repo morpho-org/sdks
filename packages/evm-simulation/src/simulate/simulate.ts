@@ -39,7 +39,10 @@ function withCcipReadDisabled(client: SimulationClient): SimulationClient {
  * `eth_call`s per run with such a swap, under any `limits`, `"none"`
  * included) → fails a direct Lever whose worst swap price is too far above its
  * market oracle's `price()` at the pinned block, or whose oracle gives no
- * usable price (one read per distinct oracle, under any `limits`) → resolves
+ * usable price (one read per distinct oracle, under any `limits`), and adds a
+ * non-blocking `LEVERAGE_EXIT_ORACLE_DEVIATION` warning for a direct Delever or
+ * Close whose worst swap price is more than 15% below that oracle price, or
+ * cannot be compared with it → resolves
  * quoted- and input-asset
  * metadata at that hash (`requireCanonical: true` on both reads) → plans derivation reads, state reads and the execution →
  * executes once through `eth_simulateV1` on the caller's client
@@ -124,7 +127,9 @@ function withCcipReadDisabled(client: SimulationClient): SimulationClient {
  *   `ethAddress`, this chain's registered wrapped native token. Also reported when
  *   a preview authorization preparation emits asset transfers; simulate that
  *   authorization as a transaction in final mode to check its asset flows.
- *   Also reported for an explicit `account` on sender-only operations, an
+ *   Also reported for an explicit `account` on sender-only operations other
+ *   than Blue leverage limits, a missing or invalid `account` on a Blue
+ *   leverage limit, an
  *   `account` other than the sender on `midnightSupplyBlueMakeLend` or
  *   `midnightSupplyCollateralMakeBorrow`, native value without a measured
  *   native or wNative side, or owner native value above the quoted wNative
@@ -294,7 +299,7 @@ function withCcipReadDisabled(client: SimulationClient): SimulationClient {
  *   a delegate lookup for EIP-7702 targets without overridden delegate code),
  *   plus the two 0x Settler registry `eth_call`s when a transaction calls a
  *   ZeroExLeverageBundlesV1 entry point with a swap, and one pinned oracle
- *   `price()` `eth_call` per distinct market oracle of a direct Lever. Cannot be combined with
+ *   `price()` `eth_call` per distinct market oracle of a direct Lever, Delever or Close. Cannot be combined with
  *   `blockNumber`.
  * @param params.stateOverrides - Optional caller-controlled JSON-RPC account
  *   state, applied once before all simulated calls, including checks. None is
@@ -390,8 +395,10 @@ export function simulate(
  *   an undeclared Blue counter-side or inactive leg moves adversely, including
  *   with quote overrides. Use combined operations or quote-only limits for
  *   multi-operation bundles with those intended movements;
- *   `LeverageOperationMismatchError` when a leverage operation's call disagrees
- *   with its typed inputs or 0x quote, and `LeverageLimitViolationError` when it
+ *   `LeverageOperationMismatchError` when a leverage operation's `account`
+ *   differs from the transaction sender (`reason: "account"`, before execution)
+ *   or its call disagrees with its typed inputs or 0x quote, and
+ *   `LeverageLimitViolationError` when it
  *   breaks a position or wallet bound they imply; and
  *   `SlippageCheckUnavailableError` when subject or derivation evidence is
  *   missing.

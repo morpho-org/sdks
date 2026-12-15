@@ -1,5 +1,14 @@
 import { blueAbi } from '@morpho-org/blue-sdk-viem';
-import { DEFAULT_EXECUTION_LTV_BUFFER, getSafeLtv } from '@morpho-org/morpho-sdk';
+import {
+  buildTransactions,
+  DEFAULT_EXECUTION_LTV_BUFFER,
+  getSafeLtv,
+  parseTransactionPlan,
+  prepareBlueClose,
+  prepareBlueDelever,
+  prepareBlueLever,
+  serializeTransactionPlan,
+} from '@morpho-org/morpho-sdk';
 import { zeroExLeverageBundlesV1Abi } from '@morpho-org/morpho-sdk/abis';
 import { MarketParams } from '@morpho-org/morpho-sdk/blue/entities';
 import {
@@ -11,13 +20,17 @@ import {
 import {
   type Address,
   concatHex,
+  createPublicClient,
+  custom,
   decodeFunctionData,
   encodeFunctionData,
+  encodeFunctionResult,
   erc20Abi,
   type Hex,
   maxUint256,
   zeroAddress,
 } from 'viem';
+import { base as baseChain } from 'viem/chains';
 import { describe, expect, test, vi } from 'vitest';
 
 import type { CalldataCall, CalldataIntent } from './types.js';
@@ -37,17 +50,21 @@ import {
   cbBtc,
   chainId,
   closeCall,
+  closePlanParams,
   deadline,
   deleverCall,
   deleverExactOutputCall,
+  deleverPlanParams,
   encodeSwapData,
   leverCall,
+  leverPlanParams,
   nativeLeverCall,
   usdc,
   user,
   wethMarket,
   wNative,
 } from './test/leverage.fixtures.js';
+import { sdkCall } from './test/sdkCall.js';
 
 // The fixture bundle is the one shipped on Base. Tests of the custom-bundle approval rule mark it as custom.
 const shipped = vi.hoisted(() => ({ custom: undefined as string | undefined }));
@@ -178,6 +195,29 @@ const reallocation = (assets: bigint, penalty: bigint) => ({
 });
 
 describe('blue.lever', () => {
+  test('accepts the Lever plan and its approvals, and rejects a lower borrow cap', async () => {
+    const plan = await prepareBlueLever(unauthorizedPlanClient(), leverPlanParams());
+    const calls = buildTransactions(parseTransactionPlan(serializeTransactionPlan(plan))).map(
+      (transaction, index) => ({
+        ...sdkCall(transaction),
+        id: String(index),
+      }),
+    );
+    expect(verifyCalldata(leverIntent, calls).map(({ functionName }) => functionName)).toEqual([
+      'approve',
+      'approve',
+      'setAuthorization',
+      'zeroExLeverageBundlesV1Lever',
+      'setAuthorization',
+    ]);
+    expect(() =>
+      verifyCalldata(leverIntent, [approve(cbBtc, { amount: maxUint256 }), ...calls.slice(1)]),
+    ).toThrow(error(CalldataAmountError, 'approval.amount'));
+    expect(() => verifyCalldata({ ...leverIntent, max_borrow_assets: '999999999' }, calls)).toThrow(
+      CalldataAmountError,
+    );
+  });
+
   test('default: accepts the SDK-built Lever with its approvals and authorization', () => {
     const calls = [
       approve(cbBtc, { amount: 0n }),
@@ -251,6 +291,22 @@ describe('blue.lever', () => {
 
   test('behavior: the Lever selector is 0xa4cb68e2', () => {
     expect(leverCall().data.slice(0, 10)).toBe('0xa4cb68e2');
+  });
+
+  test('requires exact pulls for the shipped bundle when Lever ends in a revoke', () => {
+    const remaining = [
+      authorize(),
+      leverCall(),
+      { ...authorize({ isAuthorized: false }), id: 'revoke' },
+    ];
+    expect(
+      verifyCalldata(leverIntent, [approve(cbBtc, { amount: 10_000_000n }), ...remaining]).map(
+        ({ functionName }) => functionName,
+      ),
+    ).toEqual(['approve', 'setAuthorization', 'zeroExLeverageBundlesV1Lever', 'setAuthorization']);
+    expect(() =>
+      verifyCalldata(leverIntent, [approve(cbBtc, { amount: maxUint256 }), ...remaining]),
+    ).toThrow(error(CalldataAmountError, 'approval.amount'));
   });
 
   test("behavior: accepts a Lever that wraps native ETH into the chain's wNative", () => {
@@ -724,7 +780,58 @@ describe('leverage prerequisites', () => {
   });
 });
 
+const unauthorizedPlanClient = () =>
+  createPublicClient({
+    chain: baseChain,
+    transport: custom({
+      async request({ method }) {
+        switch (method) {
+          case 'eth_chainId':
+            return '0x2105';
+          case 'eth_getCode':
+            return '0x01';
+          case 'eth_call':
+            // Both a missing authorization and a zero allowance encode as a zero ABI word.
+            return encodeFunctionResult({ abi: erc20Abi, functionName: 'allowance', result: 0n });
+          default:
+            throw new Error(`Unexpected RPC: ${method}`);
+        }
+      },
+    }),
+  });
+
 describe('blue.delever', () => {
+  test('accepts a Delever TransactionPlan with its authorization and rejects a changed cap', async () => {
+    const plan = await prepareBlueDelever(unauthorizedPlanClient(), deleverPlanParams());
+    const calls = buildTransactions(parseTransactionPlan(serializeTransactionPlan(plan))).map(
+      (transaction, index) => ({
+        ...sdkCall(transaction),
+        id: String(index),
+      }),
+    );
+    expect(verifyCalldata(deleverIntent, calls).map(({ functionName }) => functionName)).toEqual([
+      'setAuthorization',
+      'zeroExLeverageBundlesV1Delever',
+      'setAuthorization',
+    ]);
+    expect(() =>
+      verifyCalldata({ ...deleverIntent, max_collateral_to_sell: '9999999' }, calls),
+    ).toThrow(CalldataAmountError);
+    expect(() =>
+      verifyCalldata(deleverIntent, [deleverCall(), authorize({ isAuthorized: false })]),
+    ).toThrow(error(CalldataCallError, 'authorization'));
+    expect(() =>
+      verifyCalldata(deleverIntent, [
+        authorize(),
+        deleverCall(),
+        authorize({ isAuthorized: false, spender: other }),
+      ]),
+    ).toThrow(error(CalldataTargetError, 'authorization.spender'));
+    expect(() => verifyCalldata(deleverIntent, [authorize(), deleverCall(), authorize()])).toThrow(
+      error(CalldataCallError, 'authorization'),
+    );
+  });
+
   test('default: accepts the SDK-built Delever with its authorization', () => {
     expect(
       verifyCalldata(deleverIntent, [authorize(), deleverCall()]).map(
@@ -894,6 +1001,24 @@ describe('blue.delever exact output', () => {
 });
 
 describe('blue.close', () => {
+  test('accepts a Close TransactionPlan with its authorization and rejects a changed cap', async () => {
+    const plan = await prepareBlueClose(unauthorizedPlanClient(), closePlanParams());
+    const calls = buildTransactions(parseTransactionPlan(serializeTransactionPlan(plan))).map(
+      (transaction, index) => ({
+        ...sdkCall(transaction),
+        id: String(index),
+      }),
+    );
+    expect(verifyCalldata(closeIntent, calls).map(({ functionName }) => functionName)).toEqual([
+      'setAuthorization',
+      'zeroExLeverageBundlesV1Close',
+      'setAuthorization',
+    ]);
+    expect(() => verifyCalldata({ ...closeIntent, max_collateral_in: '50999999' }, calls)).toThrow(
+      CalldataAmountError,
+    );
+  });
+
   test('default: accepts the SDK-built Close with its authorization', () => {
     expect(verifyCalldata(closeIntent, [authorize(), closeCall()])).toHaveLength(2);
   });

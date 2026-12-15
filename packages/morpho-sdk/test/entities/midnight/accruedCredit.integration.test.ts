@@ -239,10 +239,12 @@ const lend = async (params: {
   readonly lender?: Address;
   readonly maker?: Address;
   readonly continuousFeeCap?: bigint;
+  readonly continuousFee?: bigint;
   readonly expiry?: bigint;
 }) => {
   const { client, market, units } = params;
   const options = params;
+  const continuousFee = options.continuousFee ?? 0n;
   const lender = options.lender ?? client.account.address;
   await client.setBalance({ address: lender, value: parseEther('1') });
   await installTestOracle({
@@ -265,11 +267,11 @@ const lend = async (params: {
     expiry: options.expiry,
   });
   const lendOut = entity(client).takeLend({
-    marketData: market.marketData,
+    marketData: new Market({ ...market.marketData, continuousFee: Number(continuousFee) }),
     accountAddress: lender,
     target: { type: 'units', units, maxBuyerAssets: units },
     takeableOffers: [takeableOffer],
-    maxContinuousFee: maxUint256,
+    maxContinuousFee: continuousFee,
     deadline: deadline(),
   });
   const requirements = await lendOut.getRequirements();
@@ -411,7 +413,7 @@ describe('Midnight credit checks on accrued position state (Base fork)', () => {
     const amount = parseUnits('100', 6);
     const accountAddress = client.account.address;
     await setMaxContinuousFee(client);
-    await lend({ client, market, units: amount });
+    await lend({ client, market, units: amount, continuousFee: MAX_CONTINUOUS_FEE });
     await repay({ client, market, units: amount });
     const positionData = await entity(client).getPositionData({
       marketId: market.id,

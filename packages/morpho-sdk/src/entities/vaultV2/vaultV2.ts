@@ -39,7 +39,11 @@ import {
   validateSlippageTolerance,
 } from '../../helpers/index.js';
 import { resolveTransactionMetadata } from '../../helpers/metadata.js';
-import { isMidnightLiquidityAdapter } from '../../helpers/midnightLiquidityAdapter.js';
+import {
+  validateMidnightVaultDeposit,
+  validateMidnightVaultRedeem,
+  validateMidnightVaultWithdraw,
+} from '../../helpers/midnightLiquidityAdapter.js';
 import { parseUint256 } from '../../helpers/parse.js';
 import {
   validateNativeVaultAsset,
@@ -53,7 +57,6 @@ import {
   type BundlesTokenRequirementsOptions,
   type Deallocation,
   ExpiredDeadlineError,
-  InputExceedsMaxError,
   type MorphoClientType,
   NonPositiveInputError,
   type ReferenceTimestampParams,
@@ -81,11 +84,6 @@ import { getVaultV2InKindRedeemRequirements } from '../requirements/getVaultV2In
 import { validateNativeRequirements } from '../requirements/validateNativeRequirements.js';
 import { computeVaultV2ForceWithdrawQuote } from './forceWithdrawQuote.js';
 import { computeVaultV2InKindRedeemQuote } from './inKindRedeemQuote.js';
-
-/** Idle assets plus what the Midnight liquidity adapter can withdraw to the vault onchain. */
-const midnightWithdrawLiquidity = (vaultData: AccrualVaultV2) =>
-  vaultData.assetBalance +
-  (vaultData.accrualLiquidityAdapter?.maxWithdraw(vaultData.liquidityData).value ?? 0n);
 
 /**
  * Action surface for Vault V2 reads and writes; writes route through VaultBundlesV1 and
@@ -794,13 +792,10 @@ export class MorphoVaultV2 implements VaultV2Actions {
     if (funding.value > 0n) {
       validateNativeVaultAsset(this.chainId, vaultAsset);
     }
-    if (isMidnightLiquidityAdapter(vaultData)) {
-      throw new InputExceedsMaxError({
-        field: funding.value > 0n ? 'nativeAmount' : 'amount',
-        value: funding.assets,
-        max: 0n,
-      });
-    }
+    validateMidnightVaultDeposit(vaultData, {
+      field: funding.value > 0n ? 'nativeAmount' : 'amount',
+      assets: funding.assets,
+    });
     const referralFeeAssets = getBundlesReferralFeeAssets(funding.assets, common.referralFeePct);
     // Bound forward accrual before deriving the deposit price protection.
     validateVaultDepositDeadline(deadline, { now: createdAt });
@@ -918,13 +913,7 @@ export class MorphoVaultV2 implements VaultV2Actions {
       throw new NonPositiveInputError('amount', amount);
     }
     const parsedAmount = parseUint256('amount', amount);
-    if (isMidnightLiquidityAdapter(vaultData) && amount > midnightWithdrawLiquidity(vaultData)) {
-      throw new InputExceedsMaxError({
-        field: 'amount',
-        value: amount,
-        max: midnightWithdrawLiquidity(vaultData),
-      });
-    }
+    validateMidnightVaultWithdraw(vaultData, { field: 'amount', assets: amount });
     const createdAt = suppliedNow ?? Time.timestamp();
     const deadline = params.deadline ?? createdAt + Time.s.from.h(2n);
     if (deadline <= createdAt) {
@@ -1043,18 +1032,7 @@ export class MorphoVaultV2 implements VaultV2Actions {
         const chainCheck = createChainCheck(this.client.viemClient, this.chainId);
         await this.assertWriteTargets(['bundles.vaultBundlesV1'], chainCheck);
         const vaultData = await this.getDataWithChainCheck(chainCheck);
-        if (isMidnightLiquidityAdapter(vaultData)) {
-          // Onchain redeem accrues interest before converting shares to assets.
-          const { vault: accrued } = vaultData.accrueInterest(now);
-          const liquidity = midnightWithdrawLiquidity(accrued);
-          if (accrued.toAssets(shares) > liquidity) {
-            throw new InputExceedsMaxError({
-              field: 'shares',
-              value: shares,
-              max: accrued.toShares(liquidity),
-            });
-          }
-        }
+        validateMidnightVaultRedeem(vaultData, { shares, now });
         return getParsedVaultBundlesSharesRequirements(
           { viemClient: this.client.viemClient, chainCheck },
           parseVaultBundlesSharesRequirements(this.client.viemClient, {

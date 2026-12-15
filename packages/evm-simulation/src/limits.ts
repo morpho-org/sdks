@@ -1015,13 +1015,17 @@ export type ZeroExLeverageQuote = {
 /**
  * A ZeroExLeverageBundlesV1 Lever, Delever or Close on a Blue market, for the transaction sender, whose position
  * and wallet changes `simulate()` derives from the typed inputs, the 0x quote and the position at the pinned block,
- * never from the calldata.
+ * never from the calldata. The required `account` binds those bounds to the simulated bundle caller.
  */
 export type LeverageOperationLimit = {
   /** Blue market whose position is levered, delevered or closed. */
   readonly marketId: MarketId;
-  /** Leverage operations measure the transaction sender; `account` is rejected. */
-  readonly account?: never;
+  /**
+   * The builder's `userAddress`, which must match the bundle's immediate caller in the simulation.
+   * A different address fails with `LeverageOperationMismatchError` (`reason: "account"`).
+   * This check does not authenticate the signer or compare against `tx.origin`.
+   */
+  readonly account: Address;
   /** Leverage operations pay the transaction sender; `receiver` is rejected. */
   readonly receiver?: never;
 } & (

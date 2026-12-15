@@ -25,6 +25,13 @@ export const MIDNIGHT_MAX_REFERRAL_FEE_PCT = MathLib.WAD / 10n;
 /** Maximum slippage tolerance: 10% */
 export const MAX_SLIPPAGE_TOLERANCE = MathLib.WAD / 10n;
 
+/**
+ * Largest WAD-scaled gap accepted between a Midnight take's slippage bound and the outcome at the
+ * best price among its supplied offers, and between a buy's `maxContinuousFee` and the market fee:
+ * 10%, the value of `MAX_SLIPPAGE_TOLERANCE`.
+ */
+export const MIDNIGHT_MAX_TAKE_SLIPPAGE = MathLib.WAD / 10n;
+
 /** Default maximum Vault V2 reallocation penalty: zero. */
 export const DEFAULT_MAX_REALLOCATION_PENALTY = 0n;
 
@@ -75,6 +82,21 @@ export const LEVERAGE_MAX_EXECUTION_LOSS = Object.freeze({
  * Not configurable.
  */
 export const LEVERAGE_MAX_ORACLE_DEVIATION = (MathLib.WAD * 15n) / 100n;
+
+/**
+ * Amount a Delever's or a Close's worst swap price (`minRepayAssets` per `maxCollateralToSell`, `minLoanOut` per
+ * `maxCollateralIn`) may be below the market's oracle price before evm-simulation's `simulate()` adds a
+ * `LEVERAGE_EXIT_ORACLE_DEVIATION` warning to its report, WAD-scaled: 15%, the same value as
+ * `LEVERAGE_MAX_ORACLE_DEVIATION`. Exactly 15% does not warn, and a price above the oracle, which favours the user,
+ * never does. The Delever and Close builders never refuse on it: they return the deviation in `oracleDeviation`.
+ * The threshold is above the 10% slippage ceiling (`LEVERAGE_MAX_EXECUTION_LOSS`), which only bounds what an
+ * exact-input Delever signs: its `minRepayAssets` is the quote's `minBuyAmount`, unchanged, and that may be as low as
+ * `buyAmount × (1 − slippage)`. Whether an exit warns therefore depends on the quote's `minBuyAmount`, not on the
+ * slippage setting alone: a quote at that floor that matches the oracle signs 10% below it, which leaves 5% for
+ * price impact and 0x fees before the warning, and a tighter one leaves more.
+ * Not configurable.
+ */
+export const LEVERAGE_EXIT_ORACLE_DEVIATION_WARNING = (MathLib.WAD * 15n) / 100n;
 
 /** Leverage deadline window after the data block, in seconds (1 hour). */
 export const LEVERAGE_DEADLINE_WINDOW = 3600n;

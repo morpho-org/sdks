@@ -264,7 +264,7 @@ describe('Midnight take feasibility (Base fork)', () => {
       market: market.params,
       target,
       takeableOffers: [expired],
-      maxContinuousFee: maxUint256,
+      maxContinuousFee: 0n,
       deadline,
     });
     expect(await revertOf(client, raw)).toBe(toFunctionSelector('OutOfOffers()'));
@@ -274,7 +274,7 @@ describe('Midnight take feasibility (Base fork)', () => {
         accountAddress: client.account.address,
         target,
         takeableOffers: [expired],
-        maxContinuousFee: maxUint256,
+        maxContinuousFee: 0n,
         deadline,
       }),
     ).toThrow(
@@ -305,9 +305,9 @@ describe('Midnight take feasibility (Base fork)', () => {
     const params = {
       marketData: market,
       accountAddress: client.account.address,
-      target: { type: 'assets', assets, minUnits: 1n },
+      target: { type: 'assets', assets, minUnits: (assets * 91n) / 100n },
       takeableOffers: [zeroPrice, live],
-      maxContinuousFee: maxUint256,
+      maxContinuousFee: 0n,
       deadline: await deadlineFor(client),
     } as const;
 
@@ -414,7 +414,7 @@ describe('Midnight take feasibility (Base fork)', () => {
     const target = {
       type: 'units',
       units: 100_000n,
-      minSellerAssets: 1n,
+      minSellerAssets: 90_000n,
     } as const;
 
     const raw = midnightTakeBorrow({
@@ -519,7 +519,7 @@ describe('Midnight take feasibility (Base fork)', () => {
     const selfTake = {
       chainId: base.id,
       market: market.params,
-      target: { type: 'units', units: 50_000n, minSellerAssets: 1n },
+      target: { type: 'units', units: 50_000n, minSellerAssets: 45_000n },
       receiver: client.account.address,
       takeableOffers: [selfOffer],
       deadline,

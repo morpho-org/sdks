@@ -5,6 +5,7 @@ import { type Address, zeroAddress } from 'viem';
 import type { BlueLeverData } from '../../src/actions/blue/lever.js';
 import type { ZeroExExactOutputQuote } from '../../src/types/index.js';
 
+import { VaultV2BlueReallocationData } from '../../src/entities/vaultV2BlueReallocationData.js';
 import { encodeZeroExSwapData, zeroExFixture } from './zeroExQuote.js';
 
 /** Leverage data block timestamp of the Lever fixtures. */
@@ -145,3 +146,25 @@ export const makeLeverQuote = (
     estimatedNetSellAmount,
   };
 };
+
+/** Entity-level Lever inputs for plan tests. */
+export function makeLeverPlanInput() {
+  const { chainId, user: account, bundle } = zeroExFixture;
+  const data = makeLeverData();
+  return {
+    chainId,
+    account,
+    marketParams: leverMarketParams,
+    leverageData: {
+      ...data,
+      bundle,
+      market: data.position.market,
+      reallocationData: new VaultV2BlueReallocationData({ chainId }),
+    },
+    quote: makeLeverQuote(),
+    slippage: LEVER_SLIPPAGE,
+    collateralAssets: 10_000_000n,
+    loanAssets: 5_000_000n,
+    now: LEVER_TIMESTAMP,
+  };
+}

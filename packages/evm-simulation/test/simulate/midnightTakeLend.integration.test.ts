@@ -377,7 +377,7 @@ const lend = ({
     market: lendMarket,
     target,
     takeableOffers,
-    maxContinuousFee: maxUint256,
+    maxContinuousFee: 0n,
     deadline: Time.timestamp() + 600n,
     referralFeePct,
     referralFeeRecipient,
@@ -432,7 +432,7 @@ describe.sequential('Midnight takeLend limits — Base fork', () => {
     const offers = await prepareLendOffers(client, market);
     const tx = lend({
       market,
-      target: { type: 'units', units: 123_457n, maxBuyerAssets: 500_000n },
+      target: { type: 'units', units: 123_457n, maxBuyerAssets: 135_000n },
       takeableOffers: offers,
     });
     const result = await simulateOrThrow(configFor(client), {
@@ -456,7 +456,7 @@ describe.sequential('Midnight takeLend limits — Base fork', () => {
       operation: 'midnightTakeLend',
       marketId,
       checkedLimits: {
-        quote: { assetsPaid: 500_000n, unitsBought: 123_457n },
+        quote: { assetsPaid: 135_000n, unitsBought: 123_457n },
         slippageTolerance: 0n,
       },
     });
@@ -469,7 +469,7 @@ describe.sequential('Midnight takeLend limits — Base fork', () => {
     const offers = await prepareLendOffers(client, market);
     const tx = lend({
       market,
-      target: { type: 'units', units: 123_457n, maxBuyerAssets: 500_000n },
+      target: { type: 'units', units: 123_457n, maxBuyerAssets: 135_000n },
       takeableOffers: offers,
     });
     const error = await simulateOrThrow(configFor(client), {
@@ -500,7 +500,7 @@ describe.sequential('Midnight takeLend limits — Base fork', () => {
     const offers = await prepareLendOffers(client, market);
     const tx = lend({
       market,
-      target: { type: 'assets', assets: 120_003n, minUnits: 1n },
+      target: { type: 'assets', assets: 120_003n, minUnits: (120_003n * 9n) / 10n },
       takeableOffers: offers,
     });
     const result = await simulateOrThrow(configFor(client), {
@@ -515,7 +515,7 @@ describe.sequential('Midnight takeLend limits — Base fork', () => {
       account: user,
       marketId,
       checkedLimits: {
-        quote: { assetsPaid: 120_003n, unitsBought: 1n },
+        quote: { assetsPaid: 120_003n, unitsBought: (120_003n * 9n) / 10n },
         slippageTolerance: 0n,
       },
     });
@@ -524,7 +524,7 @@ describe.sequential('Midnight takeLend limits — Base fork', () => {
   test('units target passes and refunds the unused loan-token cap', async ({ client }) => {
     const { user } = await setUp(client);
     const offers = await prepareLendOffers(client, market);
-    const cap = 1_000_000n;
+    const cap = 135_000n;
     const tx = lend({
       market,
       target: { type: 'units', units: 123_457n, maxBuyerAssets: cap },
@@ -560,7 +560,7 @@ describe.sequential('Midnight takeLend limits — Base fork', () => {
       target: {
         type: 'units',
         units: seededUnits,
-        maxBuyerAssets: 500_000n,
+        maxBuyerAssets: (seededUnits * 11n) / 10n,
       },
       takeableOffers: offers,
     });
@@ -575,7 +575,7 @@ describe.sequential('Midnight takeLend limits — Base fork', () => {
     expect(creditBefore).toBeGreaterThan(units);
     const tx = lend({
       market,
-      target: { type: 'units', units, maxBuyerAssets: 500_000n },
+      target: { type: 'units', units, maxBuyerAssets: (units * 11n) / 10n },
       takeableOffers: offers,
     });
     const result = await simulateOrThrow(configFor(client), {
@@ -589,7 +589,7 @@ describe.sequential('Midnight takeLend limits — Base fork', () => {
       operation: 'midnightTakeLend',
       marketId,
       checkedLimits: {
-        quote: { assetsPaid: 500_000n, unitsBought: units },
+        quote: { assetsPaid: (units * 11n) / 10n, unitsBought: units },
         slippageTolerance: 0n,
       },
     });
@@ -601,7 +601,7 @@ describe.sequential('Midnight takeLend limits — Base fork', () => {
     const assets = 120_003n;
     const tx = lend({
       market,
-      target: { type: 'assets', assets, minUnits: 1n },
+      target: { type: 'assets', assets, minUnits: (assets * 9n) / 10n },
       takeableOffers: offers,
       referralFeePct: REFERRAL_FEE,
       referralFeeRecipient: OTHER,
@@ -624,7 +624,7 @@ describe.sequential('Midnight takeLend limits — Base fork', () => {
     const assets = 120_003n;
     const tx = lend({
       market,
-      target: { type: 'assets', assets, minUnits: 1n },
+      target: { type: 'assets', assets, minUnits: (assets * 9n) / 10n },
       takeableOffers: offers,
       referralFeePct: REFERRAL_FEE,
       referralFeeRecipient: user,
@@ -648,7 +648,7 @@ describe.sequential('Midnight takeLend limits — Base fork', () => {
     const borrowTx = midnightTakeBorrow({
       chainId: base.id,
       market,
-      target: { type: 'units', units: 123_457n, minSellerAssets: 1n },
+      target: { type: 'units', units: 123_457n, minSellerAssets: 111_000n },
       receiver: user,
       takeableOffers: borrowOffers,
       deadline: Time.timestamp() + 600n,
@@ -669,7 +669,7 @@ describe.sequential('Midnight takeLend limits — Base fork', () => {
     const units = debt + 1n;
     const tx = lend({
       market,
-      target: { type: 'units', units, maxBuyerAssets: 500_000n },
+      target: { type: 'units', units, maxBuyerAssets: (units * 11n) / 10n },
       takeableOffers: lendOffers,
     });
     const result = await simulateOrThrow(configFor(client), {
@@ -683,7 +683,7 @@ describe.sequential('Midnight takeLend limits — Base fork', () => {
       operation: 'midnightTakeLend',
       marketId,
       checkedLimits: {
-        quote: { assetsPaid: 500_000n, unitsBought: units },
+        quote: { assetsPaid: (units * 11n) / 10n, unitsBought: units },
         slippageTolerance: 0n,
       },
     });
@@ -701,7 +701,7 @@ describe.sequential('Midnight takeLend limits — Base fork', () => {
       target: {
         type: 'units',
         units: buyUnits,
-        maxBuyerAssets: 500_000n,
+        maxBuyerAssets: (buyUnits * 11n) / 10n,
       },
       takeableOffers: buyOffers,
     });
@@ -712,7 +712,7 @@ describe.sequential('Midnight takeLend limits — Base fork', () => {
       target: {
         type: 'units',
         units: buyUnits + 1n,
-        minSellerAssets: 1n,
+        minSellerAssets: (buyUnits * 9n) / 10n,
       },
       receiver: user,
       takeableOffers: sellOffers,
@@ -751,17 +751,17 @@ describe.sequential('Midnight takeLend limits — Base fork', () => {
     const offers = await prepareLendOffers(client, market);
     const first = lend({
       market,
-      target: { type: 'assets', assets: 100_003n, minUnits: 1n },
+      target: { type: 'assets', assets: 100_003n, minUnits: (100_003n * 9n) / 10n },
       takeableOffers: offers,
     });
     const second = lend({
       market,
-      target: { type: 'assets', assets: 90_007n, minUnits: 1n },
+      target: { type: 'assets', assets: 90_007n, minUnits: (90_007n * 9n) / 10n },
       takeableOffers: offers,
     });
     const limits = toSimulationLimits(first.action, {
       owner: user,
-      expected: { assetsPaid: 190_010n, unitsBought: 2n },
+      expected: { assetsPaid: 190_010n, unitsBought: 171_008n },
       slippageTolerance: 0n,
     });
     const result = await simulateOrThrow(configFor(client), {
@@ -773,7 +773,7 @@ describe.sequential('Midnight takeLend limits — Base fork', () => {
       operation: 'midnightTakeLend',
       marketId,
       checkedLimits: {
-        quote: { assetsPaid: 190_010n, unitsBought: 2n },
+        quote: { assetsPaid: 190_010n, unitsBought: 171_008n },
         slippageTolerance: 0n,
       },
     });
@@ -784,7 +784,7 @@ describe.sequential('Midnight takeLend limits — Base fork', () => {
     const offers = await prepareLendOffers(client, market);
     const tx = lend({
       market,
-      target: { type: 'assets', assets: 120_003n, minUnits: 1n },
+      target: { type: 'assets', assets: 120_003n, minUnits: (120_003n * 9n) / 10n },
       takeableOffers: offers,
     });
     const limits = toSimulationLimits(tx.action, {
@@ -826,7 +826,7 @@ describe.sequential('Midnight takeLend limits — Base fork', () => {
     const nativeAmount = 100_001n;
     const tx = lend({
       market: nativeMarket,
-      target: { type: 'assets', assets: cap, minUnits: 1n },
+      target: { type: 'assets', assets: cap, minUnits: (cap * 9n) / 10n },
       takeableOffers: offers,
       nativeAmount,
     });
@@ -840,7 +840,7 @@ describe.sequential('Midnight takeLend limits — Base fork', () => {
     expect(result.verification.operations[0]).toMatchObject({
       operation: 'midnightTakeLend',
       checkedLimits: {
-        quote: { assetsPaid: cap, unitsBought: 1n },
+        quote: { assetsPaid: cap, unitsBought: (cap * 9n) / 10n },
         slippageTolerance: 0n,
       },
     });
@@ -852,7 +852,7 @@ describe.sequential('Midnight takeLend limits — Base fork', () => {
     const nativeAmount = 100_001n;
     const tx = lend({
       market: nativeMarket,
-      target: { type: 'assets', assets: cap, minUnits: 1n },
+      target: { type: 'assets', assets: cap, minUnits: (cap * 9n) / 10n },
       takeableOffers: offers,
       nativeAmount,
     });
@@ -868,7 +868,7 @@ describe.sequential('Midnight takeLend limits — Base fork', () => {
     expect(result.verification.operations[0]).toMatchObject({
       operation: 'midnightTakeLend',
       checkedLimits: {
-        quote: { assetsPaid: cap, unitsBought: 1n },
+        quote: { assetsPaid: cap, unitsBought: (cap * 9n) / 10n },
         slippageTolerance: 0n,
       },
     });
@@ -879,7 +879,7 @@ describe.sequential('Midnight takeLend limits — Base fork', () => {
     const cap = 200_003n;
     const tx = lend({
       market: nativeMarket,
-      target: { type: 'assets', assets: cap, minUnits: 1n },
+      target: { type: 'assets', assets: cap, minUnits: (cap * 9n) / 10n },
       takeableOffers: offers,
       nativeAmount: cap,
     });
@@ -893,7 +893,7 @@ describe.sequential('Midnight takeLend limits — Base fork', () => {
     expect(result.verification.operations[0]).toMatchObject({
       operation: 'midnightTakeLend',
       checkedLimits: {
-        quote: { assetsPaid: cap, unitsBought: 1n },
+        quote: { assetsPaid: cap, unitsBought: (cap * 9n) / 10n },
         slippageTolerance: 0n,
       },
     });
@@ -904,7 +904,7 @@ describe.sequential('Midnight takeLend limits — Base fork', () => {
     const cap = 200_003n;
     const tx = lend({
       market: nativeMarket,
-      target: { type: 'assets', assets: cap, minUnits: 1n },
+      target: { type: 'assets', assets: cap, minUnits: (cap * 9n) / 10n },
       takeableOffers: offers,
       nativeAmount: cap,
     });
@@ -942,7 +942,7 @@ describe.sequential('Midnight takeLend limits — Base fork', () => {
 
   test('fully native units target refunds unused wNative', async ({ client }) => {
     const { user, nativeMarket, offers } = await setUpNativeMarket(client);
-    const cap = 1_000_000n;
+    const cap = 110_000n;
     const units = 100_003n;
     const tx = lend({
       market: nativeMarket,

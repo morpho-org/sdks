@@ -3014,7 +3014,7 @@ describe('toSimulationLimits — Midnight sells', () => {
             buy: true,
             maker: receiver,
             expiry: market.maturity,
-            tick: 5_000n,
+            tick: 3_000n,
             ratifier: getChainAddress(base.id, 'setterRatifier'),
             maxUnits: 123n,
             continuousFeeCap: 0n,
@@ -3230,7 +3230,7 @@ describe('toSimulationLimits — Midnight buys', () => {
           ratifierData: '0x',
         },
       ],
-      maxContinuousFee: maxUint256,
+      maxContinuousFee: 0n,
       deadline: 2_000_000_000n,
       referralFeePct: 3_000_000_000_000_000n,
       referralFeeRecipient: receiver,
@@ -3241,16 +3241,16 @@ describe('toSimulationLimits — Midnight buys', () => {
   });
   const lendAssets = midnightTakeLend({
     ...txArgs(market),
-    target: { type: 'assets', assets: 500n, minUnits: 100n },
+    target: { type: 'assets', assets: 500n, minUnits: 111n },
   });
   const lendUnits = midnightTakeLend({
     ...txArgs(market),
-    target: { type: 'units', units: 123n, maxBuyerAssets: 600n },
+    target: { type: 'units', units: 123n, maxBuyerAssets: 130n },
   });
 
   it.each([
-    [lendAssets, { assetsPaid: 500n, unitsBought: 100n }],
-    [lendUnits, { assetsPaid: 600n, unitsBought: 123n }],
+    [lendAssets, { assetsPaid: 500n, unitsBought: 111n }],
+    [lendUnits, { assetsPaid: 130n, unitsBought: 123n }],
   ] as const)('derives limits from the buy target', (tx, quote) => {
     const limits = toSimulationLimits(tx.action, {
       owner: OWNER,
@@ -3284,19 +3284,19 @@ describe('toSimulationLimits — Midnight buys', () => {
     ({ nativeAmount }) => {
       const tx = midnightTakeLend({
         ...txArgs(nativeMarket),
-        target: { type: 'assets', assets: 500n, minUnits: 100n },
+        target: { type: 'assets', assets: 500n, minUnits: 111n },
         nativeAmount,
       });
       const limit = toSimulationLimits(tx.action, { owner: OWNER }).operations[0];
       expect(limit).toMatchObject({
-        quote: { assetsPaid: 500n, unitsBought: 100n },
+        quote: { assetsPaid: 500n, unitsBought: 111n },
       });
       expect(limit?.assetPaid).toBeUndefined();
     },
   );
 
   it('quotes the full units-target cap without native payment metadata', () => {
-    const cap = 600n;
+    const cap = 130n;
     const tx = midnightTakeLend({
       ...txArgs(nativeMarket),
       target: { type: 'units', units: 123n, maxBuyerAssets: cap },

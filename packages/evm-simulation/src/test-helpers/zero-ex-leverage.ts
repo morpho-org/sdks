@@ -114,25 +114,40 @@ export const encodeZeroExExec = (
     args: [operator, zeroAddress, 1n, target, settlerData],
   });
 
+/**
+ * Test adapter: ZeroExLeverageBundlesV1 Delever or Close calldata carrying `swapData`, selling at most
+ * `maxCollateral` for at least `minLoan` (by default 1 for 1) on a market priced by `oracle`.
+ */
+export const encodeZeroExLeverageExit = ({
+  entry,
+  swapData,
+  oracle = TEST_LEVER_ORACLE,
+  maxCollateral = 1n,
+  minLoan = 1n,
+}: {
+  readonly entry: 'delever' | 'close';
+  readonly swapData: Hex;
+  readonly oracle?: Address;
+  readonly maxCollateral?: bigint;
+  readonly minLoan?: bigint;
+}): Hex =>
+  entry === 'delever'
+    ? encodeFunctionData({
+        abi: zeroExLeverageBundlesV1Abi,
+        functionName: 'zeroExLeverageBundlesV1Delever',
+        args: [{ ...MARKET_PARAMS, oracle }, maxCollateral, minLoan, swapData, 1n, 1n],
+      })
+    : encodeFunctionData({
+        abi: zeroExLeverageBundlesV1Abi,
+        functionName: 'zeroExLeverageBundlesV1Close',
+        args: [{ ...MARKET_PARAMS, oracle }, maxCollateral, minLoan, swapData, 1n],
+      });
+
 /** Test adapter: ZeroExLeverageBundlesV1 entry point calldata carrying `swapData`. */
 export const encodeZeroExLeverageCall = (
   entry: 'lever' | 'delever' | 'close',
   swapData: Hex,
-): Hex => {
-  switch (entry) {
-    case 'lever':
-      return encodeZeroExLever({ swapData });
-    case 'delever':
-      return encodeFunctionData({
-        abi: zeroExLeverageBundlesV1Abi,
-        functionName: 'zeroExLeverageBundlesV1Delever',
-        args: [MARKET_PARAMS, 1n, 1n, swapData, 1n, 1n],
-      });
-    case 'close':
-      return encodeFunctionData({
-        abi: zeroExLeverageBundlesV1Abi,
-        functionName: 'zeroExLeverageBundlesV1Close',
-        args: [MARKET_PARAMS, 1n, 1n, swapData, 1n],
-      });
-  }
-};
+): Hex =>
+  entry === 'lever'
+    ? encodeZeroExLever({ swapData })
+    : encodeZeroExLeverageExit({ entry, swapData });

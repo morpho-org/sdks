@@ -100,6 +100,16 @@ function mockShares(allowance = 0n) {
 }
 
 describe('Vault V1 redeem TransactionPlan', () => {
+  test('ignores a stray preflight option', async () => {
+    const handle = mockShares(maxUint256);
+    const preflight = () => {
+      throw new Error('Unexpected caller preflight');
+    };
+    const callerOptions = { ...params, preflight };
+    const plan = await prepareVaultV1Redeem(handle.client, callerOptions);
+    expect(plan.steps.map(({ action }) => action.type)).toEqual(['vaultV1Redeem']);
+  });
+
   test('exports the preparation function and params from the consumer barrel', () => {
     expect(prepareVaultV1Redeem).toBeTypeOf('function');
     expectTypeOf<

@@ -52,9 +52,9 @@ const collateralTransfer = {
   amount: assets,
 } as const;
 const buyTarget = { type: 'units', units: 10n, maxBuyerAssets: 10n } as const;
-const sellTarget = { type: 'units', units: 10n, minSellerAssets: 1n } as const;
+const sellTarget = { type: 'units', units: 10n, minSellerAssets: 9n } as const;
 const maxAssets = { type: 'max_assets', value: '10' } as const;
-const minAssets = { type: 'min_assets', value: '1' } as const;
+const minAssets = { type: 'min_assets', value: '9' } as const;
 const cases = [
   {
     intent: {

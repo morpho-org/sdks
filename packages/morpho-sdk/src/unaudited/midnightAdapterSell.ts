@@ -18,6 +18,10 @@ import {
   validateMidnightUint128Field,
 } from '../helpers/validateMidnightBounds.js';
 import { validateMidnightMarket } from '../helpers/validateMidnightMarket.js';
+import {
+  MIDNIGHT_MAX_SETTLEMENT_FEE,
+  validateMidnightTakeBound,
+} from '../helpers/validateMidnightTakeBound.js';
 import { validateMidnightSellTargetBounds } from '../helpers/validateMidnightTakeFeasibility.js';
 import { validatePositiveInput } from '../helpers/validatePositiveInput.js';
 import { validateTakeableOffers } from '../helpers/validateTakeableOffers.js';
@@ -153,6 +157,7 @@ export interface MidnightAdapterSellAction extends BaseAction<
  * @throws {NegativeInputError} when a takeable offer cap is negative.
  * @throws {InputExceedsMaxError} when a target amount other than `units: maxUint256`, `minSellerAssets`,
  *   `maxUnits` or an offer cap exceeds `uint128`, or when `deadline` exceeds `uint256`.
+ * @throws {MidnightTakeBoundTooLooseError} when the target's slippage bound is more than 10% looser than the outcome at the best price among the supplied offers.
  * @throws {UnboundedMidnightTakeInputError} when `target.maxUnits` or `deadline` is `maxUint256`.
  * @throws {MidnightTakeTargetUnreachableError} when `target.minSellerAssets` exceeds `target.units` or
  *   `target.maxUnits` is below `target.assets`, since a unit sells for at most one asset.
@@ -242,6 +247,14 @@ export const midnightAdapterSell = (
   const deadline = parseDeadline(params.deadline);
   // The bundle takes no referral fee.
   validateMidnightSellTargetBounds({ target, referralFeePct: 0n });
+  // Validation only; rejects a bound that gives no protection against the supplied offers.
+  validateMidnightTakeBound({
+    side: 'sell',
+    target,
+    takeableOffers,
+    referralFeePct: 0n,
+    settlementFee: MIDNIGHT_MAX_SETTLEMENT_FEE,
+  });
 
   const snapshot = snapshotMidnightTakeParams({
     direction: 'sell',

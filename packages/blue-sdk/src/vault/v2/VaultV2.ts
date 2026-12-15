@@ -272,6 +272,8 @@ export class AccrualVaultV2 extends VaultV2 implements IAccrualVaultV2 {
    * the vault's `lastUpdate`, nested adapters are not accrued and pending may be understated.
    * A Vault V1 liquidity adapter with zero parent allocation also skips accrual, so residual
    * shares are valued at its unaccrued Vault V1 snapshot.
+   * A Vault V1 adapter wrapping a Vault V2 (a fee wrapper) delegates to the wrapped vault's
+   * capacity when `fetchAccrualVaultV2` hydrated it, and reports zero otherwise.
    *
    * Returns the requested amount when no liquidity adapter is configured. Otherwise, applies the
    * liquidity adapter's capacity and every hydrated absolute and relative allocation cap.
@@ -394,8 +396,9 @@ export class AccrualVaultV2 extends VaultV2 implements IAccrualVaultV2 {
    * positions are advanced only when older than `timestamp`. When registered among
    * `accrualAdapters`, the liquidity adapter reuses that accrued instance, while an unregistered
    * liquidity adapter remains unchanged.
-   * Adapters without `accrueInterest`, zero-allocation or zero-share Vault V1 adapters, adapters
-   * wrapping a Vault V2, and nested markets already ahead of `timestamp` keep their snapshots.
+   * Adapters without `accrueInterest`, zero-allocation or zero-share Vault V1 adapters, and nested
+   * markets already ahead of `timestamp` keep their snapshots. Adapters wrapping a Vault V2 keep
+   * their asset snapshot and accrue only their hydrated `accrualVaultV2` capacity state.
    *
    * @param timestamp - Accrual timestamp in seconds.
    * @returns An object containing the accrued `AccrualVaultV2`, projected performance fee shares,

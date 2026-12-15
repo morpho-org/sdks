@@ -212,7 +212,7 @@ const seedUser = async (
         ratifierData: item.ratifierData,
       },
     ],
-    maxContinuousFee: maxUint256,
+    maxContinuousFee: 0n,
     deadline: Time.timestamp() + 600n,
   });
   for (const requirement of await lend.getRequirements()) {
@@ -346,7 +346,7 @@ describe.sequential('Midnight supplyCollateralTakeBorrow limits — Base fork', 
     const owner = await setUpFirstUse(client);
     const offers = await prepareBuyOffers(client);
     const tx = build({
-      target: { type: 'units', units: 123_457n, minSellerAssets: 100_000n },
+      target: { type: 'units', units: 123_457n, minSellerAssets: 110_000n },
       takeableOffers: offers,
     });
     const result = await simulateOrThrow(configFor(client), {
@@ -378,7 +378,7 @@ describe.sequential('Midnight supplyCollateralTakeBorrow limits — Base fork', 
     const owner = await setUpFirstUse(client);
     const offers = await prepareBuyOffers(client);
     const tx = build({
-      target: { type: 'units', units: 123_457n, minSellerAssets: 100_000n },
+      target: { type: 'units', units: 123_457n, minSellerAssets: 110_000n },
       takeableOffers: offers,
     });
     const error = await simulateOrThrow(configFor(client), {
@@ -400,7 +400,7 @@ describe.sequential('Midnight supplyCollateralTakeBorrow limits — Base fork', 
     const owner = await seedUser(client);
     const offers = await prepareBuyOffers(client);
     const tx = build({
-      target: { type: 'units', units: 123_457n, minSellerAssets: 100_000n },
+      target: { type: 'units', units: 123_457n, minSellerAssets: 110_000n },
       takeableOffers: offers,
     });
     const result = await simulateOrThrow(configFor(client), {
@@ -437,7 +437,7 @@ describe.sequential('Midnight supplyCollateralTakeBorrow limits — Base fork', 
     });
     const offers = await prepareBuyOffers(client);
     const tx = build({
-      target: { type: 'units', units: 123_457n, minSellerAssets: 100_000n },
+      target: { type: 'units', units: 123_457n, minSellerAssets: 110_000n },
       takeableOffers: offers,
     });
     const approve = (spender: Address) => ({
@@ -539,7 +539,7 @@ describe.sequential('Midnight supplyCollateralTakeBorrow limits — Base fork', 
     });
     const offers = await prepareBuyOffers(client);
     const tx = build({
-      target: { type: 'units', units: 123_457n, minSellerAssets: 100_000n },
+      target: { type: 'units', units: 123_457n, minSellerAssets: 110_000n },
       takeableOffers: offers,
       nativeAmount,
     });
@@ -571,7 +571,7 @@ describe.sequential('Midnight supplyCollateralTakeBorrow limits — Base fork', 
     await client.setBalance({ address: owner, value: parseEther('2') });
     const offers = await prepareBuyOffers(client);
     const tx = build({
-      target: { type: 'units', units: 123_457n, minSellerAssets: 100_000n },
+      target: { type: 'units', units: 123_457n, minSellerAssets: 110_000n },
       takeableOffers: offers,
       nativeAmount: SUPPLIED,
     });
@@ -611,7 +611,7 @@ describe.sequential('Midnight supplyCollateralTakeBorrow limits — Base fork', 
       await client.setBalance({ address: owner, value: parseEther('2') });
       const offers = await prepareBuyOffers(client);
       const tx = build({
-        target: { type: 'units', units: 123_457n, minSellerAssets: 100_000n },
+        target: { type: 'units', units: 123_457n, minSellerAssets: 110_000n },
         takeableOffers: offers,
         nativeAmount: SUPPLIED - selfValue,
       });
@@ -697,7 +697,7 @@ describe.sequential('Midnight supplyCollateralTakeBorrow limits — Base fork', 
     const owner = await seedUser(client);
     const offers = await prepareBuyOffers(client);
     const tx = build({
-      target: { type: 'units', units: 123_457n, minSellerAssets: 100_000n },
+      target: { type: 'units', units: 123_457n, minSellerAssets: 110_000n },
       takeableOffers: offers,
     });
     const limits = toSimulationLimits(tx.action, {
@@ -734,7 +734,7 @@ describe.sequential('Midnight supplyCollateralTakeBorrow limits — Base fork', 
     const owner = await seedUser(client, { fundCollateralPull: false });
     const offers = await prepareBuyOffers(client);
     const tx = build({
-      target: { type: 'units', units: 123_457n, minSellerAssets: 100_000n },
+      target: { type: 'units', units: 123_457n, minSellerAssets: 110_000n },
       takeableOffers: offers,
     });
     const deposit = {

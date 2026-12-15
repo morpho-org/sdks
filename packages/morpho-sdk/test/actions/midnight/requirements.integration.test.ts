@@ -288,7 +288,7 @@ const openBorrowPosition = async (client: AnvilTestClient<typeof base>) => {
     ...(await emptyPositionHealthParams(client, client.account.address)),
     accountAddress: client.account.address,
     collateralSupplies: [{ collateralIndex: 0n, assets: collateralAssets }],
-    target: { type: 'assets', assets: loanAssets, maxUnits: 2n * loanAssets },
+    target: { type: 'assets', assets: loanAssets, maxUnits: (loanAssets * 11n) / 10n },
     takeableOffers: [lendOffer],
     deadline: Time.timestamp() + 600n,
   });
@@ -321,7 +321,7 @@ const lendThroughBorrowOffer = async (client: AnvilTestClient<typeof base>, amou
     accountAddress: client.account.address,
     target: { type: 'units', units: amount, maxBuyerAssets: amount },
     takeableOffers: [takeableOffer],
-    maxContinuousFee: maxUint256,
+    maxContinuousFee: 0n,
     deadline: Time.timestamp() + 600n,
   });
   await sendRequirements(client, await lend.getRequirements());
@@ -390,7 +390,7 @@ describe('Midnight requirements on fork', () => {
       accountAddress: owner,
       collateralSupplies: [{ collateralIndex: 0n, assets: collateralAssets }],
       nativeAmount,
-      target: { type: 'assets', assets: loanAssets, maxUnits: 2n * loanAssets },
+      target: { type: 'assets', assets: loanAssets, maxUnits: (loanAssets * 11n) / 10n },
       takeableOffers: [takeableOffer],
       deadline: Time.timestamp() + 600n,
     });
@@ -532,7 +532,7 @@ describe('Midnight requirements on fork', () => {
     {
       type: 'assets',
       assets: takeLendAmount,
-      minUnits: (takeLendAmount * 9n) / 10n,
+      minUnits: (takeLendAmount * 91n) / 100n,
     },
     { type: 'units', units: takeLendAmount, maxBuyerAssets: takeLendAmount },
   ] as const)(
@@ -554,7 +554,7 @@ describe('Midnight requirements on fork', () => {
           accountAddress: client.account.address,
           target,
           takeableOffers: [takeableOffer],
-          maxContinuousFee: maxUint256,
+          maxContinuousFee: 0n,
           deadline: Time.timestamp() + 600n,
         });
       const balanceBefore = await client.balanceOf({ erc20: usdc });
@@ -594,7 +594,7 @@ describe('Midnight requirements on fork', () => {
   // The `maxContinuousFee` JSDoc example: 1% per year as a WAD-scaled per-second rate.
   const continuousFee = parseEther('0.01') / Time.s.from.d(365n);
   test.for([
-    { type: 'assets', assets: takeLendAmount, minUnits: 1n },
+    { type: 'assets', assets: takeLendAmount, minUnits: (takeLendAmount * 91n) / 100n },
     { type: 'units', units: takeLendAmount, maxBuyerAssets: takeLendAmount },
   ] as const)(
     'take-lend ($type target) rejects a maxContinuousFee one below the market fee and accepts one equal to it',
@@ -679,9 +679,9 @@ describe('Midnight requirements on fork', () => {
         .takeLend({
           marketData,
           accountAddress: client.account.address,
-          target: { type: 'assets', assets, minUnits: 1n },
+          target: { type: 'assets', assets, minUnits: (assets * 91n) / 100n },
           takeableOffers: [takeableOffer],
-          maxContinuousFee: maxUint256,
+          maxContinuousFee: 0n,
           deadline: Time.timestamp() + 600n,
           referralFeePct,
           referralFeeRecipient,
@@ -730,7 +730,7 @@ describe('Midnight requirements on fork', () => {
           accountAddress: client.account.address,
         })),
         accountAddress: client.account.address,
-        target: { type: 'units', units: amount, minSellerAssets: 1n },
+        target: { type: 'units', units: amount, minSellerAssets: (amount * 9n) / 10n },
         takeableOffers: [takeableOffer],
         deadline: Time.timestamp() + 600n,
         referralFeePct,
@@ -809,13 +809,18 @@ describe('Midnight requirements on fork', () => {
 
       await expect(
         client.sendTransaction(
-          withdraw({ type: 'units', units: 2n * amount, minSellerAssets: 1n }, [lendOffer]),
+          withdraw(
+            { type: 'units', units: 2n * amount, minSellerAssets: (2n * amount * 9n) / 10n },
+            [lendOffer],
+          ),
         ),
       ).rejects.toThrow(toFunctionSelector('NotReduceOnly()'));
 
       const balanceBefore = await client.balanceOf({ erc20: usdc });
       await client.sendTransaction(
-        withdraw({ type: 'units', units: amount, minSellerAssets: 1n }, [lendOffer]),
+        withdraw({ type: 'units', units: amount, minSellerAssets: (amount * 9n) / 10n }, [
+          lendOffer,
+        ]),
       );
       await expect(read('credit')).resolves.toBe(0n);
       await expect(read('debt')).resolves.toBe(0n);
@@ -846,7 +851,7 @@ describe('Midnight requirements on fork', () => {
       const takeWithdraw = midnightEntity.takeWithdraw({
         marketData,
         accountAddress: client.account.address,
-        target: { type: 'units', units: amount, minSellerAssets: 1n },
+        target: { type: 'units', units: amount, minSellerAssets: (amount * 9n) / 10n },
         takeableOffers: [takeableOffer],
         deadline: Time.timestamp() + 600n,
         receiver: collateralReceiver,
@@ -886,7 +891,9 @@ describe('Midnight requirements on fork', () => {
 
       const balanceBefore = await client.balanceOf({ erc20: usdc });
       await client.sendTransaction(
-        withdraw({ type: 'units', units: amount, minSellerAssets: 1n }, [lendOffer]),
+        withdraw({ type: 'units', units: amount, minSellerAssets: (amount * 9n) / 10n }, [
+          lendOffer,
+        ]),
       );
       const received = (await client.balanceOf({ erc20: usdc })) - balanceBefore;
       await expect(readWithdrawable()).resolves.toBe(0n);
@@ -906,13 +913,15 @@ describe('Midnight requirements on fork', () => {
         units: half,
       });
       await client.sendTransaction(
-        withdraw({ type: 'units', units: half, minSellerAssets: 1n }, [staleOffer]),
+        withdraw({ type: 'units', units: half, minSellerAssets: (half * 9n) / 10n }, [staleOffer]),
       );
       await expect(read('credit')).resolves.toBe(half);
 
       await expect(
         client.sendTransaction(
-          withdraw({ type: 'units', units: half, minSellerAssets: 1n }, [staleOffer]),
+          withdraw({ type: 'units', units: half, minSellerAssets: (half * 9n) / 10n }, [
+            staleOffer,
+          ]),
         ),
       ).rejects.toThrow(toFunctionSelector('OutOfOffers()'));
 
@@ -922,7 +931,10 @@ describe('Midnight requirements on fork', () => {
         units: amount,
       });
       await client.sendTransaction(
-        withdraw({ type: 'units', units: half, minSellerAssets: 1n }, [staleOffer, freshOffer]),
+        withdraw({ type: 'units', units: half, minSellerAssets: (half * 9n) / 10n }, [
+          staleOffer,
+          freshOffer,
+        ]),
       );
       await expect(read('credit')).resolves.toBe(0n);
     });
@@ -947,7 +959,7 @@ describe('Midnight requirements on fork', () => {
 
       const balanceBefore = await client.balanceOf({ erc20: usdc });
       await client.sendTransaction(
-        withdraw({ type: 'assets', assets, maxUnits: amount }, [lendOffer]),
+        withdraw({ type: 'assets', assets, maxUnits: (assets * 11n) / 10n }, [lendOffer]),
       );
       await expect(client.balanceOf({ erc20: usdc })).resolves.toBe(balanceBefore + assets);
       await expect(read('credit')).resolves.toBeGreaterThan(0n);
@@ -1156,7 +1168,7 @@ describe('Midnight requirements on fork', () => {
         accountAddress: client.account.address,
       })),
       accountAddress: client.account.address,
-      target: { type: 'units', units: loanAssets, minSellerAssets: 1n },
+      target: { type: 'units', units: loanAssets, minSellerAssets: (loanAssets * 9n) / 10n },
       takeableOffers: [takeableOffer],
       deadline: Time.timestamp() + 600n,
     });
@@ -1199,7 +1211,7 @@ describe('Midnight requirements on fork', () => {
       ...(await emptyPositionHealthParams(client, client.account.address)),
       accountAddress: client.account.address,
       collateralSupplies: [{ collateralIndex: 0n, assets: collateralAssets }],
-      target: { type: 'assets', assets: loanAssets, maxUnits: 2n * loanAssets },
+      target: { type: 'assets', assets: loanAssets, maxUnits: (loanAssets * 11n) / 10n },
       takeableOffers: [takeableOffer],
       deadline: Time.timestamp() + 600n,
     });
@@ -1319,7 +1331,7 @@ describe('Midnight requirements on fork', () => {
           target: {
             type: 'units',
             units: loanAssets / 2n,
-            minSellerAssets: 1n,
+            minSellerAssets: (loanAssets * 9n) / 20n,
           },
           takeableOffers: [takeableOffer],
           deadline: Time.timestamp() + 600n,
@@ -1395,7 +1407,7 @@ describe('Midnight requirements on fork', () => {
       ...(await emptyPositionHealthParams(client, client.account.address)),
       accountAddress: client.account.address,
       collateralSupplies: [{ collateralIndex: 0n, assets: collateralAssets }],
-      target: { type: 'assets', assets: loanAssets, maxUnits: 2n * loanAssets },
+      target: { type: 'assets', assets: loanAssets, maxUnits: (loanAssets * 11n) / 10n },
       takeableOffers: [lendOffer],
       deadline: Time.timestamp() + 600n,
     });
@@ -1429,12 +1441,12 @@ describe('Midnight requirements on fork', () => {
         accountAddress: client.account.address,
       })),
       accountAddress: client.account.address,
-      target: { type: 'units', units: maxUint256, maxBuyerAssets: 2n * debt },
+      target: { type: 'units', units: maxUint256, maxBuyerAssets: (debt * 109n) / 100n },
       takeableOffers: [borrowOffer],
       repayEnabled: true,
       collateralWithdrawals: [{ collateralIndex: 0n, assets: maxUint256 }],
       collateralReceiver,
-      maxContinuousFee: maxUint256,
+      maxContinuousFee: 0n,
       deadline: Time.timestamp() + 600n,
     });
     const repayRequirements = await repay.getRequirements();
@@ -1494,7 +1506,7 @@ describe('Midnight requirements on fork', () => {
       buy: false,
       units: 2n * debt,
     });
-    const maxBuyerAssets = 2n * debt;
+    const maxBuyerAssets = (debt * 109n) / 200n;
     await client.deal({ erc20: usdc, amount: maxBuyerAssets });
     const repay = midnightEntity.takeRepayWithdrawCollateral({
       marketData,
@@ -1507,7 +1519,7 @@ describe('Midnight requirements on fork', () => {
       target: { type: 'units', units: debt / 2n, maxBuyerAssets },
       takeableOffers: [borrowOffer],
       repayEnabled: false,
-      maxContinuousFee: maxUint256,
+      maxContinuousFee: 0n,
       deadline: Time.timestamp() + 600n,
     });
     await sendRequirements(client, await repay.getRequirements());
@@ -1544,11 +1556,11 @@ describe('Midnight requirements on fork', () => {
         accountAddress: client.account.address,
       })),
       accountAddress: client.account.address,
-      target: { type: 'assets', assets: debt / 2n, minUnits: 1n },
+      target: { type: 'assets', assets: debt / 2n, minUnits: (debt * 91n) / 200n },
       takeableOffers: [borrowOffer],
       repayEnabled: false,
       collateralWithdrawals: [{ collateralIndex: 0n, assets: collateralAssets / 4n }],
-      maxContinuousFee: maxUint256,
+      maxContinuousFee: 0n,
       deadline: Time.timestamp() + 600n,
     });
     await sendRequirements(client, await repay.getRequirements());
@@ -1592,11 +1604,11 @@ describe('Midnight requirements on fork', () => {
         accountAddress: client.account.address,
       })),
       accountAddress: client.account.address,
-      target: { type: 'units', units: maxUint256, maxBuyerAssets: 2n * debt },
+      target: { type: 'units', units: maxUint256, maxBuyerAssets: (debt * 109n) / 100n },
       takeableOffers: [stale.takeableOffer],
       repayEnabled: true,
       collateralWithdrawals: [{ collateralIndex: 0n, assets: maxUint256 }],
-      maxContinuousFee: maxUint256,
+      maxContinuousFee: 0n,
       deadline: Time.timestamp() + 600n,
     });
     await sendRequirements(client, await repay.getRequirements());
@@ -1643,10 +1655,10 @@ describe('Midnight requirements on fork', () => {
         accountAddress: client.account.address,
       })),
       accountAddress: client.account.address,
-      target: { type: 'units', units: maxUint256, maxBuyerAssets: 2n * debt },
+      target: { type: 'units', units: maxUint256, maxBuyerAssets: (debt * 109n) / 100n },
       takeableOffers: [stale.takeableOffer],
       repayEnabled: false,
-      maxContinuousFee: maxUint256,
+      maxContinuousFee: 0n,
       deadline: Time.timestamp() + 600n,
     });
     await sendRequirements(client, await staleOnly.getRequirements());
@@ -1660,11 +1672,11 @@ describe('Midnight requirements on fork', () => {
         accountAddress: client.account.address,
       })),
       accountAddress: client.account.address,
-      target: { type: 'units', units: maxUint256, maxBuyerAssets: 2n * debt },
+      target: { type: 'units', units: maxUint256, maxBuyerAssets: (debt * 109n) / 100n },
       takeableOffers: [stale.takeableOffer, liveOffer],
       repayEnabled: false,
       collateralWithdrawals: [{ collateralIndex: 0n, assets: maxUint256 }],
-      maxContinuousFee: maxUint256,
+      maxContinuousFee: 0n,
       deadline: Time.timestamp() + 600n,
     });
     await sendRequirements(client, await repay.getRequirements());
@@ -1702,7 +1714,7 @@ describe('Midnight requirements on fork', () => {
       target: { type: 'assets', assets: debt / 2n, minUnits: debt },
       takeableOffers: [borrowOffer],
       repayEnabled: false,
-      maxContinuousFee: maxUint256,
+      maxContinuousFee: 0n,
       deadline: Time.timestamp() + 600n,
     });
     await sendRequirements(client, await repay.getRequirements());
@@ -1734,7 +1746,7 @@ describe('Midnight requirements on fork', () => {
         target: { type: 'units', units: debt, maxBuyerAssets: 1n },
         takeableOffers: [borrowOffer],
         repayEnabled: false,
-        maxContinuousFee: maxUint256,
+        maxContinuousFee: 0n,
         deadline: Time.timestamp() + 600n,
       }),
     ).toThrow(
@@ -1766,10 +1778,10 @@ describe('Midnight requirements on fork', () => {
         marketData,
         ...healthParams,
         accountAddress: client.account.address,
-        target: { type: 'units', units: maxUint256, maxBuyerAssets: 2n * debt },
+        target: { type: 'units', units: maxUint256, maxBuyerAssets: (debt * 109n) / 100n },
         takeableOffers: [borrowOffer],
         repayEnabled: false,
-        maxContinuousFee: maxUint256,
+        maxContinuousFee: 0n,
         deadline: Time.timestamp() + 600n,
       }),
     ).toThrow(
@@ -1815,7 +1827,7 @@ describe('Midnight requirements on fork', () => {
         accountAddress: client.account.address,
       })),
       accountAddress: client.account.address,
-      target: { type: 'assets', assets: loanAssets, maxUnits: 2n * loanAssets },
+      target: { type: 'assets', assets: loanAssets, maxUnits: (loanAssets * 11n) / 10n },
       takeableOffers: [takeableOffer],
       deadline: Time.timestamp() + 600n,
     });
@@ -1852,7 +1864,7 @@ describe('Midnight requirements on fork', () => {
       target: {
         type: 'units',
         units: loanAssets,
-        minSellerAssets: 1n,
+        minSellerAssets: (loanAssets * 9n) / 10n,
       },
       takeableOffers: [takeableOffer],
       deadline: Time.timestamp() + 600n,
@@ -1911,7 +1923,7 @@ describe('Midnight requirements on fork', () => {
         accountAddress: client.account.address,
       })),
       accountAddress: client.account.address,
-      target: { type: 'units', units: loanAssets, minSellerAssets: 1n },
+      target: { type: 'units', units: loanAssets, minSellerAssets: (loanAssets * 9n) / 10n },
       takeableOffers: [takeableOffer],
       deadline: Time.timestamp() + 600n,
       receiver: collateralReceiver,

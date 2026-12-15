@@ -40,7 +40,7 @@ export interface VaultV2WithdrawPlanParams extends WithdrawPlanParams<AccrualVau
  * @throws {NonPositiveInputError} when `expiresAt`, `assets` or the computed required shares are not positive.
  * @throws {ExpiredDeadlineError} when `expiresAt` is at or before `now` (device clock when `now` is omitted).
  * @throws {NegativeInputError} when `referralFee.bps` is negative.
- * @throws {InputExceedsMaxError} when `referralFee.bps` exceeds 1,000 or `assets` exceeds uint256.
+ * @throws {InputExceedsMaxError} when the fee or assets exceed their bounds, or the withdrawal exceeds the liquidity available through a Midnight liquidity adapter.
  * @throws {InvalidCalldataOriginError} when `calldataOrigin` is empty, malformed or has an odd number of hex digits.
  * @throws {InvalidTransactionPlanError} when `account` is malformed or `calldataOrigin` exceeds 1 MiB.
  * @throws {ReferralFeeRecipientMissingError} when a positive referral fee has no recipient or a zero recipient.

@@ -40,7 +40,7 @@ export interface VaultV2DepositPlanParams extends DepositPlanParams<AccrualVault
  * @throws {NonPositiveInputError} when `expiresAt`, `assets`, net assets or previewed shares are not positive.
  * @throws {ExpiredDeadlineError} when `expiresAt` is at or before `now` (device clock when `now` is omitted).
  * @throws {NegativeInputError} when `referralFee.bps` or `slippageTolerance` is negative.
- * @throws {InputExceedsMaxError} when `expiresAt` exceeds seven days after `now`, `referralFee.bps` exceeds 1,000 or `assets` exceeds uint256.
+ * @throws {InputExceedsMaxError} when the deadline, fee or assets exceed their bounds, or the vault uses a Midnight liquidity adapter.
  * @throws {ExcessiveSlippageToleranceError} when `slippageTolerance` exceeds `MAX_SLIPPAGE_TOLERANCE`.
  * @throws {InvalidCalldataOriginError} when `calldataOrigin` is empty, malformed or has an odd number of hex digits.
  * @throws {InvalidTransactionPlanError} when `account` is malformed or `calldataOrigin` exceeds 1 MiB.

@@ -16,6 +16,7 @@ import {
 import { validateClientChainId } from '../actions/requirements/validateClientChainId.js';
 import { assertRegistryTargetsHaveCode } from '../entities/requirements/assertContractCode.js';
 import { computeVaultMaxSharePrice } from '../helpers/index.js';
+import { validateMidnightVaultDeposit } from '../helpers/midnightLiquidityAdapter.js';
 import {
   validateNativeVaultAsset,
   validateReferenceTime,
@@ -63,10 +64,11 @@ export interface DepositPlanParams<TSnapshot extends AccrualVault | AccrualVault
   readonly funding?: Funding;
 }
 
-function resolveDepositInputs(
-  params: DepositPlanParams<AccrualVault | AccrualVaultV2>,
-  now: bigint,
-) {
+type VaultDepositIntent =
+  | (DepositPlanParams<AccrualVault> & { readonly type: 'vaultV1Deposit' })
+  | (DepositPlanParams<AccrualVaultV2> & { readonly type: 'vaultV2Deposit' });
+
+function resolveDepositInputs(params: VaultDepositIntent, now: bigint) {
   const { vault, chainId, assets } = params;
   const intent = resolveIntent(params, now);
   // Bound forward accrual for both vault deposit plan kinds.
@@ -89,6 +91,12 @@ function resolveDepositInputs(
   if (native) {
     validateNativeVaultAsset(chainId, asset);
   }
+  if (params.type === 'vaultV2Deposit') {
+    validateMidnightVaultDeposit(params.vault, {
+      field: 'assets',
+      assets,
+    });
+  }
   // The quote depends only on the snapshot and the intent, so it is fixed before any read.
   const maxSharePrice = computeVaultMaxSharePrice({
     vaultData: vault,
@@ -100,11 +108,9 @@ function resolveDepositInputs(
 }
 
 /** @internal Prepares a deposit using its vault action and caller-supplied snapshot type. */
-export async function prepareVaultDeposit<TSnapshot extends AccrualVault | AccrualVaultV2>(
+export async function prepareVaultDeposit(
   client: Client,
-  params: DepositPlanParams<TSnapshot> & {
-    readonly type: 'vaultV1Deposit' | 'vaultV2Deposit';
-  },
+  params: VaultDepositIntent,
 ): Promise<TransactionPlan> {
   const { chainId, account, assets } = params;
   const vault = params.vault.address;

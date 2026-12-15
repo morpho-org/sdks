@@ -77,3 +77,6 @@ The two error classes and their codes are additive, and a Lever that used to pas
   its decision that the evm-simulation verifier does not recompute the oracle deviation, and the
   evm-simulation part of its rejected alternative "Recompute the oracle deviation in the evm-simulation
   verifier and the Actions API attestor", are superseded by this record.
+- "Delever and Close read no oracle" and the rejected alternative "Recheck Delever and Close too", as
+  far as a non-blocking warning goes, superseded by
+  [`ADR-2026-12-10-exit-oracle-deviation-warning-in-simulation`](./ADR-2026-12-10-exit-oracle-deviation-warning-in-simulation.md).

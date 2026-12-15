@@ -389,7 +389,8 @@ describe('midnightAdapterSell on Base', () => {
     } = await execute(tx.to, tx.data);
     await client.revert({ id: priced });
     const assets = repaid + fullFill!.args.sellerAssets / 2n;
-    const generous = sell({ type: 'assets', assets, maxUnits: creditBefore });
+    const maxUnits = ((creditBefore + repaid) * 21n) / 40n;
+    const generous = sell({ type: 'assets', assets, maxUnits });
 
     expect(await check(generous)).toMatchObject({
       ok: true,
@@ -404,7 +405,7 @@ describe('midnightAdapterSell on Base', () => {
               account: adapter,
               receiver: vault,
               checkedLimits: {
-                quote: { assetsReceived: assets, creditRedeemed: creditBefore },
+                quote: { assetsReceived: assets, creditRedeemed: maxUnits },
               },
             },
           ],

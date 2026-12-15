@@ -2799,3 +2799,259 @@ describe('fetchAccrualVaultV2 deployless path (full tree)', () => {
     );
   });
 });
+
+describe('fetchAccrualVaultV2 with a liquidity adapter wrapping a Vault V2', () => {
+  const NESTED_VAULT: Address = '0x6666666666666666666666666666666666666666';
+
+  const wrapperAdapter = {
+    ...marketV1V2AdapterQueryResult(ADAPTER, 0n),
+    adapterType: 5,
+    morphoVaultV1: NESTED_VAULT,
+    vaultV1Shares: 400n,
+    vaultV1ParentAllocation: 90n,
+    underlyingVaultV2Assets: 100n,
+    marketV1V2Allocations: [],
+  };
+  const wrapperResult = {
+    ...accrualVaultV2Result,
+    liquidityAllocations: [
+      {
+        id: VaultV2MorphoVaultV1Adapter.adapterCapId(ADAPTER),
+        absoluteCap: 1_000n,
+        relativeCap: 1_000000000000000000n,
+        allocation: 90n,
+      },
+    ],
+    assetBalance: 0n,
+    liquidityAdapterInfo: wrapperAdapter,
+    adapters: [wrapperAdapter],
+  };
+  const nestedResult = {
+    ...accrualVaultV2Result,
+    _totalAssets: 1_000n,
+    totalSupply: 4_000n,
+    liquidityAdapter: zeroAddress,
+    hasLiquidityAdapter: false,
+    isLiquidityAdapterKnown: false,
+    liquidityAllocations: [],
+    assetBalance: 60n,
+    adapters: [],
+  };
+
+  function mockWrappedGates(handle: ReturnType<typeof createMockClient>, open = true) {
+    for (const functionName of [
+      'canSendAssets',
+      'canReceiveShares',
+      'canSendShares',
+      'canReceiveAssets',
+    ] as const) {
+      mockRead(handle, {
+        address: NESTED_VAULT,
+        abi: vaultV2Abi,
+        functionName,
+        result: open || functionName !== 'canReceiveShares',
+      });
+    }
+  }
+
+  test('default', async () => {
+    const handle = createMockClient(mainnet);
+    mockDeploylessReads(handle, [
+      encodeReadResult(accrualVaultV2QueryAbi, 'query', wrapperResult),
+      encodeReadResult(accrualVaultV2QueryAbi, 'query', nestedResult),
+    ]);
+    mockWrappedGates(handle);
+
+    const vault = await fetchAccrualVaultV2(VAULT, handle.client, { blockNumber: 1n });
+    const liquidityAdapter = vault.accrualLiquidityAdapter as AccrualVaultV2MorphoVaultV1Adapter;
+
+    expect(liquidityAdapter).toBeInstanceOf(AccrualVaultV2MorphoVaultV1Adapter);
+    expect(liquidityAdapter.accrualVaultV2?.address).toBe(NESTED_VAULT);
+    expect(liquidityAdapter.accrualVaultV2?.accrualLiquidityAdapter).toBeUndefined();
+    expect(vault.accrualAdapters[0]).toBe(liquidityAdapter);
+    expect(liquidityAdapter.realAssets(0n)).toBe(100n);
+    expect(vault.maxDeposit(50n)).toEqual({ value: 50n, limiter: 'Balance' });
+    expect(liquidityAdapter.maxWithdraw('0x')).toEqual({ value: 60n, limiter: 'Liquidity' });
+    const accrued = vault.accrueInterest(10n).vault
+      .accrualLiquidityAdapter as AccrualVaultV2MorphoVaultV1Adapter;
+    expect(accrued.accrualVaultV2?.address).toBe(NESTED_VAULT);
+    expect(accrued.accrualVaultV2?.lastUpdate).toBe(10n);
+  });
+
+  test('behavior: pins the wrapper and the wrapped vault to the same block', async () => {
+    const handle = createMockClient(mainnet);
+    mockDeploylessReads(handle, [
+      encodeReadResult(accrualVaultV2QueryAbi, 'query', wrapperResult),
+      encodeReadResult(accrualVaultV2QueryAbi, 'query', wrapperResult),
+      encodeReadResult(accrualVaultV2QueryAbi, 'query', nestedResult),
+    ]);
+    mockWrappedGates(handle);
+    mockBlockNumber(handle);
+
+    const vault = await fetchAccrualVaultV2(VAULT, handle.client);
+
+    expect(
+      (vault.accrualLiquidityAdapter as AccrualVaultV2MorphoVaultV1Adapter).accrualVaultV2,
+    ).toBeInstanceOf(AccrualVaultV2);
+    expect(getEthCallBlockTags(handle)).toEqual(['latest', ...Array(6).fill('0x64')]);
+  });
+
+  test('behavior: does not hydrate a wrapper of the wrapped vault', async () => {
+    const handle = createMockClient(mainnet);
+    mockDeploylessReads(handle, [
+      encodeReadResult(accrualVaultV2QueryAbi, 'query', wrapperResult),
+      encodeReadResult(accrualVaultV2QueryAbi, 'query', wrapperResult),
+    ]);
+    mockWrappedGates(handle);
+
+    const vault = await fetchAccrualVaultV2(VAULT, handle.client, { blockNumber: 1n });
+    const nested = (vault.accrualLiquidityAdapter as AccrualVaultV2MorphoVaultV1Adapter)
+      .accrualVaultV2;
+
+    expect(nested?.accrualLiquidityAdapter).toBeInstanceOf(AccrualVaultV2MorphoVaultV1Adapter);
+    expect(nested?.accrualLiquidityAdapter).toMatchObject({ accrualVaultV2: undefined });
+    expect(getEthCallBlockTags(handle)).toHaveLength(6);
+  });
+
+  test('behavior: pins a safe tag to one block for both vaults', async () => {
+    const handle = createMockClient(mainnet);
+    mockDeploylessReads(handle, [
+      encodeReadResult(accrualVaultV2QueryAbi, 'query', wrapperResult),
+      encodeReadResult(accrualVaultV2QueryAbi, 'query', wrapperResult),
+      encodeReadResult(accrualVaultV2QueryAbi, 'query', nestedResult),
+    ]);
+    mockWrappedGates(handle);
+    extendRpc(handle, async (call, baseRpc) => {
+      if (call.method === 'eth_getBlockByNumber') {
+        return { number: '0x2a', hash: `0x${'11'.repeat(32)}`, timestamp: '0x1', transactions: [] };
+      }
+      return baseRpc(call);
+    });
+
+    const vault = await fetchAccrualVaultV2(VAULT, handle.client, { blockTag: 'safe' });
+
+    expect(
+      (vault.accrualLiquidityAdapter as AccrualVaultV2MorphoVaultV1Adapter).accrualVaultV2,
+    ).toBeInstanceOf(AccrualVaultV2);
+    expect(getEthCallBlockTags(handle)).toEqual(['safe', ...Array(6).fill('0x2a')]);
+  });
+
+  test('behavior: skips the wrapped vault on a pending read', async () => {
+    const handle = createMockClient(mainnet);
+    mockDeploylessReads(handle, [encodeReadResult(accrualVaultV2QueryAbi, 'query', wrapperResult)]);
+
+    const vault = await fetchAccrualVaultV2(VAULT, handle.client, { blockTag: 'pending' });
+
+    expect(
+      (vault.accrualLiquidityAdapter as AccrualVaultV2MorphoVaultV1Adapter).accrualVaultV2,
+    ).toBeUndefined();
+    expect(getEthCallBlockTags(handle)).toEqual(['pending']);
+  });
+
+  test('behavior: keeps zero capacity when the wrapped vault has a legacy market liquidity adapter', async () => {
+    const handle = createMockClient(mainnet);
+    mockDeploylessReads(handle, [
+      encodeReadResult(accrualVaultV2QueryAbi, 'query', wrapperResult),
+      encodeReadResult(accrualVaultV2QueryAbi, 'query', {
+        ...nestedResult,
+        liquidityAdapter: ADAPTER_2,
+        hasLiquidityAdapter: true,
+        liquidityAdapterInfo: marketV1AdapterUncreatedQueryResult(ADAPTER_2),
+      }),
+    ]);
+
+    const vault = await fetchAccrualVaultV2(VAULT, handle.client, { blockNumber: 1n });
+
+    expect(
+      (vault.accrualLiquidityAdapter as AccrualVaultV2MorphoVaultV1Adapter).accrualVaultV2,
+    ).toBeUndefined();
+    expect(vault.maxDeposit(50n)).toEqual({ value: 0n, limiter: 'Cap' });
+  });
+
+  test('behavior: keeps zero capacity when a wrapped vault gate blocks the adapter', async () => {
+    const handle = createMockClient(mainnet);
+    mockDeploylessReads(handle, [
+      encodeReadResult(accrualVaultV2QueryAbi, 'query', wrapperResult),
+      encodeReadResult(accrualVaultV2QueryAbi, 'query', nestedResult),
+    ]);
+    mockWrappedGates(handle, false);
+
+    const vault = await fetchAccrualVaultV2(VAULT, handle.client, { blockNumber: 1n });
+
+    expect(
+      (vault.accrualLiquidityAdapter as AccrualVaultV2MorphoVaultV1Adapter).accrualVaultV2,
+    ).toBeUndefined();
+    expect(vault.maxDeposit(50n)).toEqual({ value: 0n, limiter: 'Cap' });
+  });
+
+  test('behavior: keeps zero capacity when a wrapped vault gate reverts', async () => {
+    const handle = createMockClient(mainnet);
+    mockDeploylessReads(handle, [
+      encodeReadResult(accrualVaultV2QueryAbi, 'query', wrapperResult),
+      encodeReadResult(accrualVaultV2QueryAbi, 'query', nestedResult),
+    ]);
+    mockWrappedGates(handle);
+    mockReadFailure(handle, {
+      address: NESTED_VAULT,
+      abi: vaultV2Abi,
+      functionName: 'canSendShares',
+    });
+
+    const vault = await fetchAccrualVaultV2(VAULT, handle.client, { blockNumber: 1n });
+
+    expect(
+      (vault.accrualLiquidityAdapter as AccrualVaultV2MorphoVaultV1Adapter).accrualVaultV2,
+    ).toBeUndefined();
+    expect(vault.maxDeposit(50n)).toEqual({ value: 0n, limiter: 'Cap' });
+  });
+
+  test('behavior: keeps zero capacity when the wrapped vault read reverts', async () => {
+    const handle = createMockClient(mainnet);
+    mockDeploylessReads(handle, [
+      encodeReadResult(accrualVaultV2QueryAbi, 'query', wrapperResult),
+      new RawContractError({
+        data: encodeErrorResult({
+          abi: [{ type: 'error', name: 'GateReverted', inputs: [] }],
+          errorName: 'GateReverted',
+        }),
+      }),
+    ]);
+
+    const vault = await fetchAccrualVaultV2(VAULT, handle.client, {
+      blockNumber: 1n,
+      deployless: 'force',
+    });
+
+    expect(
+      (vault.accrualLiquidityAdapter as AccrualVaultV2MorphoVaultV1Adapter).accrualVaultV2,
+    ).toBeUndefined();
+    expect(vault.maxDeposit(50n)).toEqual({ value: 0n, limiter: 'Cap' });
+  });
+
+  test('error: rethrows a transport failure of the wrapped vault read', async () => {
+    const handle = createMockClient(mainnet);
+    mockDeploylessReads(handle, [
+      encodeReadResult(accrualVaultV2QueryAbi, 'query', wrapperResult),
+      new HttpRequestError({ url: 'https://rpc.example', status: 503 }),
+    ]);
+
+    await expect(
+      fetchAccrualVaultV2(VAULT, handle.client, { blockNumber: 1n, deployless: 'force' }),
+    ).rejects.toSatisfy(isTransportError);
+  });
+
+  test('behavior: keeps zero capacity when the wrapped vault uses an unsupported adapter', async () => {
+    const handle = createMockClient(mainnet);
+    mockDeploylessReads(handle, [
+      encodeReadResult(accrualVaultV2QueryAbi, 'query', wrapperResult),
+      contractRevert('UnsupportedVaultV2Adapter'),
+    ]);
+
+    const vault = await fetchAccrualVaultV2(VAULT, handle.client, { blockNumber: 1n });
+
+    expect(
+      (vault.accrualLiquidityAdapter as AccrualVaultV2MorphoVaultV1Adapter).accrualVaultV2,
+    ).toBeUndefined();
+    expect(vault.maxDeposit(50n).value).toBe(0n);
+  });
+});

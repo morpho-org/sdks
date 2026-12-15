@@ -622,6 +622,7 @@ const _addressesRegistry = {
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
     preLiquidationFactory: '0x5851C1e423A2F93aFb821834a63cA052D19ae4Ef',
     vaultV2Factory: '0x0437C5B0CF1edFb8309613E4fEBE2a512D9a735d',
+    vaultV2BluePublicAllocator: '0xa16924af245cbB51d88f92faD5255f7Ac725a0Ca',
     morphoMarketV1AdapterV2Factory: '0xabA00365C6284548F90480993fc46dbB7775FB96',
     registryList: '0x784125737238e058B646FDB502F5B6d940713B95',
 
@@ -1459,6 +1460,7 @@ const _deployments = {
     preLiquidationFactory: 978967n,
 
     vaultV2Factory: 13_304_185n,
+    vaultV2BluePublicAllocator: 30_035_733n,
     morphoMarketV1AdapterV2Factory: 13_304_411n,
     registryList: 13_304_411n,
   },

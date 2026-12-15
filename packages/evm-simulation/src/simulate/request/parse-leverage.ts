@@ -209,8 +209,8 @@ function parseLeverInputs(
 /**
  * Validates one ZeroExLeverageBundlesV1 operation limit: its market, its typed inputs (Lever only), its 0x quote in
  * the mode the operation signs (exact output for Lever and Close, either mode for Delever) and,
- * for a Lever, its reallocation penalty. `account` and `receiver` are rejected, since the bundle acts for the
- * transaction sender.
+ * for a Lever, its reallocation penalty. It requires and normalizes `account` for comparison with the sender
+ * before call matching. `receiver` is rejected, since the bundle pays the transaction sender.
  *
  * @internal
  * @param check - Field checks collecting errors.
@@ -229,12 +229,14 @@ export function parseLeverageLimit(
     allow: [
       'type',
       'marketId',
+      'account',
       'zeroExQuote',
       ...(type === 'blueLever' ? ['inputs', 'reallocationPenalty'] : []),
     ],
     path,
   });
   const marketId = check.marketId(operation.marketId, `${path}.marketId`);
+  const account = check.address(operation.account, `${path}.account`);
   const zeroExQuote = parseQuote(check, {
     quote: operation.zeroExQuote,
     path: `${path}.zeroExQuote`,
@@ -251,13 +253,14 @@ export function parseLeverageLimit(
     type === 'blueLever' && operation.reallocationPenalty !== undefined
       ? check.uint256(operation.reallocationPenalty, `${path}.reallocationPenalty`)
       : undefined;
-  if (check.errors.length !== errorsBefore || marketId === undefined) {
+  if (check.errors.length !== errorsBefore || marketId === undefined || account === undefined) {
     return undefined;
   }
   if (type === 'blueLever') {
     return {
       type,
       marketId,
+      account,
       inputs: inputs as NonNullable<typeof inputs>,
       zeroExQuote: zeroExQuote as ExactOutputQuote,
       ...(reallocationPenalty !== undefined && reallocationPenalty > 0n && { reallocationPenalty }),
@@ -267,10 +270,16 @@ export function parseLeverageLimit(
     return {
       type,
       marketId,
+      account,
       zeroExQuote: zeroExQuote as ZeroExLeverageQuote,
     };
   }
-  return { type, marketId, zeroExQuote: zeroExQuote as ExactOutputQuote };
+  return {
+    type,
+    marketId,
+    account,
+    zeroExQuote: zeroExQuote as ExactOutputQuote,
+  };
 }
 
 type ExactOutputQuote = Extract<ZeroExLeverageQuote, { mode: 'exactOutput' }>;

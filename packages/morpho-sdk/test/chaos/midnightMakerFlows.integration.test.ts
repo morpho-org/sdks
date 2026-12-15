@@ -201,7 +201,7 @@ const setUpCreditAndDebt = async (
           accountAddress: lender,
           target: { type: 'units', units, maxBuyerAssets: units },
           takeableOffers: getE2eTakeableOffers({ tree: setterTree, units }),
-          maxContinuousFee: maxUint256,
+          maxContinuousFee: 0n,
           deadline: timestamp + 1_800n,
         });
     } finally {

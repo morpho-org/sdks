@@ -36,7 +36,7 @@ import {
   isAddressEqual,
   zeroAddress,
 } from 'viem';
-import { getBlockNumber, getChainId, readContract } from 'viem/actions';
+import { getBlock, getBlockNumber, getChainId, readContract } from 'viem/actions';
 
 import type { DeploylessFetchParameters, FetchParameters } from '../../types.js';
 
@@ -59,7 +59,7 @@ import {
   deployedCode as getAccrualVaultV2DeployedCode,
 } from '../../queries/vault-v2/GetAccrualVaultV2.js';
 import { abi, code, deployedCode } from '../../queries/vault-v2/GetVaultV2.js';
-import { catchRevertOnly, isTransportError } from '../../utils.js';
+import { catchRevertOnly, isContractRevertError, isTransportError } from '../../utils.js';
 import { fetchMarket } from '../Market.js';
 import { fetchAccrualPosition } from '../Position.js';
 import { fetchToken } from '../Token.js';
@@ -555,6 +555,13 @@ async function fetchVaultV2Liquidity(
  * reads directly. When a market-adapter liquidity adapter holds no allocation in the liquidity
  * market, that market and its absolute cap are read separately, pinned to the same block as the
  * vault: unless a `blockNumber` is given, the query is then repeated at the latest block number.
+ * When the liquidity adapter is a `MorphoVaultV1Adapter` wrapping another Vault V2 (a fee
+ * wrapper), the wrapped vault's accrual tree is read the same way and at the same block, and set
+ * as the adapter's `accrualVaultV2` so deposit and withdraw capacity reach through it. Only one
+ * level is read. The wrapper keeps zero capacity when the wrapped vault's read reverts, when it
+ * uses an unsupported adapter or a liquidity adapter without allocation-cap state (a legacy
+ * `MorphoMarketV1Adapter`), or when its send or receive gates block or revert for the wrapper's
+ * adapter. A `pending` read skips the wrapped vault and keeps zero capacity.
  *
  * `MorphoMarketV1Adapter` has zero support as a VaultV2 liquidity adapter. This fetcher may hydrate
  * that adapter as an accrual adapter, but liquidity cap allocations remain undefined because
@@ -564,9 +571,11 @@ async function fetchVaultV2Liquidity(
  * market adapter liquidity adapter.
  * When no `blockNumber` is supplied and `blockTag` is `"latest"` (the default), a sequential
  * fallback or `deployless: false` first resolves the latest block number and pins every read to it,
- * so the snapshot is block-consistent at the cost of one extra `eth_blockNumber` call. Other block
- * tags are passed through unpinned; pass an explicit `blockNumber` for a block-consistent snapshot
- * with them.
+ * so the snapshot is block-consistent at the cost of one extra `eth_blockNumber` call. A
+ * `"safe"`, `"finalized"` or `"earliest"` tag is pinned the same way through one `eth_getBlockByNumber`
+ * call, so a fee wrapper and its wrapped vault are read at one block; the deployless path pins it
+ * only for a fee wrapper. A `"pending"` tag is passed through unpinned; pass an explicit
+ * `blockNumber` for a block-consistent snapshot with it.
  *
  * Only `name`, `symbol` and `eip712Domain` resolve to `undefined`, and only when the call
  * reverts or the contract has no code. A `name`/`symbol` that does not decode as `string` is
@@ -622,6 +631,33 @@ export async function fetchAccrualVaultV2(
   client: Client,
   { deployless = true, ...parameters }: DeploylessFetchParameters = {},
 ) {
+  return fetchAccrualVaultV2Tree(client, {
+    address,
+    deployless,
+    parameters,
+    hydrateWrappedVaultV2: true,
+  });
+}
+
+/**
+ * Reads the accrual tree of one Vault V2. With `hydrateWrappedVaultV2`, also reads the Vault V2
+ * wrapped by its liquidity adapter, without hydrating that vault's own wrapped vault, so
+ * a cycle of wrappers cannot recurse.
+ */
+async function fetchAccrualVaultV2Tree(
+  client: Client,
+  {
+    address,
+    deployless,
+    parameters,
+    hydrateWrappedVaultV2,
+  }: {
+    readonly address: Address;
+    readonly deployless: NonNullable<DeploylessFetchParameters['deployless']>;
+    readonly parameters: FetchParameters;
+    readonly hydrateWrappedVaultV2: boolean;
+  },
+) {
   // The entire accrual tree can be read in a single deployless call. When it succeeds there is
   // nothing left to fetch, so return early and skip the sequential multicall fan-out below.
   // Deterministic errors would be raised identically by the multicall path, so they are not retried;
@@ -631,7 +667,10 @@ export async function fetchAccrualVaultV2(
     try {
       // The RPC is trusted: accounting and adapter data are not cross-checked. See THREAT_MODEL.md, RPC.
       const vault = await fetchAccrualVaultV2WithQuery(address, client, parameters);
-      if (findMissingLiquidityMarket(vault) == null) {
+      if (
+        findMissingLiquidityMarket(vault) == null &&
+        (!hydrateWrappedVaultV2 || findWrappedLiquidityVaultV2(vault) == null)
+      ) {
         return vault;
       }
       queried = vault;
@@ -650,11 +689,23 @@ export async function fetchAccrualVaultV2(
   }
 
   let readParameters = parameters;
-  if (parameters.blockNumber == null && (parameters.blockTag ?? 'latest') === 'latest') {
+  const blockTag = parameters.blockTag ?? 'latest';
+  // A wrapper and its wrapped vault must share one block, so a wrapper read also pins the other
+  // moving tags; `pending` has no block number to pin and skips the wrapped vault instead.
+  const wrapsVaultV2 =
+    hydrateWrappedVaultV2 && (queried == null || findWrappedLiquidityVaultV2(queried) != null);
+  if (
+    parameters.blockNumber == null &&
+    blockTag !== 'pending' &&
+    (blockTag === 'latest' || wrapsVaultV2)
+  ) {
     const { blockTag: _blockTag, ...rest } = parameters;
     readParameters = {
       ...rest,
-      blockNumber: await getBlockNumber(client, { cacheTime: 0 }),
+      blockNumber:
+        blockTag === 'latest'
+          ? await getBlockNumber(client, { cacheTime: 0 })
+          : (await getBlock(client, { blockTag })).number,
     };
   }
 
@@ -676,11 +727,14 @@ export async function fetchAccrualVaultV2(
           deployless,
         });
       }
-      return await fillVaultV2LiquidityMarket(client, {
+      vault = await fillVaultV2LiquidityMarket(client, {
         vault,
         readParameters,
         deployless,
       });
+      return hydrateWrappedVaultV2
+        ? await fillWrappedLiquidityVaultV2(client, { vault, readParameters, deployless })
+        : vault;
     } catch (error) {
       if (
         !useQuery ||
@@ -878,6 +932,107 @@ async function fillVaultV2LiquidityMarket(
     { ...vault, absoluteCaps: { ...vault.absoluteCaps, [capId]: cap } },
     enrichedLiquidityAdapter,
     accrualAdapters,
+    vault.assetBalance,
+    vault.forceDeallocatePenalties,
+  );
+}
+
+function findWrappedLiquidityVaultV2(vault: AccrualVaultV2) {
+  const liquidityAdapter = vault.accrualLiquidityAdapter;
+  if (
+    !(liquidityAdapter instanceof AccrualVaultV2MorphoVaultV1Adapter) ||
+    liquidityAdapter.underlyingVaultV2Assets == null ||
+    liquidityAdapter.accrualVaultV2 != null
+  ) {
+    return undefined;
+  }
+  return { liquidityAdapter, underlyingVaultV2Assets: liquidityAdapter.underlyingVaultV2Assets };
+}
+
+/**
+ * Hydrates the Vault V2 wrapped by a fee wrapper's liquidity adapter at the wrapper's block, so
+ * deposit and withdraw capacity flow through to it. A wrapped vault whose read reverts, that uses
+ * an unsupported adapter or a liquidity adapter without allocation-cap state, or whose gate blocks
+ * or reverts for the wrapper's adapter, and a `pending` read, keep the zero-capacity asset snapshot
+ * instead of failing the wrapper's read.
+ */
+async function fillWrappedLiquidityVaultV2(
+  client: Client,
+  {
+    vault,
+    readParameters,
+    deployless,
+  }: {
+    readonly vault: AccrualVaultV2;
+    readonly readParameters: FetchParameters;
+    readonly deployless: NonNullable<DeploylessFetchParameters['deployless']>;
+  },
+) {
+  const wrapped = findWrappedLiquidityVaultV2(vault);
+  if (wrapped == null || readParameters.blockNumber == null) {
+    return vault;
+  }
+  const { liquidityAdapter, underlyingVaultV2Assets } = wrapped;
+
+  let accrualVaultV2: AccrualVaultV2;
+  try {
+    accrualVaultV2 = await fetchAccrualVaultV2Tree(client, {
+      address: liquidityAdapter.morphoVaultV1,
+      deployless,
+      parameters: readParameters,
+      hydrateWrappedVaultV2: false,
+    });
+  } catch (error) {
+    // A revert in the wrapped vault's own reads, such as a fee-recipient gate, must not fail the
+    // wrapper's read; transport errors still propagate.
+    if (
+      error instanceof UnsupportedVaultV2AdapterError ||
+      (!isTransportError(error) && isContractRevertError(error))
+    ) {
+      return vault;
+    }
+    throw error;
+  }
+  // A legacy `MorphoMarketV1Adapter` liquidity adapter reads without liquidity allocations, so its
+  // `maxDeposit` would throw; keep the zero-capacity snapshot instead.
+  if (
+    accrualVaultV2.liquidityAdapter !== zeroAddress &&
+    (accrualVaultV2.accrualLiquidityAdapter == null || accrualVaultV2.liquidityAllocations == null)
+  ) {
+    return vault;
+  }
+  // The wrapped vault gates the adapter, not the end user, on both deposit and withdrawal; a
+  // reverting gate blocks that route onchain too.
+  const gates = await Promise.all(
+    (['canSendAssets', 'canReceiveShares', 'canSendShares', 'canReceiveAssets'] as const).map(
+      (functionName) =>
+        readContract(client, {
+          ...readParameters,
+          address: accrualVaultV2.address,
+          abi: vaultV2Abi,
+          functionName,
+          args: [liquidityAdapter.address],
+        }).catch(catchRevertOnly(false)),
+    ),
+  );
+  if (gates.includes(false)) {
+    return vault;
+  }
+
+  const hydrated = new AccrualVaultV2MorphoVaultV1Adapter(
+    liquidityAdapter,
+    underlyingVaultV2Assets,
+    liquidityAdapter.shares,
+    accrualVaultV2,
+  );
+  // The deployless query builds the liquidity adapter and its `accrualAdapters` entry separately;
+  // both must carry the hydrated state because `accrueInterest` reuses the registered instance.
+  return new AccrualVaultV2(
+    { ...vault },
+    hydrated,
+    vault.accrualAdapters.map((adapter) =>
+      isAddressEqual(adapter.address, hydrated.address) ? hydrated : adapter,
+    ),
     vault.assetBalance,
     vault.forceDeallocatePenalties,
   );

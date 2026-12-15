@@ -170,6 +170,7 @@ const buildDelever = async (
   const limit: LeverageOperationLimit = {
     type: 'blueDelever',
     marketId: market.id,
+    account: USER,
     zeroExQuote: { settler, sellToken: WETH, buyToken: USDC, ...amounts },
   };
   const delever: SimulationTransaction = {

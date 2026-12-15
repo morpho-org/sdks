@@ -58,6 +58,7 @@ export function toSimulationErrorResponse(error: unknown): SimulationErrorRespon
       error.code === 'SIMULATION_ASSERT_FAILED' ||
       error.code === 'SIMULATION_EFFECT_FAILED' ||
       error.code === 'LEVERAGE_ORACLE_DEVIATION' ||
+      error.code === 'MIDNIGHT_TAKE_BOUND_TOO_LOOSE' ||
       error.code === 'LEVERAGE_ORACLE_PRICE_UNAVAILABLE' ||
       error.code === 'LEVERAGE_OPERATION_MISMATCH') &&
     'transactionIndex' in error &&

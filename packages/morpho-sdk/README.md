@@ -274,6 +274,16 @@ builder account may prepare a direct bundles call for a different submitter; sig
 enforce the expected identity at `sign()`. VaultBundlesV1 and BlueBundlesV1 always operate on
 `msg.sender`.
 
+Blue `lever`, `delever` and `close` return no signature requirement, so nothing in this package
+compares their `userAddress` with the sender. ZeroExLeverageBundlesV1 acts on its caller's position:
+sent by another account, the call's `maxLtv` and swap bounds still hold onchain but were sized for
+`userAddress`'s position. A Delever can leave the sender at a higher LTV than before, and a Close
+sells the sender's collateral against a debt bound computed for another position, or reverts. To
+refuse such a request before signing, simulate it with `@morpho-org/evm-simulation`, passing
+`userAddress` as the explicit leverage limit's required `account` and the bundle's immediate caller as each
+transaction's `from`: the smart account itself for a Safe or ERC-4337 wallet, not its owner or
+bundler. This compares the addresses supplied to simulation; it does not verify who will sign.
+
 ## Usage
 
 ```typescript
@@ -383,15 +393,18 @@ const marketData = await midnight.getMarketData(marketId);
 const output = midnight.takeLend({
   accountAddress: lender,
   marketData,
-  target: { type: "assets", assets: 1_000_000n, minUnits: 900_000n },
+  target: { type: "assets", assets: 1_000_000n, minUnits: (expectedUnits * 99n) / 100n },
   takeableOffers: quote.data.takeableOffers,
-  maxContinuousFee: maxUint256,
+  maxContinuousFee: BigInt(marketData.continuousFee),
   deadline,
 });
 
 const requirements = await output.getRequirements();
 const tx = output.buildTx();
 ```
+
+`expectedUnits` is the units the quote expects for these assets. Derive `minUnits` from it: a floor
+more than 10% below the outcome at the best supplied offer throws `MidnightTakeBoundTooLooseError`.
 
 ### Vault V2: sell Midnight adapter credit (unaudited)
 
@@ -797,9 +810,9 @@ still fail on a restored plan: deployment lookups such as the Midnight bundle ad
 action-layer business constraints. A successful parse does not prove intent or protect unsigned
 fields, so integrators must still protect stored plans.
 
-Supported action types are `erc20Approval`, `morphoAuthorization`, `blueSupply`,
+Supported action types are `erc20Approval`, `morphoAuthorization`, `zeroExLeverageAuthorization`, `zeroExLeverageRevocation`, `blueSupply`,
 `blueSupplyCollateral`, `blueBorrow`, `blueSupplyCollateralBorrow`, `blueRepay`, `blueWithdraw`,
-`blueWithdrawCollateral`, `blueWithdrawBuyCallback`, `blueRepayWithdrawCollateral`, `blueRefinance`, `vaultV1Deposit`, `vaultV1Withdraw`,
+`blueWithdrawCollateral`, `blueWithdrawBuyCallback`, `blueRepayWithdrawCollateral`, `blueRefinance`, `blueDelever`, `blueClose`, `blueLever`, `vaultV1Deposit`, `vaultV1Withdraw`,
 `vaultV1Redeem`, `vaultV1InKindRedeem`, `vaultV1MigrateToV2`,
 `vaultV2Deposit`, `vaultV2Withdraw`, `vaultV2Redeem`,
 `vaultV2ForceWithdraw`, `vaultV2ForceRedeem`, `vaultV2InKindRedeem`, `midnightAuthorization`,
@@ -817,6 +830,9 @@ Supported action types are `erc20Approval`, `morphoAuthorization`, `blueSupply`,
 | `prepareBlueWithdrawBuyCallback`             | Withdraw a BlueBuyCallback's whole supply position to its owner                                               |
 | `prepareBlueRepayWithdrawCollateral`         | Repay, withdraw collateral, or perform both atomically on Blue                                                |
 | `prepareBlueRefinance`                       | Move a Blue borrow position to another market                                                                 |
+| `prepareBlueDelever`                         | Repay Blue debt with collateral using an exact-input or exact-output 0x quote                                 |
+| `prepareBlueClose`                           | Close a Blue debt position by swapping collateral for the loan asset with 0x                                  |
+| `prepareBlueLever`                           | Increase Blue leverage by borrowing against collateral and swapping through 0x                                |
 | `prepareMidnightTakeLend`                    | Lend at a fixed rate on Midnight by taking caller-quoted borrow offers                                        |
 | `prepareMidnightSupplyCollateral`            | Supply the selected collateral directly to a Midnight market                                                  |
 | `prepareMidnightSupplyCollateralBatch`       | Supply several collaterals atomically to a Midnight market                                                    |
@@ -1046,7 +1062,10 @@ to burn exactly `shares`; pass the account's share balance for a full redemption
 `supportSignature` defaults to `false` (direct approval); `true` uses an ERC-2612 share
 permit when allowance is insufficient. No Permit2 is used. Exact-share redemption needs
 no quote: `shareToken: Token` is required, but an address-only `new Token({ address })` is sufficient.
-An accrual snapshot also satisfies `Token`. Redemption sets no minimum assets received and accepts
+With an address-only token, preparation checks the vault's configured liquidity adapter only on
+chains with a registered Midnight adapter factory, and fetches accrued vault state only for a
+recognized Midnight adapter. Pass an `AccrualVaultV2`
+snapshot to skip those reads. Redemption sets no minimum assets received and accepts
 neither `slippageTolerance` nor `deployless`.
 Plans are serializable data; `buildTransaction` and `buildTransactions` return plain
 frozen SDK transactions without step `id` or `kind` fields.

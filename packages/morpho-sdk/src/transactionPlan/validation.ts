@@ -1,4 +1,4 @@
-import { type Address, isAddress, isAddressEqual, maxUint128, maxUint256 } from 'viem';
+import { type Address, isAddress, isAddressEqual, maxUint64, maxUint128, maxUint256 } from 'viem';
 
 import type { Action, TransactionPlan } from './types.js';
 
@@ -138,6 +138,7 @@ type PlanFieldType =
   | 'safe integer'
   | 'positive safe integer'
   | 'bigint'
+  | 'uint64 bigint'
   | 'uint128 bigint'
   | 'uint256 bigint'
   | 'array';
@@ -173,6 +174,9 @@ export function validatePlanField(
       break;
     case 'bigint':
       valid = typeof value === 'bigint';
+      break;
+    case 'uint64 bigint':
+      valid = typeof value === 'bigint' && value >= 0n && value <= maxUint64;
       break;
     case 'uint128 bigint':
     case 'uint256 bigint':

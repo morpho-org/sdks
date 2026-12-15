@@ -826,7 +826,7 @@ describe('MorphoVaultV2MidnightAdapter', () => {
       },
       {
         name: 'an assets target needs credit for its assets, since a unit sells for at most one asset',
-        target: { type: 'assets', assets: 1_000n, maxUnits: 2_000n },
+        target: { type: 'assets', assets: 1_000n, maxUnits: 1_107n },
         required: 1_000n,
       },
     ] as const)(

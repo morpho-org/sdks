@@ -187,6 +187,7 @@ const leverOf = async (
   const limit: LeverageOperationLimit = {
     type: 'blueLever',
     marketId: market.id,
+    account: USER,
     inputs: {
       collateralAssets: COLLATERAL,
       loanAssets: 0n,
@@ -336,6 +337,7 @@ const deleverOf = async (
   const limit: LeverageOperationLimit = {
     type: 'blueDelever',
     marketId: market.id,
+    account: USER,
     zeroExQuote: {
       settler: SETTLER,
       sellToken: WETH,
@@ -520,6 +522,7 @@ describe('simulate: leverage operations on the shared bundle deploy', () => {
     const limit: LeverageOperationLimit = {
       type: 'blueDelever',
       marketId: market.id,
+      account: USER,
       zeroExQuote: {
         settler: SETTLER,
         sellToken: WETH,
@@ -581,6 +584,7 @@ describe('simulate: leverage operations on the shared bundle deploy', () => {
     const limit: LeverageOperationLimit = {
       type: 'blueLeverageClose',
       marketId: market.id,
+      account: USER,
       zeroExQuote: {
         settler: SETTLER,
         sellToken: WETH,
@@ -636,6 +640,7 @@ describe('simulate: leverage operations on the shared bundle deploy', () => {
     const limit: LeverageOperationLimit = {
       type: 'blueLeverageClose',
       marketId: market.id,
+      account: USER,
       zeroExQuote: {
         settler: SETTLER,
         sellToken: WETH,

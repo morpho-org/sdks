@@ -1,6 +1,6 @@
 {
   "name": "@morpho-org/blue-sdk-viem",
-  "version": "7.9.0",
+  "version": "7.10.0",
   "description": "Viem-based augmentation of `@morpho-org/blue-sdk` that exports (and optionally injects) viem-based fetch methods.",
   "homepage": "https://github.com/morpho-org/sdks",
   "bugs": {

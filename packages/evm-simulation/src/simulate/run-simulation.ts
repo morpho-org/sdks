@@ -51,7 +51,13 @@ import {
   planLeverageReads,
   verifyLeverageOperation,
 } from './leverage-operations.js';
-import { findLeverOracleBounds, leverOracleFailures } from './leverage-oracle.js';
+import {
+  findLeverageExitOracleBounds,
+  findLeverOracleBounds,
+  leverageExitOracleWarnings,
+  leverOracleFailures,
+} from './leverage-oracle.js';
+import { midnightTakeBoundFailures } from './midnight-take-bound.js';
 import { parseTransfers } from './parsing/index.js';
 import { checkBundlesRetention, planBundlesRetentionReads } from './pipeline/bundles-retention.js';
 import { validateOptions } from './pipeline/validate-options.js';
@@ -212,7 +218,7 @@ const DEFAULT_TIMEOUT_MS = 5000;
  * @throws {SimulationPackageError} For a failure in block resolution or the
  *   calldata-target code check, which stops the run. A later failure that stops
  *   the run is returned as a failed report carrying the 0x Settler warnings
- *   already known.
+ *   and the Delever and Close oracle warnings already known.
  */
 export async function runSimulation(params: {
   readonly client: SimulationClient;
@@ -243,7 +249,18 @@ export async function runSimulation(params: {
       settler: state,
       blockNumber: pinnedBlock.number,
     });
-  // A failure that stops the run keeps the Settler doubts already known.
+  // A Delever or a Close is never failed on its price; one whose worst signed
+  // price is too far below its market oracle is reported as a warning.
+  const exits = findLeverageExitOracleBounds({
+    chainId: request.chainId,
+    transactions: request.transactions,
+  });
+  const unpricedExitWarnings = leverageExitOracleWarnings({
+    chainId: request.chainId,
+    exits: exits.filter(({ bounds }) => bounds === null || bounds.maxCollateral === 0n),
+    prices: new Map(),
+  });
+  // A failure that stops the run keeps the Settler doubts and exit oracle warnings already known.
   const stopWith = (error: unknown, warnings: readonly SimulationWarning[]) => {
     if (!isSimulationPackageError(error)) {
       throw error;
@@ -252,7 +269,9 @@ export async function runSimulation(params: {
   };
 
   let settler: ZeroExSettlerRegistryState | null = null;
-  let leverFailures: SimulationPackageError[];
+  let signedBoundFailures: SimulationPackageError[];
+  // Until the oracle reads resolve, only the exits no price can bound are known.
+  let exitWarnings: readonly SimulationWarning[] = unpricedExitWarnings;
   let leverageCall: LeverageCall | undefined;
   try {
     // A leverage operation must run as one call to the registered bundle that signs its inputs and quote.
@@ -272,36 +291,58 @@ export async function runSimulation(params: {
       chainId: request.chainId,
       transactions: request.transactions,
     });
-    const [registry, prices] = await withinDeadline(
-      Promise.all([
-        zeroExSwaps.length > 0
-          ? readZeroExSettlerRegistry({
-              client: params.client,
-              signal,
-              blockHash: pinnedBlock.hash,
-            }).then((state) => {
-              settler = state;
-              return state;
-            })
-          : null,
-        levers.length === 0
-          ? new Map<string, bigint | null>()
-          : readLeverOraclePrices({
-              client: params.client,
-              signal,
-              oracles: levers.map(({ oracle }) => oracle),
-              blockHash: pinnedBlock.hash,
-            }),
-      ]),
-    );
-    settler = registry;
-    leverFailures = leverOracleFailures({ levers, prices });
+    const oracles = [
+      ...levers.map(({ oracle }) => oracle),
+      ...exits.flatMap(({ oracle }) => (oracle === null ? [] : [oracle])),
+    ];
+    // Each read saves what it found as soon as it resolves, so a failure or the deadline keeps it.
+    const reads = [
+      zeroExSwaps.length > 0
+        ? readZeroExSettlerRegistry({
+            client: params.client,
+            signal,
+            blockHash: pinnedBlock.hash,
+          }).then((state) => {
+            settler = state;
+            return state;
+          })
+        : null,
+      oracles.length === 0
+        ? new Map<string, bigint | null>()
+        : readLeverOraclePrices({
+            client: params.client,
+            signal,
+            oracles,
+            blockHash: pinnedBlock.hash,
+          }).then((read) => {
+            exitWarnings = leverageExitOracleWarnings({
+              chainId: request.chainId,
+              exits,
+              prices: read,
+            });
+            return read;
+          }),
+    ] as const;
+    // With an exit, both reads settle before a failed read is reported, so the other's warnings are kept.
+    if (exits.length > 0) {
+      await withinDeadline(Promise.allSettled(reads));
+    }
+    const [, prices] = await withinDeadline(Promise.all(reads));
+    // A Midnight take's signed slippage bound must stay within the builders' maximum distance
+    // from the best price among its own offers.
+    signedBoundFailures = [
+      ...leverOracleFailures({ levers, prices }),
+      ...midnightTakeBoundFailures({
+        chainId: request.chainId,
+        transactions: request.transactions,
+      }),
+    ];
   } catch (error) {
-    return stopWith(error, settlerWarnings(settler));
+    return stopWith(error, [...settlerWarnings(settler), ...exitWarnings]);
   }
-  const zeroExWarnings = settlerWarnings(settler);
-  if (leverFailures.length > 0) {
-    return toFailureReport(leverFailures, { warnings: zeroExWarnings });
+  const leverageWarnings = [...settlerWarnings(settler), ...exitWarnings];
+  if (signedBoundFailures.length > 0) {
+    return toFailureReport(signedBoundFailures, { warnings: leverageWarnings });
   }
   const leverageRetention = zeroExRetentionAddresses({
     swaps: zeroExSwaps,
@@ -320,11 +361,11 @@ export async function runSimulation(params: {
       ...params,
       environment,
       ...prepared,
-      zeroExWarnings,
+      leverageWarnings,
       leverageRetention,
     });
   } catch (error) {
-    return stopWith(error, zeroExWarnings);
+    return stopWith(error, leverageWarnings);
   }
 }
 
@@ -604,7 +645,7 @@ async function planAndExecute(
 /** Collect post-execution failures in pipeline order and assemble success. @internal */
 function verifyExecution(context: VerificationContext): SimulationInputReport {
   const { request, environment, execution } = context;
-  const warnings: SimulationWarning[] = [...context.zeroExWarnings];
+  const warnings: SimulationWarning[] = [...context.leverageWarnings];
   const { preview, owner, morpho } = environment;
   // A revert is terminal: nothing after it is checked.
   if (execution.reverted) {
@@ -777,8 +818,8 @@ type PipelineContext = Parameters<typeof runSimulation>[0] & {
 type VerificationContext = Parameters<typeof runSimulation>[0] & {
   readonly environment: ReturnType<typeof resolveEnvironment>;
 } & Awaited<ReturnType<typeof planAndExecute>> & {
-    /** Settler doubts from the 0x Settler check, ahead of every later warning. */
-    readonly zeroExWarnings: readonly SimulationWarning[];
+    /** Settler doubts, then Delever and Close oracle warnings, ahead of every later warning. */
+    readonly leverageWarnings: readonly SimulationWarning[];
     /** 0x swap intermediaries the retention check covers, when a leverage call swaps. */
     readonly leverageRetention: LeverageRetention | undefined;
   };

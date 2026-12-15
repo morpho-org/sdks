@@ -1,18 +1,28 @@
 import * as blueSdk from '@morpho-org/blue-sdk';
 import { ChainId, getChainAddresses, type MarketId } from '@morpho-org/blue-sdk';
+import { midnightTakeBorrow } from '@morpho-org/morpho-sdk';
 import {
   blueAbi,
   blueBundlesV1Abi,
   midnightAbi,
   midnightAdapterAbi,
+  midnightBundlesV2Abi,
   midnightEventsAbi,
 } from '@morpho-org/morpho-sdk/abis';
-import { MarketUtils as MidnightMarketUtils } from '@morpho-org/morpho-sdk/midnight/utils';
+import {
+  MarketParams as MidnightMarketParams,
+  Offer as MidnightOffer,
+} from '@morpho-org/morpho-sdk/midnight/entities';
+import {
+  MarketUtils as MidnightMarketUtils,
+  OfferUtils as MidnightOfferUtils,
+} from '@morpho-org/morpho-sdk/midnight/utils';
 import { createMockClient, mockRead } from '@morpho-org/test/mock';
 import {
   type Address,
   createClient,
   createPublicClient,
+  decodeFunctionData,
   encodeAbiParameters,
   encodeErrorResult,
   encodeEventTopics,
@@ -1981,6 +1991,84 @@ describe.sequential('runSimulation', () => {
       expect(fetch).not.toHaveBeenCalled();
     },
   );
+
+  test('[INV-17] error: a direct Midnight take with a loose bound fails before execution', async () => {
+    const chainId = ChainId.BaseMainnet;
+    const market = new MidnightMarketParams({
+      chainId,
+      midnight: blueSdk.getChainAddress(chainId, 'midnight'),
+      loanToken: TARGET,
+      collateralParams: [
+        {
+          token: '0x4444444444444444444444444444444444444444',
+          lltv: 770000000000000000n,
+          liquidationCursor: 0n,
+          oracle: TARGET,
+        },
+      ],
+      maturity: 2_000_000_000n,
+      rcfThreshold: 0n,
+      enterGate: zeroAddress,
+      liquidatorGate: zeroAddress,
+    });
+    const built = midnightTakeBorrow({
+      chainId,
+      market,
+      deadline: 1_900_000_000n,
+      receiver: OWNER,
+      takeableOffers: [
+        {
+          units: 1_000n,
+          offer: MidnightOfferUtils.toStruct({
+            offer: MidnightOffer.create({
+              market,
+              buy: true,
+              maker: TARGET,
+              expiry: market.maturity,
+              tick: 5_000n,
+              ratifier: blueSdk.getChainAddress(chainId, 'setterRatifier'),
+              maxUnits: 1_000n,
+              continuousFeeCap: 0n,
+            }),
+          }),
+          ratifierData: '0x',
+        },
+      ],
+      target: { type: 'units', units: 1_000n, minSellerAssets: 950n },
+    });
+    const { functionName, args } = decodeFunctionData({
+      abi: midnightBundlesV2Abi,
+      data: built.data,
+    });
+    const loose = [...args];
+    loose[2] = 1n;
+    stubFetch([]);
+    const report = await simulate(simulationClientFor(RPC_URL, chainId), {
+      transactions: [
+        {
+          from: OWNER,
+          to: built.to,
+          data: encodeFunctionData({
+            abi: midnightBundlesV2Abi,
+            functionName,
+            args: loose,
+          } as Parameters<typeof encodeFunctionData>[0]),
+          value: 0n,
+        },
+      ],
+      limits: 'none',
+    });
+    expect(report.ok).toBe(false);
+    expect(report.ok ? [] : report.failures).toMatchObject([
+      {
+        code: 'MIDNIGHT_TAKE_BOUND_TOO_LOOSE',
+        transactionIndex: 0,
+        field: 'target.minSellerAssets',
+        value: 1n,
+      },
+    ]);
+    expect(mockExecutePlan).not.toHaveBeenCalled();
+  });
 
   test('error: midnightRedeem on a chain without a Midnight address', async () => {
     const { fetch } = stubFetch([]);

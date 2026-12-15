@@ -1,5 +1,11 @@
 export type { BlueBorrowPlanParams } from './blue/borrow.js';
 export { prepareBlueBorrow } from './blue/borrow.js';
+export type { BlueClosePlanParams } from './blue/close.js';
+export type { BlueLeverPlanParams } from './blue/lever.js';
+export { prepareBlueClose } from './blue/close.js';
+export { prepareBlueLever } from './blue/lever.js';
+export type { BlueDeleverPlanParams } from './blue/delever.js';
+export { prepareBlueDelever } from './blue/delever.js';
 export type { BlueMarketSnapshot, BluePositionSnapshot } from './blue/prepare.js';
 export { validateBlueMarketSnapshot } from './blue/prepare.js';
 export type { BlueRefinancePlanParams } from './blue/refinance.js';

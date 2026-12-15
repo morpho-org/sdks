@@ -57,7 +57,8 @@ interface TokenPull {
   readonly amount: bigint;
 }
 
-const getTokenPulls = (
+/** @internal Resolves and combines the ERC-20 pulls of a leverage operation. */
+export const getLeverageTokenPulls = (
   marketParams: Pick<MarketParams, 'loanToken' | 'collateralToken'>,
   operation: LeverageRequirementsOperation,
 ): readonly TokenPull[] => {
@@ -202,7 +203,7 @@ export const getLeverageRequirements = async (params: {
   }
   validateChainId(viemClient.chain?.id, chainId);
   const bundle = getZeroExLeverageBundle(chainId);
-  const pulls = getTokenPulls(marketParams, operation).filter(({ amount }) => amount > 0n);
+  const pulls = getLeverageTokenPulls(marketParams, operation).filter(({ amount }) => amount > 0n);
   const authorize = needsAuthorization(operation);
 
   await validateClientChainId(viemClient, chainId);

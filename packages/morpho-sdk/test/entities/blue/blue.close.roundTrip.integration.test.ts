@@ -35,6 +35,7 @@ import { assert, beforeAll, describe, expect, vi } from 'vitest';
 
 import { zeroExLeverageBundlesV1Abi } from '../../../src/abis.js';
 import {
+  buildTransactions,
   computeCloseInterestBuffer,
   fetchZeroExQuote,
   getSafeLtv,
@@ -44,6 +45,9 @@ import {
   LeverageOraclePriceUnavailableError,
   leverageDeadline,
   morphoViemExtension,
+  parseTransactionPlan,
+  prepareBlueClose,
+  serializeTransactionPlan,
   type ZeroExQuote,
 } from '../../../src/index.js';
 import {
@@ -917,6 +921,17 @@ describe.sequential('MorphoBlue.close round trip through 0x on Base and Ethereum
       });
       const tx = close.buildTx();
       const { settler, maxCollateralIn, minLoanOut, oracleDeviation } = tx.action.args;
+      const plan = await prepareBlueClose(fork, {
+        chainId: mainnet.id,
+        account: user,
+        marketParams: params,
+        leverageData,
+        quote,
+        slippage,
+        now: leverageData.block.timestamp,
+      });
+      const transactions = buildTransactions(parseTransactionPlan(serializeTransactionPlan(plan)));
+      expect(transactions.slice(0, -1)).toEqual([...(await close.getRequirements()), tx]);
       assert(settler != null);
       const tokens = [params.collateralToken, params.loanToken];
       const balances = (account: Address) => readBalances(fork, { account, params });
@@ -924,10 +939,19 @@ describe.sequential('MorphoBlue.close round trip through 0x on Base and Ethereum
       const userBefore = await balances(user);
       const bundleBefore = await balances(ethereumBundle);
       const routerBefore = await routerBalances();
+      expect(tx.to).toBe(ethereumBundle);
       await sendInNextBlockAs(fork, {
         from: user,
-        txs: [...(await close.getRequirements()), tx],
+        txs: transactions,
       });
+      expect(
+        await fork.readContract({
+          address: blue,
+          abi: blueAbi,
+          functionName: 'isAuthorized',
+          args: [user, ethereumBundle],
+        }),
+      ).toBe(false);
       expect(
         await fork.readContract({
           address: blue,

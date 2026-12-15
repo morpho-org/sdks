@@ -12,6 +12,7 @@ import type { TransactionPlan } from './types.js';
 
 import { normalizeBundlesCommonParams } from '../actions/bundles/common.js';
 import { computeVaultMaxShareAllowance } from '../helpers/index.js';
+import { validateMidnightVaultWithdraw } from '../helpers/midnightLiquidityAdapter.js';
 import { validateUint256Field } from '../helpers/validate.js';
 import { NonPositiveInputError, type ReferenceTimestampParams } from '../types/index.js';
 import { freezePlan, planHeader } from './assemble.js';
@@ -40,10 +41,11 @@ export interface WithdrawPlanParams<TSnapshot extends AccrualVault | AccrualVaul
   readonly assets: bigint;
 }
 
-function resolveWithdrawInputs(
-  params: WithdrawPlanParams<AccrualVault | AccrualVaultV2>,
-  now: bigint,
-) {
+type VaultWithdrawIntent =
+  | (WithdrawPlanParams<AccrualVault> & { readonly type: 'vaultV1Withdraw' })
+  | (WithdrawPlanParams<AccrualVaultV2> & { readonly type: 'vaultV2Withdraw' });
+
+function resolveWithdrawInputs(params: VaultWithdrawIntent, now: bigint) {
   const { vault, assets } = params;
   const intent = resolveIntent(params, now);
   if (assets <= 0n) {
@@ -51,6 +53,9 @@ function resolveWithdrawInputs(
   }
   // Reject amounts that cannot be encoded as uint256 before making RPC requests.
   validateUint256Field('assets', assets);
+  if (params.type === 'vaultV2Withdraw') {
+    validateMidnightVaultWithdraw(params.vault, { field: 'assets', assets });
+  }
   const common = normalizeBundlesCommonParams({
     deadline: intent.deadline,
     referralFeePct: intent.referralFeePct,
@@ -67,11 +72,9 @@ function resolveWithdrawInputs(
 }
 
 /** @internal Fixes a withdrawal quote and resolves the vault-share prerequisites. */
-export async function prepareVaultWithdraw<TSnapshot extends AccrualVault | AccrualVaultV2>(
+export async function prepareVaultWithdraw(
   client: Client,
-  params: WithdrawPlanParams<TSnapshot> & {
-    readonly type: 'vaultV1Withdraw' | 'vaultV2Withdraw';
-  },
+  params: VaultWithdrawIntent,
 ): Promise<TransactionPlan> {
   const { chainId, account, assets } = params;
   const vault = params.vault.address;

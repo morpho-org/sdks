@@ -101,7 +101,7 @@ async function setup(client: Client, { token, amount }: { token: Address; amount
       marketId: MarketUtils.toId(market),
     }),
     takeableOffers,
-    maxContinuousFee: maxUint256,
+    maxContinuousFee: 0n,
     now,
     expiresAt: Number(now + 600n),
   } satisfies Omit<MidnightTakeLendPlanParams, 'target'>;

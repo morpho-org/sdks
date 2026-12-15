@@ -135,7 +135,7 @@ export interface MidnightTakeRepayWithdrawCollateralPlanParams
  * @param params.target.units - Exact units bought on a units target; `maxUint256` targets the account's whole debt.
  * @param params.target.maxBuyerAssets - Loan-asset cap, in loan token base units, pulled on a units target, referral fee included; the unused remainder is returned.
  * @param params.repayEnabled - Whether the bundle repays the unfilled remainder directly to Midnight.
- * @param params.maxContinuousFee - Largest market continuous fee accepted when taking offers; pass `maxUint256` for no cap.
+ * @param params.maxContinuousFee - Largest market continuous fee accepted when taking offers; pass the market's current fee, more than 10% above it is refused.
  * @param params.nativeAmount - Optional native ETH in wei for a wrapped-native loan, capped by the pull.
  * @param params.collateralWithdrawals - Optional withdrawals after the repayment; defaults to none. Each
  *   `collateralIndex` indexes `marketData.params.collateralParams`, and `assets` is in that token's base units;
@@ -172,6 +172,7 @@ export interface MidnightTakeRepayWithdrawCollateralPlanParams
  * @throws {MidnightOfferSideMismatchError} when an offer is not a borrow offer.
  * @throws {MidnightTakeableOfferMarketMismatchError} when an offer trades another market.
  * @throws {MidnightTakeableOfferZeroSellerReceiverError} when an offer sends seller proceeds to the zero address.
+ * @throws {MidnightTakeBoundTooLooseError} when the target's slippage bound is more than 10% looser than the outcome at the best price among the supplied offers.
  * @throws {UnboundedMidnightTakeInputError} when the bundle deadline is `maxUint256`.
  * @throws {ReferralFeeRecipientMissingError} when a positive referral fee has no recipient.
  * @throws {ChainWNativeMissingError} when native funding is requested without a registered wrapped-native token.
@@ -181,6 +182,7 @@ export interface MidnightTakeRepayWithdrawCollateralPlanParams
  * @throws {WithdrawExceedsCollateralError} when withdrawals exceed the collateral balance.
  * @throws {MissingMarketPriceError} when the health check needs a missing oracle price.
  * @throws {WithdrawMakesPositionUnhealthyError} when remaining debt exceeds buffered collateral capacity.
+ * @throws {MidnightContinuousFeeCeilingTooLooseError} when `maxContinuousFee` is more than 10% above the market's continuous fee.
  * @throws {MidnightContinuousFeeAboveMaxError} when the market's continuous fee exceeds the caller's cap.
  * @throws {MidnightRepayExceedsDebtError} when the target exceeds the snapshot debt.
  * @throws {MidnightTakeableOffersNotFillableError} when the supplied offers cannot be used.

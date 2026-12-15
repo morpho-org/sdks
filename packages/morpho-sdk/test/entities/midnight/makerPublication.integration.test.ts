@@ -852,7 +852,7 @@ describe('Midnight maker publication validation on a Base fork', () => {
       target: {
         type: 'units',
         units: borrowUnits,
-        maxBuyerAssets: borrowUnits * 10n + 1n,
+        maxBuyerAssets: (borrowUnits * 109n) / 100n,
       },
       takeableOffers: [
         {
@@ -861,7 +861,7 @@ describe('Midnight maker publication validation on a Base fork', () => {
           units: borrowUnits,
         },
       ],
-      maxContinuousFee: maxUint256,
+      maxContinuousFee: 0n,
       deadline: Time.timestamp() + 600n,
     });
     for (const requirement of await take.getRequirements()) {
@@ -1140,7 +1140,7 @@ describe('Midnight maker publication validation on a Base fork', () => {
       target: {
         type: 'units',
         units: borrowUnits,
-        maxBuyerAssets: borrowUnits * 10n + 1n,
+        maxBuyerAssets: (borrowUnits * 109n) / 100n,
       },
       takeableOffers: [
         {
@@ -1149,7 +1149,7 @@ describe('Midnight maker publication validation on a Base fork', () => {
           units: borrowUnits,
         },
       ],
-      maxContinuousFee: maxUint256,
+      maxContinuousFee: 0n,
       deadline: Time.timestamp() + 600n,
     });
     for (const requirement of await take.getRequirements()) {

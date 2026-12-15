@@ -2,6 +2,9 @@ import {
   blueClose,
   blueDelever,
   blueLever,
+  type BlueClosePlanParams,
+  type BlueDeleverPlanParams,
+  type BlueLeverPlanParams,
   computeCloseInterestBuffer,
   type ZeroExExactInputQuote,
   type ZeroExExactOutputQuote,
@@ -9,6 +12,7 @@ import {
 import { zeroExAllowanceHolderAbi, zeroExSettlerAbi } from '@morpho-org/morpho-sdk/abis';
 import { ORACLE_PRICE_SCALE } from '@morpho-org/morpho-sdk/blue/constants';
 import { AccrualPosition, MarketParams } from '@morpho-org/morpho-sdk/blue/entities';
+import { VaultV2BlueReallocationData } from '@morpho-org/morpho-sdk/entities';
 import {
   addressesRegistry,
   getChainAddresses,
@@ -279,29 +283,44 @@ function exactOutput({
 
 /** An SDK-built Lever buying 0.01 cbBTC for at most 1,005 USDC on top of a 0.1 cbBTC deposit. */
 export function leverCall(swapFee?: SwapFee): CalldataCall {
+  const { account, marketParams, ...args } = leverPlanParams(swapFee);
   return sdkCall(
     blueLever({
-      market: { chainId, marketParams: btcMarket },
-      args: {
-        userAddress: user,
-        leverageData: leverageData(btcMarket, { collateral: 0n, debt: 0n }),
-        quote: exactOutput({
-          sellToken: usdc,
-          buyToken: cbBtc,
-          buyAmount: 1_000_000n,
-          maxSellAmount: 1_005_000_000n,
-          swapFee,
-        }),
-        slippage,
-        collateralAssets: 10_000_000n,
-        loanAssets: 5_000_000n,
-        ...(swapFee !== undefined && {
-          swapFeePct: swapFee.pct,
-          swapFeeRecipient: swapFee.recipient,
-        }),
-      },
+      market: { chainId, marketParams },
+      args: { ...args, userAddress: account },
     }),
   );
+}
+
+/** Plan inputs for the SDK-built Lever fixture. */
+export function leverPlanParams(swapFee?: SwapFee): BlueLeverPlanParams {
+  const data = leverageData(btcMarket, { collateral: 0n, debt: 0n });
+  return {
+    chainId,
+    account: user,
+    marketParams: btcMarket,
+    leverageData: {
+      ...data,
+      bundle,
+      market: data.position.market,
+      reallocationData: new VaultV2BlueReallocationData({ chainId }),
+    },
+    quote: exactOutput({
+      sellToken: usdc,
+      buyToken: cbBtc,
+      buyAmount: 1_000_000n,
+      maxSellAmount: 1_005_000_000n,
+      swapFee,
+    }),
+    slippage,
+    collateralAssets: 10_000_000n,
+    loanAssets: 5_000_000n,
+    now: timestamp,
+    ...(swapFee !== undefined && {
+      swapFeePct: swapFee.pct,
+      swapFeeRecipient: swapFee.recipient,
+    }),
+  };
 }
 
 /** An SDK-built Lever on WETH/USDC that wraps 0.6 of its 1 WETH deposit from native ETH. */
@@ -335,6 +354,23 @@ export function deleverCall({
   readonly debt?: bigint;
   readonly swapFee?: SwapFee;
 } = {}): CalldataCall {
+  const { account, marketParams, ...inputs } = deleverPlanParams({ debt, swapFee });
+  return sdkCall(
+    blueDelever({
+      market: { chainId, marketParams },
+      args: { ...inputs, userAddress: account },
+    }),
+  );
+}
+
+/** Generates the exact-input delever intent used by both SDK builders. */
+export function deleverPlanParams({
+  debt = 50_000_000_000n,
+  swapFee,
+}: {
+  readonly debt?: bigint;
+  readonly swapFee?: SwapFee;
+} = {}): BlueDeleverPlanParams {
   const buyAmount = 10_000_000_000n;
   const minBuyAmount = 9_950_000_000n;
   const quote: ZeroExExactInputQuote = {
@@ -358,24 +394,16 @@ export function deleverCall({
       value: 0n,
     },
   };
-  return sdkCall(
-    blueDelever({
-      market: { chainId, marketParams: btcMarket },
-      args: {
-        userAddress: user,
-        leverageData: leverageData(btcMarket, {
-          collateral: 100_000_000n,
-          debt,
-        }),
-        quote,
-        slippage,
-        ...(swapFee !== undefined && {
-          swapFeePct: swapFee.pct,
-          swapFeeRecipient: swapFee.recipient,
-        }),
-      },
-    }),
-  );
+  return {
+    chainId,
+    account: user,
+    marketParams: btcMarket,
+    now: timestamp,
+    leverageData: leverageData(btcMarket, { collateral: 100_000_000n, debt }),
+    quote,
+    slippage,
+    ...(swapFee !== undefined && { swapFeePct: swapFee.pct, swapFeeRecipient: swapFee.recipient }),
+  };
 }
 
 /** An SDK-built exact-output Delever buying exactly 10,000 USDC of a 50,000 USDC debt with at most 0.1005 cbBTC. */
@@ -408,29 +436,38 @@ export function deleverExactOutputCall(swapFee?: SwapFee): CalldataCall {
 
 /** An SDK-built Close buying a 50,000 USDC debt plus its buffer with at most 0.51 cbBTC. */
 export function closeCall(swapFee?: SwapFee): CalldataCall {
+  const { account, marketParams, ...inputs } = closePlanParams(swapFee);
+  return sdkCall(
+    blueClose({
+      market: { chainId, marketParams },
+      args: { ...inputs, userAddress: account },
+    }),
+  );
+}
+
+/** Generates the exact-output Close intent used by both SDK builders. */
+export function closePlanParams(swapFee?: SwapFee): BlueClosePlanParams {
   const data = leverageData(btcMarket, {
     collateral: 100_000_000n,
     debt: 50_000_000_000n,
   });
-  return sdkCall(
-    blueClose({
-      market: { chainId, marketParams: btcMarket },
-      args: {
-        userAddress: user,
-        leverageData: data,
-        quote: exactOutput({
-          sellToken: cbBtc,
-          buyToken: usdc,
-          buyAmount: data.position.borrowAssets + computeCloseInterestBuffer(data),
-          maxSellAmount: 51_000_000n,
-          swapFee,
-        }),
-        slippage,
-        ...(swapFee !== undefined && {
-          swapFeePct: swapFee.pct,
-          swapFeeRecipient: swapFee.recipient,
-        }),
-      },
+  return {
+    chainId,
+    account: user,
+    marketParams: btcMarket,
+    leverageData: data,
+    now: timestamp,
+    quote: exactOutput({
+      sellToken: cbBtc,
+      buyToken: usdc,
+      buyAmount: data.position.borrowAssets + computeCloseInterestBuffer(data),
+      maxSellAmount: 51_000_000n,
+      swapFee,
     }),
-  );
+    slippage,
+    ...(swapFee !== undefined && {
+      swapFeePct: swapFee.pct,
+      swapFeeRecipient: swapFee.recipient,
+    }),
+  };
 }

@@ -4,8 +4,22 @@ import {
   type MarketParams,
   SharesMath,
 } from '@morpho-org/blue-sdk';
-import { DEFAULT_LLTV_BUFFER } from '@morpho-org/morpho-sdk';
-import { blueAbi, blueOracleAbi, zeroExLeverageBundlesV1Abi } from '@morpho-org/morpho-sdk/abis';
+import {
+  buildTransactions,
+  DEFAULT_LLTV_BUFFER,
+  leverageDeadline,
+  morphoViemExtension,
+  parseTransactionPlan,
+  prepareBlueLever,
+  serializeTransactionPlan,
+  type ZeroExExactOutputQuote,
+} from '@morpho-org/morpho-sdk';
+import {
+  blueAbi,
+  blueOracleAbi,
+  zeroExAllowanceHolderAbi,
+  zeroExLeverageBundlesV1Abi,
+} from '@morpho-org/morpho-sdk/abis';
 import { markets } from '@morpho-org/morpho-test';
 import { etchZeroExLeverageBundle } from '@morpho-org/morpho-test/leverage';
 import { type AnvilTestClient, BASE_LEVERAGE_FORK_BLOCK, getErpcForkUrl } from '@morpho-org/test';
@@ -16,6 +30,7 @@ import {
   createTestClient,
   createWalletClient,
   decodeErrorResult,
+  decodeFunctionData,
   decodeFunctionResult,
   encodeFunctionData,
   erc20Abi,
@@ -36,6 +51,7 @@ import {
   simulate,
 } from '../../src/index.js';
 import { simulationClientFor } from '../../src/test-helpers/index.js';
+import { setZeroExQuoteDeadline } from './zeroExRecordedDeadline.js';
 
 /**
  * A real 0x quote recorded for morpho-sdk's Lever round trips, read from its fixtures so both packages replay the
@@ -47,6 +63,7 @@ type RecordedQuote = {
   readonly buyToken: Address;
   readonly sellAmount?: string;
   readonly maxSellAmount?: string;
+  readonly estimatedNetSellAmount?: string;
   readonly buyAmount: string;
   readonly transaction: { readonly to: Address; readonly data: Hex };
 };
@@ -342,6 +359,120 @@ describe.sequential('simulate: a real 0x Lever quote after price impact', () => 
       });
       expect(failure.deviation).toBeGreaterThan(failure.max);
       expect(methods).not.toContain('eth_simulateV1');
+    },
+    TEST_TIMEOUT,
+  );
+
+  leverageForkTest(
+    'simulates a restored Lever plan with its ERC-20 approval and Morpho authorization',
+    async ({ client }) => {
+      const marketParams = WST_ETH_MARKET;
+      const collateralAssets = parseUnits('5', 18);
+      await client.deal({
+        erc20: marketParams.collateralToken,
+        account: USER,
+        amount: collateralAssets,
+      });
+      const market = client.extend(morphoViemExtension()).morpho.blue(marketParams, base.id);
+      const leverageData = await market.getLeverageData({ userAddress: USER });
+      const slippage = 5_000_000_000_000_000n;
+      const [settler] = decodeFunctionData({
+        abi: zeroExAllowanceHolderAbi,
+        data: CONTROL.transaction.data,
+      }).args;
+      assert(CONTROL.maxSellAmount != null && CONTROL.estimatedNetSellAmount != null);
+      const quote = {
+        chainId: base.id,
+        taker: BUNDLE,
+        txOrigin: USER,
+        slippage,
+        sellToken: CONTROL.sellToken,
+        buyToken: CONTROL.buyToken,
+        blockNumber: BigInt(CONTROL.blockNumber),
+        zid: 'recorded',
+        mode: 'exactOutput',
+        buyAmount: BigInt(CONTROL.buyAmount),
+        maxSellAmount: BigInt(CONTROL.maxSellAmount),
+        estimatedNetSellAmount: BigInt(CONTROL.estimatedNetSellAmount),
+        transaction: {
+          to: CONTROL.transaction.to,
+          data: setZeroExQuoteDeadline(CONTROL.transaction.data, leverageDeadline(leverageData)),
+          value: 0n,
+        },
+      } satisfies ZeroExExactOutputQuote;
+      const plan = await prepareBlueLever(client, {
+        chainId: base.id,
+        account: USER,
+        marketParams,
+        leverageData,
+        slippage,
+        quote,
+        collateralAssets,
+        loanAssets: 0n,
+        now: leverageData.block.timestamp,
+      });
+      const transactions = buildTransactions(parseTransactionPlan(serializeTransactionPlan(plan)));
+      expect(transactions.map(({ action }) => action.type)).toEqual([
+        'erc20Approval',
+        'blueAuthorization',
+        'blueLever',
+        'blueAuthorization',
+      ]);
+      const report = await simulate(
+        simulationClientFor(client.transport.url, base, SIMULATION_TIMEOUT_MS),
+        {
+          transactions: transactions.map(({ to, data, value }, index) => ({
+            from: USER,
+            to,
+            data,
+            value,
+            assertAfter:
+              index === transactions.length - 1
+                ? [
+                    {
+                      to: MORPHO,
+                      data: encodeFunctionData({
+                        abi: blueAbi,
+                        functionName: 'isAuthorized',
+                        args: [USER, BUNDLE],
+                      }),
+                      check: (returnData: Hex) => {
+                        expect(
+                          decodeFunctionResult({
+                            abi: blueAbi,
+                            functionName: 'isAuthorized',
+                            data: returnData,
+                          }),
+                        ).toBe(false);
+                        return undefined;
+                      },
+                    },
+                  ]
+                : undefined,
+          })),
+          limits: {
+            operations: [
+              {
+                type: 'blueLever',
+                marketId: marketParams.id,
+                account: USER,
+                inputs: { collateralAssets, loanAssets: 0n },
+                zeroExQuote: {
+                  mode: 'exactOutput',
+                  sellToken: quote.sellToken,
+                  buyToken: quote.buyToken,
+                  buyAmount: quote.buyAmount,
+                  maxSellAmount: quote.maxSellAmount,
+                  settler,
+                },
+              },
+            ],
+          },
+        },
+        { timeoutMs: SIMULATION_TIMEOUT_MS },
+      );
+      expect(report.ok ? [] : report.failures).toEqual([]);
+      expect(report.warnings).toEqual([]);
     },
     TEST_TIMEOUT,
   );

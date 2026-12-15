@@ -104,7 +104,7 @@ export const validateLeverNativeAmount = ({
   nativeAmount,
 }: {
   readonly chainId: number;
-  readonly marketParams: MarketParams;
+  readonly marketParams: Pick<MarketParams, 'collateralToken' | 'loanToken'>;
   readonly collateralAssets: bigint;
   readonly loanAssets: bigint;
   readonly nativeAmount?: bigint;

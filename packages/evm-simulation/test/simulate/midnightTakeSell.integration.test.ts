@@ -220,7 +220,7 @@ const setUp = async (
         ratifierData: item.ratifierData,
       },
     ],
-    maxContinuousFee: maxUint256,
+    maxContinuousFee: 0n,
     deadline: Time.timestamp() + 600n,
   });
   for (const requirement of await lend.getRequirements()) {
@@ -409,7 +409,7 @@ describe.sequential('Midnight take sell limits — Base fork', () => {
   }) => {
     const { user, seed, offers } = await setUpFirstUse(client);
     const tx = borrow({
-      target: { type: 'units', units: 123_457n, minSellerAssets: 100_000n },
+      target: { type: 'units', units: 123_457n, minSellerAssets: 110_000n },
       takeableOffers: offers,
     });
     const result = await simulateOrThrowFirst(configFor(client), {
@@ -434,7 +434,7 @@ describe.sequential('Midnight take sell limits — Base fork', () => {
       marketId,
       receiver: RECEIVER,
       checkedLimits: {
-        quote: { assetsReceived: 100_000n, unitsSold: 123_457n },
+        quote: { assetsReceived: 110_000n, unitsSold: 123_457n },
         slippageTolerance: 0n,
       },
     });
@@ -445,7 +445,7 @@ describe.sequential('Midnight take sell limits — Base fork', () => {
   }) => {
     const { user, seed, offers } = await setUpFirstUse(client);
     const tx = borrow({
-      target: { type: 'units', units: 123_457n, minSellerAssets: 100_000n },
+      target: { type: 'units', units: 123_457n, minSellerAssets: 110_000n },
       takeableOffers: offers,
     });
     const error = await simulateOrThrowFirst(configFor(client), {
@@ -477,7 +477,7 @@ describe.sequential('Midnight take sell limits — Base fork', () => {
     const { user } = await setUp(client);
     const offers = await prepareBuyOffer(client);
     const tx = borrow({
-      target: { type: 'units', units: 123_457n, minSellerAssets: 100_000n },
+      target: { type: 'units', units: 123_457n, minSellerAssets: 110_000n },
       takeableOffers: offers,
     });
     const result = await simulateOrThrowFirst(configFor(client), {
@@ -493,7 +493,7 @@ describe.sequential('Midnight take sell limits — Base fork', () => {
       account: user,
       receiver: RECEIVER,
       checkedLimits: {
-        quote: { assetsReceived: 100_000n, unitsSold: 123_457n },
+        quote: { assetsReceived: 110_000n, unitsSold: 123_457n },
         slippageTolerance: 0n,
       },
     });
@@ -548,7 +548,7 @@ describe.sequential('Midnight take sell limits — Base fork', () => {
     await expect(readCredit(client, user)).resolves.toBe(0n);
     const offers = await prepareBuyOffer(client);
     const tx = borrow({
-      target: { type: 'units', units: 123_457n, minSellerAssets: 100_000n },
+      target: { type: 'units', units: 123_457n, minSellerAssets: 110_000n },
       takeableOffers: offers,
     });
     const result = await simulateOrThrowFirst(configFor(client), {
@@ -571,7 +571,7 @@ describe.sequential('Midnight take sell limits — Base fork', () => {
       target: {
         type: 'units',
         units: LENT + 123_457n,
-        minSellerAssets: 1_000_000n,
+        minSellerAssets: 1_210_000n,
       },
       takeableOffers: offers,
     });
@@ -593,7 +593,7 @@ describe.sequential('Midnight take sell limits — Base fork', () => {
       target: {
         type: 'units',
         units: LENT + 123_457n,
-        minSellerAssets: 1_000_000n,
+        minSellerAssets: 1_210_000n,
       },
       takeableOffers: offers,
     });
@@ -616,7 +616,7 @@ describe.sequential('Midnight take sell limits — Base fork', () => {
     const { user } = await setUp(client);
     const offers = await prepareBuyOffer(client);
     const unitsTx = withdraw({
-      target: { type: 'units', units: 123_457n, minSellerAssets: 100_000n },
+      target: { type: 'units', units: 123_457n, minSellerAssets: 110_000n },
       takeableOffers: offers,
     });
     const unitsResult = await simulateOrThrowFirst(configFor(client), {
@@ -642,7 +642,7 @@ describe.sequential('Midnight take sell limits — Base fork', () => {
 
     const offers = await prepareBuyOffer(client);
     const unitsTx = withdraw({
-      target: { type: 'units', units, minSellerAssets: 100_003n },
+      target: { type: 'units', units, minSellerAssets: 890_000n },
       takeableOffers: offers,
       referralFeeRecipient: OTHER,
     });
@@ -659,7 +659,7 @@ describe.sequential('Midnight take sell limits — Base fork', () => {
     expect(result.verification.operations[0]).toMatchObject({
       operation: 'midnightTakeWithdraw',
       checkedLimits: {
-        quote: { assetsReceived: 100_003n, creditRedeemed: units },
+        quote: { assetsReceived: 890_000n, creditRedeemed: units },
         slippageTolerance: 0n,
       },
     });
@@ -774,7 +774,7 @@ describe.sequential('Midnight take sell limits — Base fork', () => {
     const { user } = await setUp(client);
     const offers = await prepareBuyOffer(client);
     const tx = borrow({
-      target: { type: 'units', units: 123_457n, minSellerAssets: 100_000n },
+      target: { type: 'units', units: 123_457n, minSellerAssets: 110_000n },
       takeableOffers: offers,
     });
     const error = await simulateOrThrowFirst(configFor(client), {
@@ -796,14 +796,14 @@ describe.sequential('Midnight take sell limits — Base fork', () => {
     const { user } = await setUp(client);
     const offers = await prepareBuyOffer(client);
     const reduce = withdraw({
-      target: { type: 'units', units: 123_457n, minSellerAssets: 100_000n },
+      target: { type: 'units', units: 123_457n, minSellerAssets: 110_000n },
       takeableOffers: offers,
     });
     const increase = borrow({
       target: {
         type: 'units',
         units: 2n * LENT,
-        minSellerAssets: 1_000_000n,
+        minSellerAssets: 2_190_000n,
       },
       takeableOffers: offers,
       receiver: OTHER,

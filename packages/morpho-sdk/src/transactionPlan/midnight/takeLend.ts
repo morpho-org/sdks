@@ -85,6 +85,7 @@ export interface MidnightTakeLendPlanParams
  * @throws {MidnightOfferSideMismatchError} If an offer is not borrow-side.
  * @throws {MidnightTakeableOfferMarketMismatchError} If an offer trades a different market.
  * @throws {MidnightTakeableOfferZeroSellerReceiverError} If an offer routes seller proceeds to the zero address.
+ * @throws {MidnightTakeBoundTooLooseError} If the target's slippage bound is more than 10% looser than the outcome at the best price among the supplied offers.
  * @throws {UnboundedMidnightTakeInputError} If `target.units` or `target.maxBuyerAssets` is `maxUint256`.
  * @throws {ReferralFeeRecipientMissingError} If a positive referral fee has no recipient.
  * @throws {MidnightContractReceiverError} If the referral fee recipient is a Midnight protocol or market token contract.
@@ -93,6 +94,7 @@ export interface MidnightTakeLendPlanParams
  *   `maxAssets` cap that is not a bigint, cannot be ABI-encoded.
  * @throws {ChainWNativeMissingError} If wNative is not configured for the chain.
  * @throws {NativeAmountOnNonWNativeAssetError} If positive native input is used with another loan token.
+ * @throws {MidnightContinuousFeeCeilingTooLooseError} If `maxContinuousFee` is more than 10% above the market's continuous fee.
  * @throws {MidnightContinuousFeeAboveMaxError} If `maxContinuousFee` is below the market's continuous fee.
  * @throws {MidnightTakeableOffersNotFillableError} If every offer is expired, not yet started,
  *   self-made, capped below the market fee or otherwise dead.
@@ -104,7 +106,7 @@ export interface MidnightTakeLendPlanParams
  * import { buildTransactions, prepareMidnightTakeLend } from "@morpho-org/morpho-sdk";
  * import { fetchMidnightMarket } from "@morpho-org/morpho-sdk/fetch";
  * import { MidnightApi } from "@morpho-org/morpho-sdk/midnight-api";
- * import { type Address, createPublicClient, type Hex, http, maxUint256 } from "viem";
+ * import { type Address, createPublicClient, type Hex, http } from "viem";
  * import { base } from "viem/chains";
  *
  * export async function takeLendTransactions(marketId: Hex, account: Address) {
@@ -116,7 +118,7 @@ export interface MidnightTakeLendPlanParams
  *   const plan = await prepareMidnightTakeLend(client, {
  *     chainId: base.id, account, marketData, takeableOffers: quote.data.takeableOffers,
  *     target: { type: "units", units: 1_000_000n, maxBuyerAssets: 990_000n },
- *     maxContinuousFee: maxUint256,
+ *     maxContinuousFee: BigInt(marketData.continuousFee),
  *   });
  *   // Simulate, then send in order from plan.account on plan.chainId.
  *   return buildTransactions(plan);

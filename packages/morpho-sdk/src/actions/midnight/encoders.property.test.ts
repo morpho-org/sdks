@@ -5,7 +5,7 @@ import {
   midnightAbi,
   midnightBundlesV2Abi,
 } from '@morpho-org/midnight-sdk';
-import { getChainAddress, MathLib } from '@morpho-org/morpho-ts';
+import { getChainAddress } from '@morpho-org/morpho-ts';
 import fc from 'fast-check';
 import { decodeFunctionData, type Hex, maxUint128, maxUint256 } from 'viem';
 import { describe, expect, test } from 'vitest';
@@ -246,16 +246,22 @@ describe('Midnight calldata encoders', () => {
     });
     fc.assert(
       fc.property(target, ({ byUnits, amount, bound, deadline }) => {
-        // A unit sells for at most one asset, so sell bounds must leave the target reachable.
-        const sellBound = byUnits ? MathLib.min(bound, amount) : MathLib.max(bound, amount);
+        // Bounds differ from the amount so a swapped target and bound cannot pass. A unit trades
+        // for at most one asset: a buy bound 5% tighter than the amount and a sell bound 5% looser
+        // both stay reachable and within the take slippage tolerance.
+        const delta = amount / 20n;
+        const below = amount - delta;
+        const above = amount + delta > maxUint128 ? amount : amount + delta;
+        const buyBound = byUnits ? below : above;
+        const sellBound = byUnits ? below : above;
         const lend = decodeFunctionData({
           abi: midnightBundlesV2Abi,
           data: midnightTakeLend({
             chainId: midnightChainId,
             market: midnightMarket,
             target: byUnits
-              ? { type: 'units', units: amount, maxBuyerAssets: bound }
-              : { type: 'assets', assets: amount, minUnits: bound },
+              ? { type: 'units', units: amount, maxBuyerAssets: buyBound }
+              : { type: 'assets', assets: amount, minUnits: buyBound },
             takeableOffers: [midnightApiTake({ buy: false })],
             maxContinuousFee: bound,
             deadline,
@@ -266,7 +272,7 @@ describe('Midnight calldata encoders', () => {
             ? 'midnightBundlesV2BuyWithUnitsTargetAndWithdrawCollateral'
             : 'midnightBundlesV2BuyWithAssetsTargetAndWithdrawCollateral',
         );
-        expect(lend.args.slice(1, 5)).toEqual([amount, bound, false, false]);
+        expect(lend.args.slice(1, 5)).toEqual([amount, buyBound, false, false]);
         expect(lend.args.slice(10, 12)).toEqual([bound, deadline]);
 
         const borrow = decodeFunctionData({
@@ -340,8 +346,8 @@ describe('Midnight calldata encoders', () => {
             chainId: midnightChainId,
             market: midnightMarket,
             target: byUnits
-              ? { type: 'units', units: amount, maxBuyerAssets: bound }
-              : { type: 'assets', assets: amount, minUnits: bound },
+              ? { type: 'units', units: amount, maxBuyerAssets: buyBound }
+              : { type: 'assets', assets: amount, minUnits: buyBound },
             takeableOffers: [midnightApiTake()],
             repayEnabled: byUnits,
             collateralWithdrawals: [{ collateralIndex: 0n, assets: amount }],
@@ -350,7 +356,7 @@ describe('Midnight calldata encoders', () => {
             deadline,
           }).data,
         });
-        expect(repay.args.slice(1, 5)).toEqual([amount, bound, true, byUnits]);
+        expect(repay.args.slice(1, 5)).toEqual([amount, buyBound, true, byUnits]);
         expect(repay.args.slice(6, 8)).toEqual([
           [{ collateralIndex: 0n, assets: amount }],
           midnightAddresses.maker,

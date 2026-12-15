@@ -16,7 +16,6 @@ import {
   type Address,
   concatHex,
   type Hex,
-  maxUint256,
   padHex,
   parseEther,
   parseUnits,
@@ -281,7 +280,7 @@ describe('Midnight P2P flows with validation: false on an uncreated market (Base
       positionData: emptyPosition(marketData, taker),
       collateralPrices: [oraclePrice],
       collateralSupplies: [{ collateralIndex: 0n, assets: collateralAssets }],
-      target: { type: 'units', units, minSellerAssets: 1n },
+      target: { type: 'units', units, minSellerAssets: (units * 9n) / 10n },
       takeableOffers: takeableOffersFor(lendTree, units),
       deadline: deadline(),
     });
@@ -363,9 +362,9 @@ describe('Midnight P2P flows with validation: false on an uncreated market (Base
     const take = entity(client).takeLend({
       marketData: uncreatedMarketData(market),
       accountAddress: taker,
-      target: { type: 'units', units, maxBuyerAssets: units * 2n },
+      target: { type: 'units', units, maxBuyerAssets: (units * 109n) / 100n },
       takeableOffers: takeableOffersFor(borrowTree, units),
-      maxContinuousFee: maxUint256,
+      maxContinuousFee: 0n,
       deadline: deadline(),
     });
     await sendRequirements(client, { account: taker, output: take });

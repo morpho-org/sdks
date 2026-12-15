@@ -23,7 +23,6 @@ import {
   decodeFunctionData,
   type Hex,
   maxUint128,
-  maxUint256,
   parseEther,
   toFunctionSelector,
 } from 'viem';
@@ -320,9 +319,9 @@ describe('Midnight direct cancellation on fork', () => {
     const take = entity.takeLend({
       marketData,
       accountAddress: taker,
-      target: { type: 'assets', assets: units / 2n, minUnits: 1n },
+      target: { type: 'assets', assets: units / 2n, minUnits: (units * 91n) / 200n },
       takeableOffers,
-      maxContinuousFee: maxUint256,
+      maxContinuousFee: 0n,
       // Anvil mines new fork blocks at the local clock, so the local clock bounds the deadline.
       deadline: Time.timestamp() + 600n,
     });

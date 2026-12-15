@@ -1,6 +1,5 @@
-import type { MarketParams } from '@morpho-org/blue-sdk';
-
-import { type Address, encodeFunctionData, type Hex } from 'viem';
+import { type InputMarketParams, type MarketParams, MarketUtils } from '@morpho-org/blue-sdk';
+import { type Address, encodeFunctionData, type Hex, isAddressEqual } from 'viem';
 
 import type { ZeroExQuote } from '../../types/zeroEx.js';
 
@@ -14,7 +13,11 @@ import {
   validateChainId,
   validateMarketParamsId,
 } from '../../helpers/validate.js';
-import { leverageActionSwapFee, validateZeroExQuote } from '../../helpers/zeroExQuote.js';
+import {
+  getZeroExLeverageBundle,
+  leverageActionSwapFee,
+  validateZeroExQuote,
+} from '../../helpers/zeroExQuote.js';
 import {
   type BlueDeleverAction,
   InvalidBigIntInputError,
@@ -23,6 +26,7 @@ import {
   NegativeInputError,
   type Transaction,
   ZeroExQuoteRequiredError,
+  ZeroExQuoteTakerMismatchError,
 } from '../../types/index.js';
 import { deepFreeze } from '../../utils.js';
 import { validateLeverageQuoteSlippage } from './leverageIntent.js';
@@ -228,9 +232,19 @@ export interface BlueDeleverParams {
  * // repayTx.action.args.minRepayAssets === 100_000_000n; repayTx.action.args.swapMode === "exactOutput"
  * ```
  */
-export const blueDelever = (
-  params: BlueDeleverParams,
-): Readonly<Transaction<BlueDeleverAction>> => {
+export const blueDelever = (params: BlueDeleverParams): Readonly<Transaction<BlueDeleverAction>> =>
+  encodeBlueDelever(parseBlueDelever(params), params.metadata);
+
+/** @internal Data-only recipe for encoding a validated delever. */
+export type ParsedBlueDelever = Omit<BlueDeleverAction['args'], 'market'> & {
+  readonly chainId: number;
+  readonly marketParams: Readonly<InputMarketParams>;
+  readonly swapData: Hex;
+  readonly bundle: Address;
+};
+
+/** @internal Resolves the pure delever checks and computes its execution bounds. */
+export function parseBlueDelever(params: BlueDeleverParams): ParsedBlueDelever {
   const {
     market: { chainId, marketParams },
     args: { leverageData, userAddress, quote, slippage },
@@ -285,46 +299,79 @@ export const blueDelever = (
     swapFeeRecipient: params.args.swapFeeRecipient,
   });
 
-  let transaction: { to: Address; value: bigint; data: Hex } = {
-    to: swap.taker,
+  const { loanToken, collateralToken, oracle, irm, lltv } = marketParams;
+  return {
+    chainId,
+    marketParams: { loanToken, collateralToken, oracle, irm, lltv },
+    onBehalf: userAddress,
+    maxCollateralToSell: limits.maxCollateralToSell,
+    minRepayAssets: limits.minRepayAssets,
+    maxLtv: limits.maxLtv,
+    deadline: limits.deadline,
+    swapMode: quote.mode,
+    swapData: swap.swapData,
+    bundle: swap.taker,
+    settler: swap.settler,
+    ...leverageActionSwapFee(swap),
+    oracleDeviation: { status: 'measured', ...limits.oracleDeviation },
+    block: {
+      number: leverageData.block.number,
+      timestamp: leverageData.block.timestamp,
+    },
+  };
+}
+
+/** @internal Encodes the bundle from the resolved delever recipe. */
+export function encodeBlueDelever(
+  params: ParsedBlueDelever,
+  metadata?: Metadata,
+): Readonly<Transaction<BlueDeleverAction>> {
+  const {
+    chainId,
+    marketParams,
+    swapData,
+    bundle,
+    onBehalf,
+    maxCollateralToSell,
+    minRepayAssets,
+    maxLtv,
+    deadline,
+    swapMode,
+    settler,
+    swapFee,
+    oracleDeviation,
+    block,
+  } = params;
+  const registered = getZeroExLeverageBundle(chainId);
+  if (!isAddressEqual(bundle, registered)) {
+    throw new ZeroExQuoteTakerMismatchError({ expected: registered, actual: bundle });
+  }
+  const transaction = {
+    to: bundle,
     value: 0n,
     data: encodeFunctionData({
       abi: zeroExLeverageBundlesV1Abi,
       functionName: 'zeroExLeverageBundlesV1Delever',
-      args: [
-        marketParams,
-        limits.maxCollateralToSell,
-        limits.minRepayAssets,
-        swap.swapData,
-        limits.maxLtv,
-        limits.deadline,
-      ],
+      args: [marketParams, maxCollateralToSell, minRepayAssets, swapData, maxLtv, deadline],
     }),
   };
-  if (params.metadata != null) {
-    transaction = addTransactionMetadata(transaction, params.metadata);
-  }
-
   return deepFreeze({
-    ...transaction,
+    ...(metadata == null ? transaction : addTransactionMetadata(transaction, metadata)),
     action: {
       type: 'blueDelever',
       args: {
-        market: marketParams.id,
-        onBehalf: userAddress,
-        maxCollateralToSell: limits.maxCollateralToSell,
-        minRepayAssets: limits.minRepayAssets,
-        maxLtv: limits.maxLtv,
-        deadline: limits.deadline,
-        swapMode: quote.mode,
-        settler: swap.settler,
-        ...leverageActionSwapFee(swap),
-        oracleDeviation: { status: 'measured', ...limits.oracleDeviation },
-        block: {
-          number: leverageData.block.number,
-          timestamp: leverageData.block.timestamp,
-        },
+        market: MarketUtils.getMarketId(marketParams),
+        onBehalf,
+        maxCollateralToSell,
+        minRepayAssets,
+        maxLtv,
+        deadline,
+        swapMode,
+        settler,
+        ...(swapFee !== undefined && { swapFee: structuredClone(swapFee) }),
+        oracleDeviation: structuredClone(oracleDeviation),
+        block: structuredClone(block),
       },
     },
   });
-};
+}

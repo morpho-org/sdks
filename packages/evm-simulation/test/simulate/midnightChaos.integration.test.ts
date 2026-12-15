@@ -136,7 +136,7 @@ async function buildMidnight(
     tx = midnightTakeLend({
       chainId: base.id,
       market,
-      target: { type: 'assets', assets: 1_000_000n, minUnits: 1n },
+      target: { type: 'assets', assets: 1_000_000n, minUnits: 900_000n },
       takeableOffers: [
         {
           units: 10_000_000n,
@@ -144,7 +144,7 @@ async function buildMidnight(
           ratifierData: item.ratifierData,
         },
       ],
-      maxContinuousFee: maxUint256,
+      maxContinuousFee: 0n,
       deadline: market.maturity,
     });
     await client.writeContract({

@@ -307,7 +307,7 @@ const fillCollateral = async ({
   tree,
   units,
   firstFill,
-  minSellerAssets = 1n,
+  minSellerAssets,
   expectedStatus = 'success',
 }: {
   client: Client;
@@ -369,7 +369,13 @@ const fillCollateral = async ({
       positionData,
       collateralPrices: [ORACLE_PRICE_SCALE],
       collateralSupplies: [{ collateralIndex: 0n, assets: collateralAssets }],
-      target: { type: 'units', units, minSellerAssets },
+      target: {
+        type: 'units',
+        units,
+        minSellerAssets:
+          minSellerAssets ??
+          (units * TickLib.tickToPrice(takeableOffers[0]!.offer.tick) * 9n) / (10n * MathLib.WAD),
+      },
       takeableOffers,
       deadline: timestamp + 600n,
     }),
@@ -401,7 +407,7 @@ const fillLend = async ({
   account,
   tree,
   units,
-  maxBuyerAssets = loanAssets,
+  maxBuyerAssets,
   expectedStatus = 'success',
 }: {
   client: Client;
@@ -434,9 +440,15 @@ const fillLend = async ({
     midnight.takeLend({
       marketData,
       accountAddress: account.address,
-      target: { type: 'units', units, maxBuyerAssets },
+      target: {
+        type: 'units',
+        units,
+        maxBuyerAssets:
+          maxBuyerAssets ??
+          (units * TickLib.tickToPrice(takeableOffers[0]!.offer.tick) * 11n) / (10n * MathLib.WAD),
+      },
       takeableOffers,
-      maxContinuousFee: maxUint256,
+      maxContinuousFee: 0n,
       deadline: timestamp + 600n,
     }),
   );

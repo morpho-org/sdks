@@ -160,7 +160,7 @@ test('complete lend construction owns the market, target, offers, defaults and p
   const raw = {
     accountAddress: midnightAddresses.taker,
     marketData: market,
-    target: { type: 'assets', assets: 10n, minUnits: 1n } as const,
+    target: { type: 'assets', assets: 10n, minUnits: 9n } as const,
     takeableOffers: [offer],
     maxContinuousFee: 0n,
     nativeAmount: 4n,

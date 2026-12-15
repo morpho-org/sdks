@@ -32,6 +32,7 @@ const exactInput = {
 const lever = {
   type: 'blueLever',
   marketId: MARKET_ID,
+  account: OWNER,
   inputs: { collateralAssets: 100n, loanAssets: 0n },
   zeroExQuote: exactOutput,
 };
@@ -74,6 +75,7 @@ describe('leverage operation limits', () => {
       leverage: {
         type: 'blueLever',
         marketId: MARKET_ID,
+        account: OWNER,
         inputs: { collateralAssets: 100n, loanAssets: 0n },
         zeroExQuote: exactOutput,
       },
@@ -99,6 +101,7 @@ describe('leverage operation limits', () => {
     const operation = {
       type: 'blueDelever',
       marketId: MARKET_ID,
+      account: OWNER,
       zeroExQuote: { ...exactOutput, sellToken: COLLATERAL, buyToken: LOAN },
     };
     const request = parse([operation]);
@@ -125,6 +128,7 @@ describe('leverage operation limits', () => {
       {
         type: 'blueDelever',
         marketId: MARKET_ID,
+        account: OWNER,
         zeroExQuote: { ...exactInput, swapFee },
       },
     ]) {
@@ -158,12 +162,29 @@ describe('leverage operation limits', () => {
     }
   });
 
-  test('behavior: parses a Delever and a Close with their quotes and no inputs', () => {
+  test('behavior: normalizes the account each operation was built for', () => {
+    const account = getAddress('0x000000000000000000000000000000000000ABcD');
     for (const operation of [
+      lever,
       { type: 'blueDelever', marketId: MARKET_ID, zeroExQuote: exactInput },
       {
         type: 'blueLeverageClose',
         marketId: MARKET_ID,
+        zeroExQuote: { ...exactOutput, sellToken: COLLATERAL, buyToken: LOAN },
+      },
+    ]) {
+      const { limits } = parse([{ ...operation, account: account.toLowerCase() }]);
+      expect(limits === 'none' ? undefined : limits.leverage?.account).toBe(account);
+    }
+  });
+
+  test('behavior: parses a Delever and a Close with their quotes and no inputs', () => {
+    for (const operation of [
+      { type: 'blueDelever', marketId: MARKET_ID, account: OWNER, zeroExQuote: exactInput },
+      {
+        type: 'blueLeverageClose',
+        marketId: MARKET_ID,
+        account: OWNER,
         zeroExQuote: { ...exactOutput, sellToken: COLLATERAL, buyToken: LOAN },
       },
     ]) {
@@ -183,13 +204,15 @@ describe('leverage operation limits', () => {
       [lever, lever],
       "limits.operations: a leverage operation must be the request's only operation",
     ],
-    ['an account', [{ ...lever, account: OWNER }], 'limits.operations[0]'],
+    ['an invalid account', [{ ...lever, account: '0x01' }], 'limits.operations[0].account'],
+    ['a receiver', [{ ...lever, receiver: OWNER }], 'limits.operations[0]'],
     [
       'inputs on a Delever',
       [
         {
           type: 'blueDelever',
           marketId: MARKET_ID,
+          account: OWNER,
           zeroExQuote: exactInput,
           inputs: {},
         },
@@ -218,6 +241,7 @@ describe('leverage operation limits', () => {
         {
           type: 'blueDelever',
           marketId: MARKET_ID,
+          account: OWNER,
           zeroExQuote: { ...exactInput, mode: 'exactBoth' },
         },
       ],

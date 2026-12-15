@@ -108,13 +108,13 @@ describe('midnightTakeWithdraw', () => {
       abi: midnightBundlesV2Abi,
       data: midnightTakeWithdraw({
         ...params,
-        target: { type: 'units', units: 1_100n, minSellerAssets: 1n },
+        target: { type: 'units', units: 1_100n, minSellerAssets: 984n },
       }).data,
     });
 
     expect(decoded.functionName).toBe('midnightBundlesV2SupplyCollateralAndSellWithUnitsTarget');
     // targetUnits, minSellerAssets, reduceOnly
-    expect(decoded.args.slice(1, 4)).toEqual([1_100n, 1n, true]);
+    expect(decoded.args.slice(1, 4)).toEqual([1_100n, 984n, true]);
   });
 
   test('behavior: encodes the referral fee', () => {

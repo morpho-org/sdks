@@ -44,6 +44,8 @@ import type { RecordedZeroExRoute } from '../../fixtures/zeroExRecordedRoutes.js
 import { zeroExLeverageBundlesV1Abi } from '../../../src/abis.js';
 import {
   blueLever,
+  buildTransactions,
+  encodeLeverageAuthorization,
   computeLeverageOracleDeviation,
   ExcessiveSlippageToleranceError,
   fetchZeroExQuote,
@@ -57,6 +59,9 @@ import {
   leverageDeadline,
   MAX_SLIPPAGE_TOLERANCE,
   morphoViemExtension,
+  parseTransactionPlan,
+  prepareBlueLever,
+  serializeTransactionPlan,
   type ZeroExQuote,
 } from '../../../src/index.js';
 import {
@@ -173,26 +178,37 @@ const prepareLever = async (
   assert(leverageData.market.price != null);
   const quote = await quoteFor(leverageDeadline(leverageData));
   const { timestamp: now } = await client.getBlock();
-  const leverWith = (
-    overrides: {
-      readonly slippage?: bigint;
-      readonly quote?: ZeroExQuote;
-      readonly collateralAssets?: bigint;
-      readonly loanAssets?: bigint;
-      readonly nativeAmount?: bigint;
-    } = {},
-  ) =>
-    market.lever({
-      userAddress: user,
-      leverageData,
-      quote,
-      slippage,
-      collateralAssets,
-      loanAssets: 0n,
-      now,
-      ...overrides,
-    });
-  return { quote, leverageData, leverWith };
+  const input = {
+    leverageData,
+    quote,
+    slippage,
+    collateralAssets,
+    loanAssets: 0n,
+    now,
+  };
+  type Overrides = Partial<
+    Pick<
+      Parameters<typeof market.lever>[0],
+      'slippage' | 'quote' | 'collateralAssets' | 'loanAssets' | 'nativeAmount'
+    >
+  >;
+  const leverWith = (overrides: Overrides = {}) =>
+    market.lever({ ...input, userAddress: user, ...overrides });
+  const restoreLever = async (overrides: Overrides = {}) =>
+    buildTransactions(
+      parseTransactionPlan(
+        serializeTransactionPlan(
+          await prepareBlueLever(client, {
+            ...input,
+            ...overrides,
+            chainId: client.chain.id,
+            account: user,
+            marketParams: params,
+          }),
+        ),
+      ),
+    );
+  return { quote, leverageData, leverWith, restoreLever };
 };
 
 /** The user's position, the user's and the bundle's loan-token and collateral-token balances. */
@@ -221,6 +237,25 @@ const readLeverState = async (client: AnvilTestClient, params = marketParams) =>
   };
 };
 
+const assertBundleCodeRead = async <T>(client: AnvilTestClient, run: () => Promise<T>) => {
+  const request = vi.spyOn(client, 'request');
+  try {
+    const result = await run();
+    const bundleReads = (
+      request.mock.calls as readonly (readonly [
+        { readonly method: string; readonly params?: unknown },
+      ])[]
+    ).filter(
+      ([{ method, params }]) =>
+        method === 'eth_getCode' && isAddressEqual((params as readonly [Address])[0], bundle),
+    );
+    expect(bundleReads.length).toBeGreaterThanOrEqual(1);
+    return result;
+  } finally {
+    request.mockRestore();
+  }
+};
+
 const leverRoundTrip = async (
   client: AnvilTestClient,
   options: {
@@ -228,9 +263,11 @@ const leverRoundTrip = async (
     readonly quoteFor: (deadline: bigint) => Promise<ZeroExQuote>;
     readonly vaultAddresses?: readonly Address[];
     readonly beforeSend?: () => Promise<void>;
+    readonly checkBundleCodeReads?: boolean;
+    readonly useEntity?: boolean;
   },
 ) => {
-  const { quote, leverWith } = await prepareLever(client, options);
+  const { quote, leverWith, restoreLever } = await prepareLever(client, options);
   const lever = leverWith();
   const tx = lever.buildTx();
   await options.beforeSend?.();
@@ -246,10 +283,46 @@ const leverRoundTrip = async (
       settler,
     });
   const routerBalancesBefore = await routerBalances();
-  const requirements = await lever.getRequirements();
-  const logs = await sendLever(client, { requirements, tx });
-
+  const requirements = options.checkBundleCodeReads
+    ? await assertBundleCodeRead(client, () => lever.getRequirements())
+    : await lever.getRequirements();
   const { blue } = getChainAddresses(client.chain.id);
+  const isAuthorized = () =>
+    client.readContract({
+      address: blue,
+      abi: blueAbi,
+      functionName: 'isAuthorized',
+      args: [user, tx.to],
+    });
+  const authorizedBefore = await isAuthorized();
+  const transactions = options.useEntity
+    ? [...requirements, tx]
+    : await (options.checkBundleCodeReads
+        ? assertBundleCodeRead(client, restoreLever)
+        : restoreLever());
+  const operationIndex = transactions.findIndex(({ action }) => action.type === 'blueLever');
+  const restoredTx = transactions[operationIndex];
+  expect(restoredTx).toEqual(tx);
+  assert(restoredTx != null);
+  const logs = await sendLever(client, {
+    requirements: transactions.slice(0, operationIndex),
+    tx: restoredTx,
+    cleanup: transactions.slice(operationIndex + 1),
+  });
+  if (!options.useEntity) {
+    expect(await isAuthorized()).toBe(authorizedBefore);
+    for (const approval of transactions) {
+      if (approval.action.type !== 'erc20Approval') continue;
+      expect(
+        await client.readContract({
+          address: approval.to,
+          abi: erc20Abi,
+          functionName: 'allowance',
+          args: [user, restoredTx.to],
+        }),
+      ).toBe(0n);
+    }
+  }
   const [, borrowShares, collateral] = await client.readContract({
     address: blue,
     abi: blueAbi,
@@ -541,19 +614,21 @@ const sendLever = async (
   {
     requirements,
     tx,
+    cleanup = [],
   }: {
     readonly requirements: readonly {
       readonly to: Address;
       readonly data: Hex;
     }[];
     readonly tx: { readonly to: Address; readonly data: Hex };
+    readonly cleanup?: readonly { readonly to: Address; readonly data: Hex }[];
   },
 ) => {
   const hashes = await sendInNextBlockAs(client, {
     from: user,
-    txs: [...requirements, tx],
+    txs: [...requirements, tx, ...cleanup],
   });
-  const hash = hashes.at(-1);
+  const hash = hashes[requirements.length];
   assert(hash != null);
   const receipt = await client.getTransactionReceipt({ hash });
   expect(receipt.to != null && isAddressEqual(receipt.to, bundleOn(client))).toBe(true);
@@ -967,6 +1042,23 @@ describe.sequential('MorphoBlue.lever round trip through 0x on Base and Ethereum
   );
 
   recordedTest(
+    'leaves pre-existing bundle authorization intact after executing the restored plan',
+    async ({ client }) => {
+      const fork = client as AnvilTestClient;
+      await leverRoundTrip(fork, {
+        quoteFor: recordedLeverQuote,
+        beforeSend: async () => {
+          await sendInNextBlockAs(fork, {
+            from: user,
+            txs: [encodeLeverageAuthorization({ chainId: base.id, isAuthorized: true })],
+          });
+        },
+      });
+    },
+    leverageRoundTripTimeout,
+  );
+
+  recordedTest(
     "deadline: the Settler permit deadline 0x writes from the request keeps the Lever valid one second before the bundle deadline, while 0x's default one makes Settler revert with SignatureExpired before it",
     async ({ client }) => {
       const anvilClient = client as AnvilTestClient;
@@ -1159,7 +1251,7 @@ describe.sequential('MorphoBlue.lever round trip through 0x on Base and Ethereum
     "behavior: a Lever funded partly with ETH wraps nativeAmount into WETH and pulls the rest of loanAssets from the user's WETH",
     async ({ client }) => {
       const anvilClient = client as AnvilTestClient;
-      const { quote, leverWith } = await prepareLever(anvilClient, {
+      const { quote, leverWith, restoreLever } = await prepareLever(anvilClient, {
         quoteFor: recordedLeverQuote,
       });
       const { wNative } = getChainAddresses(base.id);
@@ -1186,10 +1278,27 @@ describe.sequential('MorphoBlue.lever round trip through 0x on Base and Ethereum
       expect(before.user[0]).toBe(heldWNative);
       const ethBefore = await anvilClient.getBalance({ address: user });
 
+      const transactions = await restoreLever({ loanAssets, nativeAmount });
+      expect(transactions.find(({ action }) => action.type === 'blueLever')).toEqual(tx);
+      expect(
+        transactions.find(
+          ({ to, action }) => isAddressEqual(to, wNative) && action.type === 'erc20Approval',
+        )?.action,
+      ).toMatchObject({
+        args: { amount: loanAssets },
+      });
       await sendInNextBlockAs(anvilClient, {
         from: user,
-        txs: [...(await lever.getRequirements()), tx],
+        txs: transactions,
       });
+      expect(
+        await anvilClient.readContract({
+          address: wNative,
+          abi: erc20Abi,
+          functionName: 'allowance',
+          args: [user, bundle],
+        }),
+      ).toBe(0n);
 
       const after = await readLeverState(anvilClient);
       // The bundle pulled loanAssets: nativeAmount it wrapped from ETH, and only the rest from the WETH the user held.
@@ -1212,22 +1321,10 @@ describe.sequential('MorphoBlue.lever round trip through 0x on Base and Ethereum
       unshipZeroExLeverageBundle(base.id);
       try {
         expect(isShippedZeroExLeverageBundle(base.id, bundle)).toBe(false);
-        // Observes the RPC calls without changing them, to see the bundle's code read.
-        const request = vi.spyOn(anvilClient, 'request');
         const { requirements } = await leverRoundTrip(anvilClient, {
           quoteFor: recordedLeverQuote,
+          checkBundleCodeReads: true,
         });
-
-        expect(
-          (
-            request.mock.calls as readonly (readonly [
-              { readonly method: string; readonly params?: unknown },
-            ])[]
-          ).filter(
-            ([{ method, params }]) =>
-              method === 'eth_getCode' && isAddressEqual((params as readonly [Address])[0], bundle),
-          ),
-        ).toHaveLength(1);
 
         const approvals = requirements.filter(({ action }) => action.type === 'erc20Approval');
         expect(approvals.map(({ to }) => to)).toEqual([marketParams.collateralToken]);
@@ -1866,7 +1963,7 @@ describe.sequential('MorphoBlue.lever round trip through 0x on Base and Ethereum
       const anvilClient = client as AnvilTestClient;
       const { blue } = getChainAddresses(base.id);
       const attacker = getAddress('0x4444444444444444444444444444444444444444');
-      await leverRoundTrip(anvilClient, { quoteFor: recordedLeverQuote });
+      await leverRoundTrip(anvilClient, { quoteFor: recordedLeverQuote, useEntity: true });
       await anvilClient.deal({
         erc20: marketParams.collateralToken,
         account: user,

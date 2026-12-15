@@ -225,7 +225,7 @@ const openLoan = async (
       ),
       collateralPrices: [oraclePrice],
       collateralSupplies: [{ collateralIndex: 0n, assets: collateralAssets }],
-      target: { type: 'units', units: params.units, minSellerAssets: 1n },
+      target: { type: 'units', units: params.units, minSellerAssets: (params.units * 87n) / 100n },
       takeableOffers: offers,
       deadline: deadline(),
     }),
@@ -311,7 +311,7 @@ describeE2e(scenario, (it, { chainId }) => {
       output: ctx.midnight.takeWithdraw({
         accountAddress: A,
         marketData: await ctx.midnight.getMarketData(ctx.marketId),
-        target: { type: 'units', units, minSellerAssets: 1n },
+        target: { type: 'units', units, minSellerAssets: (units * 87n) / 100n },
         takeableOffers: getE2eTakeableOffers({ tree: cTree, units }),
         deadline: deadline(),
       }),
@@ -391,7 +391,7 @@ describeE2e(scenario, (it, { chainId }) => {
         takeableOffers: getE2eTakeableOffers({ tree: dTree, units }),
         repayEnabled: false,
         collateralWithdrawals: [{ collateralIndex: 0n, assets: maxUint256 }],
-        maxContinuousFee: maxUint256,
+        maxContinuousFee: 0n,
         deadline: deadline(),
       }),
     });
@@ -474,7 +474,7 @@ describeE2e(scenario, (it, { chainId }) => {
         marketData: await ctx.midnight.getMarketData(ctx.marketId),
         target: { type: 'units', units, maxBuyerAssets: units },
         takeableOffers: takeLendOffers,
-        maxContinuousFee: maxUint256,
+        maxContinuousFee: 0n,
         deadline: deadline(),
       });
     await execute(ctx, { account: C, output: await takeLend() });
@@ -523,7 +523,7 @@ describeE2e(scenario, (it, { chainId }) => {
           accountAddress: D,
         }),
         collateralPrices: [oraclePrice],
-        target: { type: 'units', units, minSellerAssets: 1n },
+        target: { type: 'units', units, minSellerAssets: (units * 87n) / 100n },
         takeableOffers: takeBorrowOffers,
         deadline: deadline(),
       });

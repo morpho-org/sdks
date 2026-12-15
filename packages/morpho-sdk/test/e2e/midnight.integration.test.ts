@@ -256,7 +256,7 @@ describeE2e(scenario, (test, { chainId }) => {
             ratifierData: ratifiedOffer.ratifierData,
           },
         ],
-        maxContinuousFee: maxUint256,
+        maxContinuousFee: 0n,
         deadline: Time.timestamp() + 600n,
       });
     await executeTake(client, {
@@ -350,7 +350,7 @@ describeE2e(scenario, (test, { chainId }) => {
           ratifierData: ratifiedOffer.ratifierData,
         },
       ],
-      maxContinuousFee: maxUint256,
+      maxContinuousFee: 0n,
       now,
       deadline: now + 600n,
     });
@@ -585,9 +585,9 @@ describeE2e(scenario, (test, { chainId }) => {
     const take = midnightEntity.takeLend({
       marketData,
       accountAddress: taker,
-      target: { type: 'assets', assets: takeAssets, minUnits: 1n },
+      target: { type: 'assets', assets: takeAssets, minUnits: (takeAssets * 91n) / 100n },
       takeableOffers,
-      maxContinuousFee: maxUint256,
+      maxContinuousFee: 0n,
       deadline: Time.timestamp() + 600n,
     });
     await sendRequirements(client, {
@@ -830,7 +830,7 @@ describeE2e(scenario, (test, { chainId }) => {
           tree: setterTree,
           units,
         }),
-        maxContinuousFee: maxUint256,
+        maxContinuousFee: 0n,
         deadline: Time.timestamp() + 600n,
       }),
     );
@@ -1319,7 +1319,7 @@ describeE2e(scenario, (test, { chainId }) => {
           ratifierData: sellOffer.ratifierData,
         },
       ],
-      maxContinuousFee: maxUint256,
+      maxContinuousFee: 0n,
       deadline: Time.timestamp() + 600n,
     });
     await executeTake(client, {

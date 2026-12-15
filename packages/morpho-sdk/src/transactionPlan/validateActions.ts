@@ -1,5 +1,6 @@
 import type { Step } from './types.js';
 
+import { validateSignaturelessZeroExAction } from './blue/zeroExLeverageAuthorization.js';
 import { UnsupportedTransactionPlanActionError } from './error.js';
 import { validateSignaturelessMidnightAction } from './midnight/authorization.js';
 
@@ -29,6 +30,11 @@ export function validateTransactionPlanActions(steps: readonly Step[]): void {
       actionType !== 'blueWithdraw' &&
       actionType !== 'blueWithdrawCollateral' &&
       actionType !== 'blueWithdrawBuyCallback' &&
+      actionType !== 'blueDelever' &&
+      actionType !== 'blueClose' &&
+      actionType !== 'blueLever' &&
+      actionType !== 'zeroExLeverageAuthorization' &&
+      actionType !== 'zeroExLeverageRevocation' &&
       actionType !== 'blueRepayWithdrawCollateral' &&
       actionType !== 'morphoAuthorization' &&
       actionType !== 'midnightAuthorization' &&
@@ -64,6 +70,15 @@ export function validateTransactionPlanActions(steps: readonly Step[]): void {
     if (actionType.startsWith('midnight')) {
       // Every Midnight step is signatureless: build and inspection reject the maps restore rejects.
       validateSignaturelessMidnightAction(step.action, `$.steps[${index}].action`);
+    }
+    if (
+      actionType === 'blueDelever' ||
+      actionType === 'blueClose' ||
+      actionType === 'blueLever' ||
+      actionType === 'zeroExLeverageAuthorization' ||
+      actionType === 'zeroExLeverageRevocation'
+    ) {
+      validateSignaturelessZeroExAction(step.action, `$.steps[${index}].action`);
     }
   }
 }

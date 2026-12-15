@@ -246,9 +246,9 @@ const lendCredit = async (params: {
   const output = entity(client).takeLend({
     marketData: market.marketData,
     accountAddress: account,
-    target: { type: 'units', units, maxBuyerAssets: units * 2n },
+    target: { type: 'units', units, maxBuyerAssets: (units * 109n) / 100n },
     takeableOffers: [takeableOffer],
-    maxContinuousFee: maxUint256,
+    maxContinuousFee: 0n,
     deadline: deadline(),
   });
   await sendRequirements(client, output);
@@ -340,7 +340,7 @@ const borrowPosition = async (params: {
     marketData: market.marketData,
     accountAddress: account,
     ...(await positionHealthParams({ client, market, account })),
-    target: { type: 'units', units, minSellerAssets: 1n },
+    target: { type: 'units', units, minSellerAssets: (units * 9n) / 10n },
     takeableOffers: [takeableOffer],
     deadline: deadline(),
   });
@@ -572,7 +572,7 @@ describe('Midnight receiver guard', () => {
         repayEnabled: true,
         collateralWithdrawals: [{ collateralIndex: 0n, assets: 1n }],
         collateralReceiver: midnightBundlesV2,
-        maxContinuousFee: maxUint256,
+        maxContinuousFee: 0n,
         deadline: deadline(),
       }),
     ).toThrow(
@@ -675,7 +675,7 @@ describe('Midnight receiver guard', () => {
           maxBuyerAssets: 2_000_000n,
         },
         takeableOffers: [takeableOffer],
-        maxContinuousFee: maxUint256,
+        maxContinuousFee: 0n,
         deadline: deadline(),
         referralFeePct: 10n ** 17n,
         referralFeeRecipient: midnightBundlesV2,

@@ -307,7 +307,7 @@ const setUp = async (
         ratifierData: item.ratifierData,
       },
     ],
-    maxContinuousFee: maxUint256,
+    maxContinuousFee: 0n,
     deadline: Time.timestamp() + 600n,
   });
   for (const requirement of await lend.getRequirements()) {
@@ -407,7 +407,7 @@ const createDebt = async (
     target: {
       type: 'units',
       units: fixture.lent + 100_000n,
-      minSellerAssets: 100_000n,
+      minSellerAssets: ((fixture.lent + 100_000n) * 9n) / 10n,
     },
     receiver: user,
     takeableOffers: offers,
@@ -631,7 +631,7 @@ describe.sequential('Midnight repay-withdraw limits — Base fork', () => {
     const laterBorrow = midnightTakeBorrow({
       chainId: base.id,
       market,
-      target: { type: 'units', units: 1_000n, minSellerAssets: 1n },
+      target: { type: 'units', units: 1_000n, minSellerAssets: 900n },
       receiver: OTHER,
       takeableOffers: offers,
       deadline: Time.timestamp() + 600n,
@@ -1013,7 +1013,7 @@ describe.sequential('Midnight take-repay-withdraw limits — Base fork', () => {
     const laterBorrow = midnightTakeBorrow({
       chainId: base.id,
       market,
-      target: { type: 'units', units: 1_000n, minSellerAssets: 1n },
+      target: { type: 'units', units: 1_000n, minSellerAssets: 900n },
       receiver: OTHER,
       takeableOffers: offers,
       deadline: Time.timestamp() + 600n,
@@ -1063,7 +1063,7 @@ describe.sequential('Midnight take-repay-withdraw limits — Base fork', () => {
       market,
       target: { type: 'units', units: remaining, maxBuyerAssets: remaining },
       takeableOffers: sellOffers,
-      maxContinuousFee: maxUint256,
+      maxContinuousFee: 0n,
       deadline: Time.timestamp() + 600n,
     });
     await client.sendTransaction({ ...drain, account: OTHER });
@@ -1140,7 +1140,7 @@ describe.sequential('Midnight take-repay-withdraw limits — Base fork', () => {
       market,
       target: { type: 'units', units: 1_000n, maxBuyerAssets: 1_000n },
       takeableOffers: sellOffers,
-      maxContinuousFee: maxUint256,
+      maxContinuousFee: 0n,
       deadline: Time.timestamp() + 600n,
     });
     const error = await simulateOrThrowFirst(configFor(client), {

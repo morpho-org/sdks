@@ -133,7 +133,7 @@ test.for([false, true])(
         accountAddress: account,
       }),
       collateralPrices: [10n ** 36n, 10n ** 36n],
-      target: { type: 'units', units: 10_000n, minSellerAssets: 1n },
+      target: { type: 'units', units: 10_000n, minSellerAssets: 9_000n },
       takeableOffers: [
         {
           units: 10_000n,

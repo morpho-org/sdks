@@ -1,4 +1,5 @@
 import { ChainId, ZERO_EX_SETTLER_REGISTRY_ADDRESS } from '@morpho-org/blue-sdk';
+import { LEVERAGE_EXIT_ORACLE_DEVIATION_WARNING } from '@morpho-org/morpho-sdk';
 import {
   blueOracleAbi,
   zeroExLeverageBundlesV1Abi,
@@ -168,7 +169,9 @@ const callTargets: Address[] = [];
 const readsRegistry = () =>
   callTargets.some((target) => isAddressEqual(target, ZERO_EX_SETTLER_REGISTRY_ADDRESS));
 
-/** Asserts the run simulated the bundle and reported exactly these Settler warnings. */
+/**
+ * Asserts the run simulated the bundle and reported exactly these Settler warnings and no other warning.
+ */
 const expectWarned = (
   report: Awaited<ReturnType<typeof simulateLever>>,
   expected: readonly {
@@ -193,6 +196,21 @@ const expectWarned = (
     ),
   ).toEqual(expected.map((warning) => ({ ...warning, txIdx: 0 })));
 };
+
+/**
+ * Drops the exit oracle deviation warning of a Delever or a Close, which the test oracle prices and its own tests
+ * assert. A Lever never emits it, so its report is returned unchanged.
+ */
+const withoutExitDeviation = (
+  entry: 'lever' | 'delever' | 'close',
+  report: Awaited<ReturnType<typeof simulateLever>>,
+): Awaited<ReturnType<typeof simulateLever>> =>
+  entry === 'lever'
+    ? report
+    : {
+        ...report,
+        warnings: report.warnings.filter(({ code }) => code !== 'LEVERAGE_EXIT_ORACLE_DEVIATION'),
+      };
 
 beforeAll(() => {
   registerTestZeroExLeverageBundle(base.id);
@@ -264,12 +282,15 @@ describe.sequential('simulate: 0x Settler check on a Base fork', () => {
       client,
     }) => {
       expectWarned(
-        await simulateEntry(client, {
+        withoutExitDeviation(
           entry,
-          swapData: encodeZeroExExec(ROGUE, {
-            settlerData: encodeZeroExSettlerExecute(),
+          await simulateEntry(client, {
+            entry,
+            swapData: encodeZeroExExec(ROGUE, {
+              settlerData: encodeZeroExSettlerExecute(),
+            }),
           }),
-        }),
+        ),
         [{ reason: 'notOfficial', operator: ROGUE, target: ROGUE }],
       );
     });
@@ -298,7 +319,7 @@ describe.sequential('simulate: 0x Settler check on a Base fork', () => {
     test(`behavior: warns malformedSwapData for ${label}, still reading the registry for retention`, async ({
       client,
     }) => {
-      expectWarned(await simulateEntry(client, { entry, swapData }), [
+      expectWarned(withoutExitDeviation(entry, await simulateEntry(client, { entry, swapData })), [
         { reason: 'malformedSwapData', operator: null, target: null },
       ]);
       expect(readsRegistry()).toBe(true);
@@ -372,28 +393,52 @@ describe.sequential('simulate: Lever oracle deviation on a Base fork', () => {
     expect(failures[0]).toBeInstanceOf(LeverageOraclePriceUnavailableError);
   });
 
-  test('behavior: a Delever and a Close that sell far below the oracle price are not blocked', async ({
+  test('behavior: a Delever and a Close that sell far below the oracle price are not blocked, and warn above 15%', async ({
     client,
   }) => {
     const settler = await readCurrentSettler(client);
-    for (const data of [
-      encodeFunctionData({
-        abi: zeroExLeverageBundlesV1Abi,
-        functionName: 'zeroExLeverageBundlesV1Delever',
-        args: [MARKET, COLLATERAL, 1n, swap(settler), 1n, 1n],
-      }),
-      encodeFunctionData({
-        abi: zeroExLeverageBundlesV1Abi,
-        functionName: 'zeroExLeverageBundlesV1Close',
-        args: [MARKET, COLLATERAL, 1n, swap(settler), 1n],
-      }),
-    ]) {
-      methods.length = 0;
-      callTargets.length = 0;
-      const report = await simulateCalldata(client, data);
-      expect(report.ok).toBe(true);
-      expect(methods).toContain('eth_simulateV1');
-      expect(callTargets.some((target) => isAddressEqual(target, MARKET.oracle))).toBe(false);
+    const oraclePrice = await readOraclePrice(client);
+    // USDC for `COLLATERAL` at 85% of the oracle price, rounded up: at most 15% below the oracle.
+    const atThreshold = (await swapInAt(client, 85n)) + 1n;
+    for (const operation of ['delever', 'close'] as const) {
+      for (const [minLoan, warns] of [
+        [atThreshold, false],
+        [await swapInAt(client, 84n), true],
+        [1n, true],
+      ] as const) {
+        methods.length = 0;
+        callTargets.length = 0;
+        const report = await simulateCalldata(
+          client,
+          operation === 'delever'
+            ? encodeFunctionData({
+                abi: zeroExLeverageBundlesV1Abi,
+                functionName: 'zeroExLeverageBundlesV1Delever',
+                args: [MARKET, COLLATERAL, minLoan, swap(settler), 1n, 1n],
+              })
+            : encodeFunctionData({
+                abi: zeroExLeverageBundlesV1Abi,
+                functionName: 'zeroExLeverageBundlesV1Close',
+                args: [MARKET, COLLATERAL, minLoan, swap(settler), 1n],
+              }),
+        );
+        expect(report.ok).toBe(true);
+        expect(methods).toContain('eth_simulateV1');
+        expect(callTargets.some((target) => isAddressEqual(target, MARKET.oracle))).toBe(true);
+        expect(report.warnings).toMatchObject(
+          warns
+            ? [
+                {
+                  code: 'LEVERAGE_EXIT_ORACLE_DEVIATION',
+                  operation,
+                  txIdx: 0,
+                  oraclePrice,
+                  threshold: LEVERAGE_EXIT_ORACLE_DEVIATION_WARNING,
+                },
+              ]
+            : [],
+        );
+      }
     }
   });
 });

@@ -13,12 +13,15 @@ import {
   ExpiredDeadlineError,
   type MidnightBuyTarget,
   MidnightContinuousFeeAboveMaxError,
+  MidnightContinuousFeeCeilingTooLooseError,
   MidnightRepayExceedsDebtError,
   type MidnightSellTarget,
   MidnightTakeableOffersNotFillableError,
   MidnightTakeTargetUnreachableError,
 } from '../types/index.js';
+import { MIDNIGHT_MAX_TAKE_SLIPPAGE } from './constant.js';
 import { grossFromNetAssets } from './referralFee.js';
+import { validateMidnightTakeBound } from './validateMidnightTakeBound.js';
 
 /** Takeable-offer fields the check reads, so helpers stay independent of the actions layer. */
 type TakeableOfferLike = {
@@ -143,12 +146,18 @@ export type MidnightTakeFeasibilityParams<T extends TakeableOfferLike = Takeable
  * @throws {ExpiredDeadlineError} when `deadline` is not after `now`.
  * @throws {MidnightContinuousFeeAboveMaxError} when a buy's `maxContinuousFee` is below the market
  *   continuous fee.
+ * @throws {MidnightContinuousFeeCeilingTooLooseError} when a buy's `maxContinuousFee` exceeds the
+ *   market continuous fee by more than `MIDNIGHT_MAX_TAKE_SLIPPAGE`.
  * @throws {MidnightRepayExceedsDebtError} when a reduce-only repay target exceeds `debt`.
  * @throws {MidnightTakeableOffersNotFillableError} when every offer is dead and the flow has no
  *   fallback, or every offer would abort the bundle.
  * @throws {MidnightTakeTargetUnreachableError} when the live offers plus the fallback cannot hold
  *   the target's units or a buy assets target's `minUnits`, or a buy units target's
  *   `maxBuyerAssets` is below its minimum cost.
+ * @throws {MidnightTakeBoundTooLooseError} when the target's slippage bound is more than
+ *   `MIDNIGHT_MAX_TAKE_SLIPPAGE` looser than the outcome at the best price among the supplied
+ *   offers that can still fill, using the largest settlement fee up to `deadline` and the snapshot debt for a
+ *   whole-debt repay.
  * @internal
  */
 export const validateMidnightTakeFeasibility = <T extends TakeableOfferLike>(
@@ -211,6 +220,29 @@ export const validateMidnightTakeFeasibility = <T extends TakeableOfferLike>(
 
   // Capacity errors precede the buyer's maximum-pull bound.
   assertBuyerAssetCapacity(params, { requiredUnits, minBuyerPrice });
+  // Validation only; the raw builder repeats this without the market's settlement fee, the debt or
+  // the offers' liveness.
+  const deadIndexes = new Set(dead.map(({ index }) => index));
+  const liveOffers = params.takeableOffers.filter((_, index) => !deadIndexes.has(index));
+  validateMidnightTakeBound(
+    params.side === 'buy'
+      ? {
+          side: 'buy',
+          target: params.target,
+          takeableOffers: liveOffers,
+          referralFeePct: params.referralFeePct,
+          settlementFee: maxFee,
+          repayEnabled: params.fallbackUnits > 0n,
+          debt: params.debt,
+        }
+      : {
+          side: 'sell',
+          target: params.target,
+          takeableOffers: liveOffers,
+          referralFeePct: params.referralFeePct,
+          settlementFee: maxFee,
+        },
+  );
 
   return removed.size === 0
     ? params.takeableOffers
@@ -252,6 +284,15 @@ function assertMidnightBuyBounds(params: MidnightTakeFeasibilityParams, marketFe
     throw new MidnightContinuousFeeAboveMaxError({
       maxContinuousFee: params.maxContinuousFee,
       continuousFee: marketFee,
+    });
+  }
+  const maxFeeCeiling =
+    marketFee + MathLib.mulDivDown(marketFee, MIDNIGHT_MAX_TAKE_SLIPPAGE, MathLib.WAD);
+  if (params.maxContinuousFee > maxFeeCeiling) {
+    throw new MidnightContinuousFeeCeilingTooLooseError({
+      maxContinuousFee: params.maxContinuousFee,
+      continuousFee: marketFee,
+      limit: maxFeeCeiling,
     });
   }
   const { debt, target: buyTarget } = params;

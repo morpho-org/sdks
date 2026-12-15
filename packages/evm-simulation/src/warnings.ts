@@ -72,6 +72,28 @@ export type SimulationWarning = {
       readonly target: Address | null;
     }
   | {
+      readonly code: 'LEVERAGE_EXIT_ORACLE_DEVIATION';
+      /** The ZeroExLeverageBundlesV1 exit the warning is about. The warning never blocks the run itself. */
+      readonly operation: 'delever' | 'close';
+      readonly txIdx: number;
+      /** Oracle of the exit's market, or `null` when the exit's arguments do not decode. */
+      readonly oracle: Address | null;
+      /**
+       * Worst signed swap price, loan token per collateral token scaled by `ORACLE_PRICE_SCALE` and rounded down, or
+       * `null` when the deviation cannot be computed.
+       */
+      readonly worstPrice: bigint | null;
+      /** Oracle `price()` at the simulation block, or `null` when the deviation cannot be computed. */
+      readonly oraclePrice: bigint | null;
+      /**
+       * How far the worst price is below the oracle price, WAD-scaled and rounded up, or `null` when it cannot be
+       * computed: the arguments do not decode, no collateral is sold, or the oracle gives no price or a zero price.
+       */
+      readonly deviation: bigint | null;
+      /** morpho-sdk's `LEVERAGE_EXIT_ORACLE_DEVIATION_WARNING` (15%, WAD-scaled), the deviation above which the warning is added. */
+      readonly threshold: bigint;
+    }
+  | {
       readonly code: 'WRAPPED_NATIVE_MIRROR_DETECTED';
       readonly token: Address;
       readonly kind: 'mint' | 'burn';

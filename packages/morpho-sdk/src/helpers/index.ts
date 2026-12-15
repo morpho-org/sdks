@@ -10,6 +10,7 @@ export {
   DEFAULT_WITHDRAWAL_TARGET_UTILIZATION,
   LEVERAGE_CLOSE_INTEREST_BUFFER_FACTOR,
   LEVERAGE_DEADLINE_WINDOW,
+  LEVERAGE_EXIT_ORACLE_DEVIATION_WARNING,
   LEVERAGE_MAX_EXECUTION_LOSS,
   LEVERAGE_MAX_ORACLE_DEVIATION,
   LEVERAGE_MAX_REALLOCATION_PENALTY,
@@ -18,6 +19,7 @@ export {
   MAX_REALLOCATION_PENALTY,
   MAX_SLIPPAGE_TOLERANCE,
   MAX_TOKEN_APPROVALS,
+  MIDNIGHT_MAX_TAKE_SLIPPAGE,
   MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY,
   MIDNIGHT_TAKE_MAX_DEADLINE_SECONDS,
   MIN_DEAD_SHARES,
@@ -37,6 +39,11 @@ export {
   validateLeverageReallocations,
 } from './leverage/reallocations.js';
 export { getExecutionMaxLtv, getSafeLtv } from './ltv.js';
+export {
+  MIDNIGHT_MAX_SETTLEMENT_FEE,
+  type MidnightTakeBoundParams,
+  validateMidnightTakeBound,
+} from './validateMidnightTakeBound.js';
 export { addTransactionMetadata } from './metadata.js';
 export {
   type PreviewVaultV2ForceWithdrawParams,

@@ -7,6 +7,9 @@ import {
   validateMorphoAuthorizationPlanRequest,
 } from './blue/authorization.js';
 import { validateBorrowPlanAction } from './blue/borrow.js';
+import { validateBlueClosePlanAction } from './blue/close.js';
+import { validateBlueDeleverPlanAction } from './blue/delever.js';
+import { validateBlueLeverPlanAction } from './blue/lever.js';
 import { validateRefinancePlanAction } from './blue/refinance.js';
 import { validateBlueRepayPlanAction } from './blue/repay.js';
 import { validateRepayWithdrawCollateralPlanAction } from './blue/repayWithdrawCollateral.js';
@@ -16,6 +19,7 @@ import { validateSupplyCollateralBorrowPlanAction } from './blue/supplyCollatera
 import { validateBlueWithdrawPlanAction } from './blue/withdraw.js';
 import { validateBlueWithdrawBuyCallbackPlanAction } from './blue/withdrawBuyCallback.js';
 import { validateBlueWithdrawCollateralPlanAction } from './blue/withdrawCollateral.js';
+import { validateZeroExLeverageAuthorizationAction } from './blue/zeroExLeverageAuthorization.js';
 import { validateDepositPlanAction } from './deposit.js';
 import { InvalidTransactionPlanError, TransactionPlanSignatureMismatchError } from './error.js';
 import { validateSignaturelessMidnightAction } from './midnight/authorization.js';
@@ -60,6 +64,11 @@ const actionValidators = {
   blueWithdraw: validateBlueWithdrawPlanAction,
   blueWithdrawCollateral: validateBlueWithdrawCollateralPlanAction,
   blueWithdrawBuyCallback: validateBlueWithdrawBuyCallbackPlanAction,
+  blueClose: validateBlueClosePlanAction,
+  blueLever: validateBlueLeverPlanAction,
+  blueDelever: validateBlueDeleverPlanAction,
+  zeroExLeverageAuthorization: validateZeroExLeverageAuthorizationAction,
+  zeroExLeverageRevocation: validateZeroExLeverageAuthorizationAction,
   blueRepayWithdrawCollateral: validateRepayWithdrawCollateralPlanAction,
   blueRefinance: validateRefinancePlanAction,
   erc20Approval: validateApprovalPlanAction,
@@ -131,7 +140,9 @@ export function serializeTransactionPlan(plan: TransactionPlan): string {
  * Building can still fail: other deployment lookups, such as the Midnight bundle address of other
  * actions, run only in `buildTransactions`. No clock or RPC is used:
  * current expiry, live state and other action-layer business constraints are not checked. Stored
- * signatures are recovered offline.
+ * signatures are recovered offline. ZeroEx leverage steps are validated structurally. Building checks
+ * the stored bundle of a ZeroEx leverage operation or grant against the registry; a revoke always
+ * targets the stored bundle without that check, so it can clear a grant after the registry changes.
  * Permits bind owner, token, spender, value, nonce, deadline and chain; Morpho authorizations bind
  * owner, authorized address, nonce, deadline and chain, not operation amounts, markets or referral fees/recipients.
  * Parsing does not prove authenticity or intent for unsigned fields;

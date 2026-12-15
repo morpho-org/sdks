@@ -1,5 +1,13 @@
 # @morpho-org/morpho-ts
 
+## 4.9.0
+
+### Minor Changes
+
+- Register the deployed Vault V2 `BluePublicAllocator` (`vaultV2BluePublicAllocator`) address (`0xa16924af245cbB51d88f92faD5255f7Ac725a0Ca`) and deployment block (`30_035_733n`) on TAC (chain ID 239) from `morpho-org/deployments` (`c5753ea`).
+
+  When upgrading, remove any custom `registerCustomAddresses` entry for `vaultV2BluePublicAllocator` (including its deployment block) on TAC and use the shipped value instead; registering a different address or block now throws `RegistryValueAlreadyRegisteredError` and rejects the registration call.
+
 ## 4.8.0
 
 ### Minor Changes

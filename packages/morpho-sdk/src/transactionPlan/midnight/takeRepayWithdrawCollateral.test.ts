@@ -79,7 +79,7 @@ function parameters(loanToken = midnightMarket.loanToken) {
     ),
     collateralPrices: [ORACLE_PRICE_SCALE],
     takeableOffers: [midnightApiTake({ market, tick: MAX_TICK })],
-    target: { type: 'units', units: 40n, maxBuyerAssets: 50n },
+    target: { type: 'units', units: 40n, maxBuyerAssets: 44n },
     repayEnabled: false,
     maxContinuousFee: 0n,
     now: 1_000n,
@@ -163,13 +163,13 @@ test.for([{ role: 'midnightBundlesV2' as const }, { role: 'midnight' as const }]
 
 test.for([
   {
-    allowance: 49n,
+    allowance: 43n,
     authorized: false,
     steps: ['erc20Approval', 'midnightAuthorization'],
   },
-  { allowance: 50n, authorized: false, steps: ['midnightAuthorization'] },
-  { allowance: 49n, authorized: true, steps: ['erc20Approval'] },
-  { allowance: 50n, authorized: true, steps: [] },
+  { allowance: 44n, authorized: false, steps: ['midnightAuthorization'] },
+  { allowance: 43n, authorized: true, steps: ['erc20Approval'] },
+  { allowance: 44n, authorized: true, steps: [] },
 ])(
   '[INV-06] requires allowance for the full wrapped-native pull ($allowance, authorized: $authorized)',
   async ({ allowance, authorized, steps }) => {
@@ -196,7 +196,7 @@ test.for([
       'midnightTakeRepayWithdrawCollateral',
     ]);
     expect(plan.steps.find(({ action }) => action.type === 'erc20Approval')?.action.inputs).toEqual(
-      allowance < 50n
+      allowance < 44n
         ? expect.objectContaining({
             token: wNative,
             spender: bundle,
@@ -317,7 +317,7 @@ test('stores only the fills that cannot revert the whole bundle', async () => {
   const { marketData } = parameters();
   const market = marketData.params;
   const live = midnightApiTake({ market, tick: MAX_TICK });
-  const target = { type: 'assets', assets: 50n, minUnits: 40n } as const;
+  const target = { type: 'assets', assets: 50n, minUnits: 45n } as const;
   const plan = await prepareMidnightTakeRepayWithdrawCollateral(handle.client, {
     ...parameters(),
     takeableOffers: [midnightApiTake({ market, tick: MAX_TICK + 1n }), live],
@@ -512,7 +512,7 @@ test.for([
   { name: 'units', target: undefined },
   {
     name: 'assets',
-    target: { type: 'assets', assets: 50n, minUnits: 40n } as const,
+    target: { type: 'assets', assets: 44n, minUnits: 40n } as const,
   },
 ])(
   '[INV-03] rejects a $name-target withdrawal that leaves debt between buffered and raw LLTV',

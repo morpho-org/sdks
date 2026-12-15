@@ -239,6 +239,7 @@ describe('addressesRegistry', () => {
     [ChainId.RobinhoodMainnet, ['0xCe5c1aFa115fF8b1D6913509bfc79D9AE08CC857', 38318973n]],
     [ChainId.ArcMainnet, ['0x4c2ff4D792d0a03A0e461e4B9B00Bc812A0147C2', 20_322_353n]],
     [ChainId.XLayerMainnet, ['0x1b7C60330E3aFe5bA876F518Ff14316EA497f683', 73_110_387n]],
+    [ChainId.TacMainnet, ['0xa16924af245cbB51d88f92faD5255f7Ac725a0Ca', 30_035_733n]],
   ] as const)(
     'behavior: exposes BluePublicAllocator on chain %i',
     (chainId, [vaultV2BluePublicAllocator, deploymentBlock]) => {

@@ -15,6 +15,10 @@ import {
 } from '../../helpers/validateMidnightBounds.js';
 import { validateMidnightMarket } from '../../helpers/validateMidnightMarket.js';
 import { validateMidnightReceiver } from '../../helpers/validateMidnightReceiver.js';
+import {
+  MIDNIGHT_MAX_SETTLEMENT_FEE,
+  validateMidnightTakeBound,
+} from '../../helpers/validateMidnightTakeBound.js';
 import { validatePositiveInput } from '../../helpers/validatePositiveInput.js';
 import { validateTakeableOffers } from '../../helpers/validateTakeableOffers.js';
 import {
@@ -64,7 +68,8 @@ export interface MidnightTakeLendParams extends MidnightReferralFeeParams {
  * @param params.takeableOffers - ABI-ready borrow-side offers returned by the Midnight API.
  * @param params.maxContinuousFee - Largest market continuous fee accepted, in the unit of the market's
  *   onchain `continuousFee` (`Market.continuousFee`): a WAD-scaled per-second rate, so `317097919n`
- *   is about 1% per year. The take reverts if the market fee is higher. Pass `maxUint256` for no cap.
+ *   is about 1% per year. The take reverts if the market fee is higher.
+ *   Pass the market's current fee; a looser value only protects up to the protocol maximum.
  * @param params.deadline - Bounded bundle execution deadline as a Unix timestamp in seconds. Not checked against the clock; validate freshness before building.
  * @param params.referralFeePct - Optional WAD-scaled referral fee paid out of the pulled assets.
  * @param params.referralFeeRecipient - Referral fee recipient; required with a positive fee.
@@ -88,6 +93,7 @@ export interface MidnightTakeLendParams extends MidnightReferralFeeParams {
  *   `target.maxBuyerAssets` exceeds `uint128` (an SDK cap: the bundle accepts `uint256`, but a
  *   higher ceiling gives no slippage protection); when `maxContinuousFee` or `deadline` exceeds
  *   `uint256`; or when `nativeAmount` exceeds the maximum wNative amount this call can pull.
+ * @throws {MidnightTakeBoundTooLooseError} when the target's slippage bound is more than 10% looser than the outcome at the best price among the supplied offers.
  * @throws {UnboundedMidnightTakeInputError} when `target.units`, `target.maxBuyerAssets` or
  *   `deadline` is `maxUint256`.
  * @throws {MidnightContractReceiverError} when `referralFeeRecipient` is a Midnight protocol
@@ -101,18 +107,20 @@ export interface MidnightTakeLendParams extends MidnightReferralFeeParams {
  * import { midnightTakeLend } from "@morpho-org/morpho-sdk";
  * import type { MidnightApiQuoteResult } from "@morpho-org/morpho-sdk/midnight-api";
  * import type { Market } from "@morpho-org/morpho-sdk/midnight/entities";
- * import { createPublicClient, http, maxUint256 } from "viem";
+ * import { createPublicClient, http } from "viem";
  * import { base } from "viem/chains";
  *
  * declare const marketData: Market;
  * declare const quote: MidnightApiQuoteResult;
+ * // Units the quote expects for these assets.
+ * declare const expectedUnits: bigint;
  * const client = createPublicClient({ chain: base, transport: http() });
  * const tx = midnightTakeLend({
  *   chainId: 8453,
  *   market: marketData.params,
- *   target: { type: "assets", assets: 1_000_000n, minUnits: 900_000n },
+ *   target: { type: "assets", assets: 1_000_000n, minUnits: (expectedUnits * 99n) / 100n },
  *   takeableOffers: quote.data.takeableOffers,
- *   maxContinuousFee: maxUint256,
+ *   maxContinuousFee: BigInt(marketData.continuousFee),
  *   deadline: (await client.getBlock()).timestamp + 600n,
  * });
  * ```
@@ -198,6 +206,15 @@ export const parseMidnightTakeLend = (params: MidnightTakeLendParams): ParsedMid
       receiver: referralFeeRecipient,
     });
   }
+  // Validation only; rejects a bound that gives no protection against the supplied offers.
+  validateMidnightTakeBound({
+    side: 'buy',
+    target,
+    takeableOffers,
+    referralFeePct,
+    repayEnabled: false,
+    settlementFee: MIDNIGHT_MAX_SETTLEMENT_FEE,
+  });
   const marketStruct = MarketUtils.toStruct(market);
   const nativeFunding = parseMidnightNativeFunding({
     chainId: params.chainId,

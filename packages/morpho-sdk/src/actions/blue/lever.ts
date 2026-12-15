@@ -1,7 +1,6 @@
-import type { MarketParams } from '@morpho-org/blue-sdk';
-
+import { type InputMarketParams, type MarketParams, MarketUtils } from '@morpho-org/blue-sdk';
 import { deepFreeze } from '@morpho-org/morpho-ts';
-import { type Address, encodeFunctionData } from 'viem';
+import { type Address, encodeFunctionData, type Hex, isAddressEqual } from 'viem';
 
 import { zeroExLeverageBundlesV1Abi } from '../../abis.js';
 import { MAX_REALLOCATION_PENALTY } from '../../helpers/constant.js';
@@ -33,8 +32,9 @@ import {
   type VaultV2BlueReallocation,
   type ZeroExQuote,
   ZeroExQuoteRequiredError,
+  ZeroExQuoteTakerMismatchError,
 } from '../../types/index.js';
-import { parseBlueAllocations } from './common.js';
+import { type BlueAllocations, parseBlueAllocations } from './common.js';
 import {
   validateLeverageIntentAmount,
   validateLeverageQuoteSlippage,
@@ -104,6 +104,16 @@ export interface BlueLeverParams {
   /** Optional transaction metadata suffix. */
   readonly metadata?: Metadata;
 }
+
+/** @internal Data-only validated arguments for Lever. */
+export type ParsedBlueLever = Omit<BlueLeverAction['args'], 'market' | 'reallocations'> & {
+  readonly chainId: number;
+  readonly marketParams: Readonly<InputMarketParams>;
+  readonly bundle: Address;
+  readonly swapData: Hex;
+  readonly nativeAmount: bigint;
+  readonly allocations: BlueAllocations['publicAllocations'];
+};
 
 // Refuses a reallocation leg whose `assets` or `penalty` is not a bigint.
 function assertReallocationAmounts(
@@ -269,7 +279,11 @@ function assertReallocationAmounts(
  * // tx.to is the registered ZeroExLeverageBundlesV1; tx.action.args.maxBorrowAssets is the borrow.
  * ```
  */
-export const blueLever = (params: BlueLeverParams): Readonly<Transaction<BlueLeverAction>> => {
+export const blueLever = (params: BlueLeverParams): Readonly<Transaction<BlueLeverAction>> =>
+  encodeBlueLever(parseBlueLever(params), params.metadata);
+
+/** @internal Validates the quote, bounds, and resolved allocations. */
+export function parseBlueLever(params: BlueLeverParams): ParsedBlueLever {
   const {
     market: { chainId, marketParams },
     args: { userAddress, leverageData, quote, slippage, collateralAssets, loanAssets },
@@ -344,54 +358,79 @@ export const blueLever = (params: BlueLeverParams): Readonly<Transaction<BlueLev
     deadline: limits.deadline,
   });
 
+  return {
+    chainId,
+    marketParams: parseBlueMarket(marketParams),
+    onBehalf: userAddress,
+    bundle,
+    collateralAssets,
+    loanAssets,
+    minCollateralToBuy: limits.minCollateralToBuy,
+    maxBorrowAssets: limits.maxBorrowAssets,
+    maxSwapIn: limits.maxSwapIn,
+    maxLtv: limits.maxLtv,
+    allocations: reallocations,
+    penaltyAssets: limits.penaltyAssets,
+    nativeAmount: nativeFunding.value,
+    swapData: swap.swapData,
+    settler: swap.settler,
+    ...leverageActionSwapFee(swap),
+    oracleDeviation: { status: 'measured', ...limits.oracleDeviation },
+    deadline: limits.deadline,
+    block: {
+      number: leverageData.block.number,
+      timestamp: leverageData.block.timestamp,
+    },
+  };
+}
+
+/** @internal Encodes the validated Lever recipe without the leverage snapshot or quote. */
+export function encodeBlueLever(
+  params: ParsedBlueLever,
+  metadata?: Metadata,
+): Readonly<Transaction<BlueLeverAction>> {
+  const { chainId, bundle, swapData, marketParams, allocations, nativeAmount, ...args } = params;
+  const registered = getZeroExLeverageBundle(chainId);
+  if (!isAddressEqual(bundle, registered)) {
+    throw new ZeroExQuoteTakerMismatchError({ expected: registered, actual: bundle });
+  }
+  const { wrappedNative, value } = validateLeverNativeAmount({
+    chainId,
+    marketParams,
+    ...args,
+    nativeAmount,
+  });
   const transaction = {
     to: bundle,
-    value: nativeFunding.value,
+    value,
     data: encodeFunctionData({
       abi: zeroExLeverageBundlesV1Abi,
       functionName: 'zeroExLeverageBundlesV1Lever',
       args: [
         marketParams,
-        collateralAssets,
-        loanAssets,
-        limits.minCollateralToBuy,
-        limits.maxBorrowAssets,
-        swap.swapData,
-        limits.maxLtv,
-        reallocations,
-        limits.penaltyAssets,
-        limits.deadline,
-        nativeFunding.wrappedNative,
+        args.collateralAssets,
+        args.loanAssets,
+        args.minCollateralToBuy,
+        args.maxBorrowAssets,
+        swapData,
+        args.maxLtv,
+        allocations,
+        args.penaltyAssets,
+        args.deadline,
+        wrappedNative,
       ],
     }),
   };
 
   return deepFreeze({
-    ...(params.metadata == null
-      ? transaction
-      : addTransactionMetadata(transaction, params.metadata)),
+    ...(metadata == null ? transaction : addTransactionMetadata(transaction, metadata)),
     action: {
       type: 'blueLever',
       args: {
-        market: marketParams.id,
-        onBehalf: userAddress,
-        collateralAssets,
-        loanAssets,
-        minCollateralToBuy: limits.minCollateralToBuy,
-        maxBorrowAssets: limits.maxBorrowAssets,
-        maxSwapIn: limits.maxSwapIn,
-        maxLtv: limits.maxLtv,
-        reallocations: reallocations.length,
-        penaltyAssets: limits.penaltyAssets,
-        settler: swap.settler,
-        ...leverageActionSwapFee(swap),
-        oracleDeviation: { status: 'measured', ...limits.oracleDeviation },
-        deadline: limits.deadline,
-        block: {
-          number: leverageData.block.number,
-          timestamp: leverageData.block.timestamp,
-        },
+        ...structuredClone(args),
+        market: MarketUtils.getMarketId(marketParams),
+        reallocations: allocations.length,
       },
     },
   });
-};
+}

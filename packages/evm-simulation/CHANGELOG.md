@@ -1,5 +1,26 @@
 # @morpho-org/evm-simulation
 
+## 9.7.0
+
+### Minor Changes
+
+- `simulate()` adds a non-blocking `LEVERAGE_EXIT_ORACLE_DEVIATION` warning to `report.warnings` for a ZeroExLeverageBundlesV1 Delever or Close, called directly on the registered bundle, whose signed worst swap price is more than 15% below its market oracle price at the simulation block, or cannot be compared with it. The exit still simulates and the warning leaves `ok` unchanged, but an oracle read that fails in transport ends the run with `ok: false` and `RpcTransportError` before execution, like every other simulation read; a signing service that rejects every warning now refuses such an exit. `morpho-sdk` exports the threshold as `LEVERAGE_EXIT_ORACLE_DEVIATION_WARNING`. The simulation reads one more oracle `price()` per distinct market oracle of a direct Delever or Close.
+- **Breaking change in this minor release:** Explicit `blueLever`, `blueDelever` and `blueLeverageClose` simulation limits require `account`. Update the package and the limit objects together: previous releases rejected this field. Pass the SDK builder's `userAddress` as `account` and the immediate bundle caller as the simulated `from`. A missing or invalid address fails with `SimulationValidationError`; a different address fails before execution with `LeverageOperationMismatchError` and `reason: "account"`.
+- Refuse a Midnight take whose slippage bound gives no real protection. The MidnightBundlesV2 take builders, the unaudited MidnightAdapterBundlesV1 buy and sell builders, the Midnight entity take methods and the TransactionPlan take preparers now throw `MidnightTakeBoundTooLooseError` when `minUnits`, `minSellerAssets`, `maxBuyerAssets` or `maxUnits` is more than `MIDNIGHT_MAX_TAKE_SLIPPAGE` (10%) looser than the outcome at the best price among the supplied offers. The entity methods and preparers also throw `MidnightContinuousFeeCeilingTooLooseError` when a buy's `maxContinuousFee` is more than 10% above the market's continuous fee, so `maxUint256` is no longer accepted there: pass `BigInt(marketData.continuousFee)`. Export `validateMidnightTakeBound` and `MIDNIGHT_MAX_SETTLEMENT_FEE`. `simulate()` fails a direct MidnightBundlesV2 take whose signed bound breaks the same rule with `MidnightTakeBoundTooLooseSimulationError` (`MIDNIGHT_TAKE_BOUND_TOO_LOOSE`).
+
+### Patch Changes
+
+- Report deposit and withdraw capacity for Vault V2 fee wrappers, whose `MorphoVaultV1Adapter` wraps another Vault V2.
+
+  - `blue-sdk`: `AccrualVaultV2MorphoVaultV1Adapter` takes an optional fourth constructor argument and exposes it as `accrualVaultV2`, the wrapped Vault V2's capacity state. When it is set, the adapter's `maxDeposit` and `maxWithdraw` delegate to that vault (its idle assets, liquidity adapter and allocation caps) instead of returning zero, and `accrueInterest` accrues it to the requested timestamp. Until the adapter is accrued, withdraw capacity values the shares at the onchain redeemable value in `underlyingVaultV2Assets`; after `accrueInterest`, at the projected wrapped vault. Valuation still uses `underlyingVaultV2Assets`. Without it, capacity stays zero as before.
+  - `blue-sdk-viem`: `fetchAccrualVaultV2` reads the Vault V2 wrapped by the liquidity adapter at the same block, in both the deployless and the direct-read paths, so `AccrualVaultV2.maxDeposit` and `maxWithdraw` reflect the wrapped vault's capacity. It reads one level only. A wrapped vault whose read reverts, with an unsupported adapter, with a legacy `MorphoMarketV1Adapter` liquidity adapter, or with a send or receive gate that blocks or reverts for the wrapper's adapter, keeps the earlier zero capacity instead of failing the read, and so does a `pending` read. `safe`, `finalized` and `earliest` tags are now resolved to one block number on the direct-read path and for fee wrappers. Requires the matching `blue-sdk` release to take effect.
+  - `morpho-sdk`, `evm-simulation`, `calldata-verifier` and `wdk-protocol-lending-morpho-evm`: depend on the updated `blue-sdk` and `blue-sdk-viem`, so `vaultV2().getData()` and the other Vault V2 reads report fee wrapper capacity.
+
+- Updated dependencies
+  - @morpho-org/morpho-sdk@10.12.0
+  - @morpho-org/morpho-ts@4.9.0
+  - @morpho-org/blue-sdk@8.8.0
+
 ## 9.6.1
 
 ### Patch Changes

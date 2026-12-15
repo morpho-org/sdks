@@ -11,7 +11,7 @@ import {
   postE2eSetterTree,
 } from '@morpho-org/morpho-test/midnight';
 import { getChainAddress, Time } from '@morpho-org/morpho-ts';
-import { ethAddress, isAddressEqual, maxUint256, parseEther } from 'viem';
+import { ethAddress, isAddressEqual, parseEther } from 'viem';
 import { expect } from 'vitest';
 
 import { describeE2e } from './setup.js';
@@ -94,7 +94,7 @@ describeE2e(scenario, (test, { chainId }) => {
           accountAddress: taker,
           target: { type: 'units', units, maxBuyerAssets: units },
           takeableOffers: getE2eTakeableOffers({ tree, units }),
-          maxContinuousFee: maxUint256,
+          maxContinuousFee: 0n,
           deadline: Time.timestamp() + 600n,
           ...(trackNative ? { nativeAmount: units } : {}),
         });

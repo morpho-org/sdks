@@ -1,7 +1,6 @@
-import type { MarketParams } from '@morpho-org/blue-sdk';
-
+import { type InputMarketParams, type MarketParams, MarketUtils } from '@morpho-org/blue-sdk';
 import { deepFreeze } from '@morpho-org/morpho-ts';
-import { type Address, encodeFunctionData, type Hex } from 'viem';
+import { type Address, encodeFunctionData, type Hex, isAddressEqual } from 'viem';
 
 import type { LeverageActionSwapFee, ZeroExQuote } from '../../types/zeroEx.js';
 
@@ -36,6 +35,7 @@ import {
   NegativeInputError,
   type Transaction,
   ZeroExQuoteRequiredError,
+  ZeroExQuoteTakerMismatchError,
 } from '../../types/index.js';
 import { validateLeverageQuoteSlippage } from './leverageIntent.js';
 
@@ -288,7 +288,19 @@ const swapBounds = ({
  * // tx.action.args.mode is "keepCollateral": the Close swaps collateral to repay the debt.
  * ```
  */
-export const blueClose = (params: BlueCloseParams): Readonly<Transaction<BlueCloseAction>> => {
+export const blueClose = (params: BlueCloseParams): Readonly<Transaction<BlueCloseAction>> =>
+  encodeBlueClose(parseBlueClose(params), params.metadata);
+
+/** @internal Data-only recipe for encoding a validated Close. */
+export type ParsedBlueClose = Omit<BlueCloseAction['args'], 'market'> & {
+  readonly chainId: number;
+  readonly marketParams: Readonly<InputMarketParams>;
+  readonly swapData: Hex;
+  readonly bundle: Address;
+};
+
+/** @internal Validates the intent and resolves the Close execution bounds. */
+export function parseBlueClose(params: BlueCloseParams): ParsedBlueClose {
   const { chainId, marketParams } = params.market;
   const { userAddress, leverageData, quote, slippage } = params.args;
   validateMarketParamsId(marketParams);
@@ -346,38 +358,72 @@ export const blueClose = (params: BlueCloseParams): Readonly<Transaction<BlueClo
   });
   const bounds = swapBounds({ params, debt: position.borrowAssets, quote });
 
-  let tx = {
+  const { loanToken, collateralToken, oracle, irm, lltv } = marketParams;
+  const { swapFee, ...parsedBounds } = bounds;
+  return {
+    ...parsedBounds,
+    ...swapFee,
+    chainId,
+    marketParams: { loanToken, collateralToken, oracle, irm, lltv },
+    bundle,
+    onBehalf: userAddress,
+    deadline,
+    block: {
+      number: leverageData.block.number,
+      timestamp: leverageData.block.timestamp,
+    },
+  };
+}
+
+/** @internal Encodes the Close bundle from the resolved recipe. */
+export function encodeBlueClose(
+  params: ParsedBlueClose,
+  metadata?: Metadata,
+): Readonly<Transaction<BlueCloseAction>> {
+  const {
+    chainId,
+    marketParams,
+    bundle,
+    swapData,
+    onBehalf,
+    mode,
+    maxCollateralIn,
+    minLoanOut,
+    settler,
+    swapFee,
+    oracleDeviation,
+    deadline,
+    block,
+  } = params;
+  const registered = getZeroExLeverageBundle(chainId);
+  if (!isAddressEqual(bundle, registered)) {
+    throw new ZeroExQuoteTakerMismatchError({ expected: registered, actual: bundle });
+  }
+  const tx = {
     to: bundle,
     value: 0n,
     data: encodeFunctionData({
       abi: zeroExLeverageBundlesV1Abi,
       functionName: 'zeroExLeverageBundlesV1Close',
-      args: [marketParams, bounds.maxCollateralIn, bounds.minLoanOut, bounds.swapData, deadline],
+      args: [marketParams, maxCollateralIn, minLoanOut, swapData, deadline],
     }),
   };
-  if (params.metadata) {
-    tx = addTransactionMetadata(tx, params.metadata);
-  }
-
   return deepFreeze({
-    ...tx,
+    ...(metadata ? addTransactionMetadata(tx, metadata) : tx),
     action: {
       type: 'blueClose',
       args: {
-        market: marketParams.id,
-        onBehalf: userAddress,
-        mode: bounds.mode,
-        maxCollateralIn: bounds.maxCollateralIn,
-        minLoanOut: bounds.minLoanOut,
-        settler: bounds.settler,
-        ...bounds.swapFee,
-        oracleDeviation: bounds.oracleDeviation,
+        market: MarketUtils.getMarketId(marketParams),
+        onBehalf,
+        mode,
+        maxCollateralIn,
+        minLoanOut,
+        settler,
+        ...(swapFee === undefined ? {} : { swapFee: structuredClone(swapFee) }),
+        oracleDeviation: structuredClone(oracleDeviation),
         deadline,
-        block: {
-          number: leverageData.block.number,
-          timestamp: leverageData.block.timestamp,
-        },
+        block: structuredClone(block),
       },
     },
   });
-};
+}

@@ -669,7 +669,7 @@ for (const family of ['collateral', 'takes'] as const) {
                 const borrowed = await send(owner, {
                   output: midnight.takeBorrow({
                     ...(await snapshot(owner)),
-                    target: { type: 'units', units, minSellerAssets: units / 2n },
+                    target: { type: 'units', units, minSellerAssets: (units * 9n) / 10n },
                     takeableOffers: offers,
                   }),
                   limits: { slippageTolerance: 0n },
@@ -678,7 +678,7 @@ for (const family of ['collateral', 'takes'] as const) {
                   operation: 'midnightTakeBorrow',
                   expected: {
                     unitsSold: units,
-                    assetsReceived: units / 2n,
+                    assetsReceived: (units * 9n) / 10n,
                   },
                 });
                 expect((await snapshot(owner)).positionData.debt).toBe(units);
@@ -780,7 +780,7 @@ for (const family of ['collateral', 'takes'] as const) {
                     ),
                     collateralPrices: [oraclePrice],
                     collateralSupplies: [{ collateralIndex: 0n, assets: collateralAssets }],
-                    target: { type: 'units', units, minSellerAssets: units / 2n },
+                    target: { type: 'units', units, minSellerAssets: (units * 9n) / 10n },
                     takeableOffers: lendOffers,
                     deadline: (await client.getBlock()).timestamp + 600n,
                     now: (await client.getBlock()).timestamp,
@@ -794,7 +794,7 @@ for (const family of ['collateral', 'takes'] as const) {
                   operation: 'midnightSupplyCollateralTakeBorrow',
                   expected: {
                     unitsSold: units,
-                    assetsReceived: units / 2n,
+                    assetsReceived: (units * 9n) / 10n,
                     collateralSupplies: [{ collateralIndex: 0n, assets: collateralAssets }],
                   },
                 });
@@ -808,7 +808,7 @@ for (const family of ['collateral', 'takes'] as const) {
                     target: { type: 'units', units, maxBuyerAssets: units },
                     takeableOffers: borrowOffers,
                     repayEnabled: false,
-                    maxContinuousFee: maxUint256,
+                    maxContinuousFee: 0n,
                     collateralWithdrawals: [{ collateralIndex: 0n, assets: collateralAssets }],
                   }),
                   limits: { slippageTolerance: 0n },
@@ -844,7 +844,7 @@ for (const family of ['collateral', 'takes'] as const) {
                     ...(await snapshot(owner)),
                     target: { type: 'units', units, maxBuyerAssets: units },
                     takeableOffers: borrowOffers,
-                    maxContinuousFee: maxUint256,
+                    maxContinuousFee: 0n,
                   }),
                   limits: { slippageTolerance: 0n },
                 });
@@ -863,7 +863,7 @@ for (const family of ['collateral', 'takes'] as const) {
                 const withdrawn = await send(owner, {
                   output: midnight.takeWithdraw({
                     ...(await snapshot(owner)),
-                    target: { type: 'units', units, minSellerAssets: units / 2n },
+                    target: { type: 'units', units, minSellerAssets: (units * 9n) / 10n },
                     takeableOffers: lendOffers,
                   }),
                   limits: { slippageTolerance: 0n },
@@ -872,7 +872,7 @@ for (const family of ['collateral', 'takes'] as const) {
                   operation: 'midnightTakeWithdraw',
                   expected: {
                     creditRedeemed: units,
-                    assetsReceived: units / 2n,
+                    assetsReceived: (units * 9n) / 10n,
                   },
                 });
                 expect((await snapshot(owner)).positionData.credit).toBe(0n);
@@ -943,7 +943,7 @@ for (const method of makerMethods) {
                       ...(await snapshot(owner)),
                       target: { type: 'units', units, maxBuyerAssets: units },
                       takeableOffers,
-                      maxContinuousFee: maxUint256,
+                      maxContinuousFee: 0n,
                     }),
                     limits: { slippageTolerance: 0n },
                   });
@@ -961,7 +961,7 @@ for (const method of makerMethods) {
                       target: {
                         type: 'units',
                         units,
-                        minSellerAssets: units / 2n,
+                        minSellerAssets: (units * 9n) / 10n,
                       },
                       takeableOffers,
                     }),

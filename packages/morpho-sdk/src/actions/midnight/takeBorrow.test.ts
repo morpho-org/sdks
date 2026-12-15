@@ -97,12 +97,12 @@ describe('midnightTakeBorrow', () => {
       abi: midnightBundlesV2Abi,
       data: midnightTakeBorrow({
         ...params,
-        target: { type: 'units', units: 1_100n, minSellerAssets: 1n },
+        target: { type: 'units', units: 1_100n, minSellerAssets: 984n },
       }).data,
     });
 
     expect(decoded.functionName).toBe('midnightBundlesV2SupplyCollateralAndSellWithUnitsTarget');
-    expect(decoded.args.slice(1, 3)).toEqual([1_100n, 1n]);
+    expect(decoded.args.slice(1, 3)).toEqual([1_100n, 984n]);
   });
 
   test('behavior: encodes the referral fee', () => {

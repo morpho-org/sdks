@@ -22,6 +22,9 @@ import {
   validateMorphoAuthorizationRequest,
 } from './blue/authorization.js';
 import { buildBlueBorrow } from './blue/borrow.js';
+import { buildBlueClose } from './blue/close.js';
+import { buildBlueDelever } from './blue/delever.js';
+import { buildBlueLever } from './blue/lever.js';
 import { buildBlueRefinance } from './blue/refinance.js';
 import { buildBlueRepay, validateBlueRepayPermit } from './blue/repay.js';
 import {
@@ -43,6 +46,7 @@ import {
   buildBlueWithdrawCollateral,
   validateBlueWithdrawCollateralAuthorizationRequest,
 } from './blue/withdrawCollateral.js';
+import { buildZeroExLeverageAuthorization } from './blue/zeroExLeverageAuthorization.js';
 import { IncompleteTransactionPlanError, TransactionPlanSignatureMismatchError } from './error.js';
 import { buildMidnightAuthorization } from './midnight/authorization.js';
 import { buildMidnightCancelOffers } from './midnight/cancelOffers.js';
@@ -370,6 +374,12 @@ function encodeStep(action: Action, requests: readonly SignatureRequest[]) {
       return buildBlueWithdrawCollateral(action, requests);
     case 'blueWithdrawBuyCallback':
       return buildBlueWithdrawBuyCallback(action);
+    case 'blueLever':
+      return buildBlueLever(action);
+    case 'blueClose':
+      return buildBlueClose(action);
+    case 'blueDelever':
+      return buildBlueDelever(action);
     case 'blueRepayWithdrawCollateral':
       return buildBlueRepayWithdrawCollateral(action, requests);
     case 'blueRefinance':
@@ -383,6 +393,9 @@ function encodeStep(action: Action, requests: readonly SignatureRequest[]) {
       return buildVaultV1Deposit(action, requests);
     case 'morphoAuthorization':
       return buildMorphoAuthorization(action);
+    case 'zeroExLeverageAuthorization':
+    case 'zeroExLeverageRevocation':
+      return buildZeroExLeverageAuthorization(action);
     case 'midnightAuthorization':
       return buildMidnightAuthorization(action);
     case 'midnightMakeBorrow':
@@ -436,7 +449,7 @@ function encodeStep(action: Action, requests: readonly SignatureRequest[]) {
 
 /**
  * @internal Whether a step's transaction carries the plan's `calldataOrigin`. Operation steps do;
- * approval and authorization prerequisites never do, matching the entity path. Every action type
+ * approval, authorization and revocation steps never do. Every action type
  * must be listed, so a new type does not compile until its role is chosen.
  */
 export const CALLDATA_ORIGIN_ROLE = {
@@ -449,6 +462,9 @@ export const CALLDATA_ORIGIN_ROLE = {
   blueSupplyCollateralBorrow: 'operation',
   blueWithdraw: 'operation',
   blueWithdrawBuyCallback: 'operation',
+  blueClose: 'operation',
+  blueLever: 'operation',
+  blueDelever: 'operation',
   blueWithdrawCollateral: 'operation',
   erc20Approval: 'prerequisite',
   midnightAuthorization: 'prerequisite',
@@ -472,6 +488,8 @@ export const CALLDATA_ORIGIN_ROLE = {
   midnightWithdrawCollateral: 'operation',
   midnightWithdrawCollateralBatch: 'operation',
   morphoAuthorization: 'prerequisite',
+  zeroExLeverageAuthorization: 'prerequisite',
+  zeroExLeverageRevocation: 'prerequisite',
   vaultV1Deposit: 'operation',
   vaultV1InKindRedeem: 'operation',
   vaultV1MigrateToV2: 'operation',
@@ -498,7 +516,7 @@ export const CALLDATA_ORIGIN_ROLE = {
  * @param step - Recipe to encode; missing signatures on unrelated supported steps do not block it.
  * @returns A frozen `{ to, data, value, action }`, ready to simulate or submit. `data` ends with the plan's `calldataOrigin` when one was set, except for ERC-20 approval, Morpho authorization and Midnight authorization prerequisite steps.
  * @throws {InvalidTransactionPlanError} If the plan header, action context, IDs or deadlines are inconsistent, a Midnight repayment type is unsupported, a Midnight market lists its collateral out of ascending token order, a Midnight single-collateral step has no bigint `collateralIndex`, or a Midnight collateral batch's list is not an array or holds a non-object entry (path under `$.inputs`).
- * @throws {InvalidBigIntInputError} If a supplied Blue maxPenalty, or a Midnight collateral batch entry's `collateralIndex` or `assets`, is not a bigint; uint256 schema validation is performed by parseTransactionPlan, not this builder.
+ * @throws {InvalidBigIntInputError} If a supplied Blue maxPenalty, a Lever native amount, or a Midnight collateral batch entry's `collateralIndex` or `assets` is not a bigint; uint256 schema validation is performed by parseTransactionPlan, not this builder.
  * @throws {InvalidSignatureError} If a stored signature has high s, cannot recover a public key or does not match the request owner.
  * @throws {UnsupportedTransactionPlanVersionError} If the plan version is unsupported.
  * @throws {UnsupportedTransactionPlanActionError} If any plan step or the selected step names an unsupported action type.
@@ -513,10 +531,11 @@ export const CALLDATA_ORIGIN_ROLE = {
  * @throws {MidnightZeroReceiverError} If a Midnight redeem, `midnightWithdrawCollateral` or `midnightWithdrawCollateralBatch` step, or a `midnightRepayWithdrawCollateral` step that withdraws collateral, names the zero address as its receiver.
  * @throws {MidnightContractReceiverError} If a Midnight redeem, `midnightWithdrawCollateral` or `midnightWithdrawCollateralBatch` step, or a `midnightRepayWithdrawCollateral` step that withdraws collateral, names a blocked protocol or token contract as its receiver.
  * @throws {MidnightCalldataEncodingError} If the market tuple or withdrawal arguments cannot be encoded for a Midnight redeem step, or a Midnight repayment step has malformed addresses or other unencodable inputs.
+ *   Also if a token address checked for Lever native funding is malformed.
  * @throws {InvalidMarketParameterError} If a Midnight collateral, redeem, take or repayment step has an invalid market configuration.
  * @throws {UnknownCollateralIndexError} If a Midnight collateral or repayment step targets an index not configured on its market.
- * @throws {NativeAmountOnNonWNativeAssetError} If a native-funded Blue collateral step targets a token other than wNative.
- * @throws {ChainWNativeMissingError} If a native-funded Blue collateral step targets a chain without registered wNative.
+ * @throws {NativeAmountOnNonWNativeAssetError} If a native-funded Blue collateral step targets a token other than wNative, or neither Lever market token is wNative.
+ * @throws {ChainWNativeMissingError} If a native-funded Blue collateral or Lever step targets a chain without registered wNative.
  * @throws {EmptyDeallocationsError} If a force-redeem step has no deallocations.
  * @throws {EmptyMarketParamsListError} If a Vault V1 in-kind redemption step has no markets.
  * @throws {ReferralFeePctExceededError} If the action's referral fee is at least WAD.
@@ -528,6 +547,7 @@ export const CALLDATA_ORIGIN_ROLE = {
  * @throws {MarketIdMismatchError} If a Blue market ID differs from its parameter tuple.
  * @throws {NegativeInputError} If a Blue amount, native value, LTV bound, maxPenalty or referral fee is negative, or a Midnight repayment's exact asset amount or native funding is negative.
  * @throws {InputExceedsMaxError} If a Blue amount, bound or deadline exceeds uint256, maxPenalty exceeds WAD, a reallocation penalty exceeds maxPenalty (default zero, rejecting any positive penalty), withdrawal-only funding is nonzero, Midnight redeem units exceed uint128, or a Midnight batch collateral supply amount exceeds uint128.
+ *   Also if the Lever native amount exceeds its wrapped-native pull.
  *   For `midnightRepayWithdrawCollateral`, if `repay.assets` or `repay.maxBuyerAssets` is at least `maxUint256`,
  *   a withdrawal amount or deadline exceeds uint256, or native funding exceeds the repayment pull.
  * @throws {MutuallyExclusiveRepayAmountsError} If a Blue repayment specifies both nonzero assets and shares.
@@ -544,6 +564,10 @@ export const CALLDATA_ORIGIN_ROLE = {
  * @throws {BundlesRequirementSignatureMismatchError} If a Blue signature cannot be bound or parsed safely.
  * @throws {UnsupportedChainIdError} If a Blue or Midnight action's chain is absent from the registry.
  * @throws {UnknownAddressError} If BlueBundlesV1, Midnight core, or MidnightBundlesV2 for a Midnight repayment step is not registered on the action's chain.
+ * @throws {LeverageUnsupportedChainError} If a ZeroEx leverage operation or grant has no usable registered bundle on its chain.
+ * @throws {viem.BaseError} If the stored ZeroEx leverage call arguments cannot be ABI-encoded.
+ * @throws {ZeroExQuoteTakerMismatchError} If a ZeroEx leverage operation or grant names a different bundle than the registry.
+ *   Build on a worker with the original registry configuration, or prepare a new plan for the replacement bundle.
  * @throws {EmptyMidnightGroupCancellationsError} If a Midnight cancellation lists no groups.
  * @throws {InvalidMidnightHexInputError} If a Midnight cancellation group is not 32 bytes.
  * @throws {DuplicateMidnightGroupCancellationError} If a Midnight cancellation lists a group twice.
@@ -618,7 +642,7 @@ export function buildTransaction(plan: TransactionPlan, step: Step): Readonly<Tr
  * @param plan - Plan whose referenced signature requests all carry a signature.
  * @returns Frozen SDK transactions in step order; discriminate on `action.type` for per-step handling.
  * @throws {InvalidTransactionPlanError} If the plan header, action context, IDs or deadlines are inconsistent, a Midnight repayment type is unsupported, a Midnight market lists its collateral out of ascending token order, a Midnight single-collateral step has no bigint `collateralIndex`, or a Midnight collateral batch's list is not an array or holds a non-object entry (path under `$.inputs`).
- * @throws {InvalidBigIntInputError} If a supplied Blue maxPenalty, or a Midnight collateral batch entry's `collateralIndex` or `assets`, is not a bigint; uint256 schema validation is performed by parseTransactionPlan, not this builder.
+ * @throws {InvalidBigIntInputError} If a supplied Blue maxPenalty, a Lever native amount, or a Midnight collateral batch entry's `collateralIndex` or `assets` is not a bigint; uint256 schema validation is performed by parseTransactionPlan, not this builder.
  * @throws {InvalidSignatureError} If a stored signature has high s, cannot recover a public key or does not match the request owner.
  * @throws {UnsupportedTransactionPlanVersionError} If the plan version is unsupported, including empty plans.
  * @throws {UnsupportedTransactionPlanActionError} If any plan step names an unsupported action type, before reading requests.
@@ -633,9 +657,10 @@ export function buildTransaction(plan: TransactionPlan, step: Step): Readonly<Tr
  * @throws {MidnightZeroReceiverError} If a Midnight redeem, `midnightWithdrawCollateral` or `midnightWithdrawCollateralBatch` step, or a `midnightRepayWithdrawCollateral` step that withdraws collateral, names the zero address as its receiver.
  * @throws {MidnightContractReceiverError} If a Midnight redeem, `midnightWithdrawCollateral` or `midnightWithdrawCollateralBatch` step, or a `midnightRepayWithdrawCollateral` step that withdraws collateral, names a blocked protocol or token contract as its receiver.
  * @throws {MidnightCalldataEncodingError} If the market tuple or withdrawal arguments cannot be encoded for a Midnight redeem step, or a Midnight repayment step has malformed addresses or other unencodable inputs.
+ *   Also if a token address checked for Lever native funding is malformed.
  * @throws {UnknownCollateralIndexError} If a Midnight collateral or repayment step targets an index not configured on its market.
- * @throws {NativeAmountOnNonWNativeAssetError} If a native-funded Blue collateral step targets a token other than wNative.
- * @throws {ChainWNativeMissingError} If a native-funded Blue collateral step targets a chain without registered wNative.
+ * @throws {NativeAmountOnNonWNativeAssetError} If a native-funded Blue collateral step targets a token other than wNative, or neither Lever market token is wNative.
+ * @throws {ChainWNativeMissingError} If a native-funded Blue collateral or Lever step targets a chain without registered wNative.
  * @throws {EmptyDeallocationsError} If a force-redeem step has no deallocations.
  * @throws {EmptyMarketParamsListError} If a Vault V1 in-kind redemption step has no markets.
  * @throws {ReferralFeePctExceededError} If an action's referral fee is at least WAD.
@@ -648,6 +673,7 @@ export function buildTransaction(plan: TransactionPlan, step: Step): Readonly<Tr
  * @throws {MarketIdMismatchError} If a Blue market ID differs from its parameter tuple.
  * @throws {NegativeInputError} If a Blue amount, native value, LTV bound, maxPenalty or referral fee is negative, or a Midnight repayment's exact asset amount or native funding is negative.
  * @throws {InputExceedsMaxError} If a Blue amount, bound or deadline exceeds uint256, maxPenalty exceeds WAD, a reallocation penalty exceeds maxPenalty (default zero, rejecting any positive penalty), withdrawal-only funding is nonzero, Midnight redeem units exceed uint128, or a Midnight batch collateral supply amount exceeds uint128.
+ *   Also if the Lever native amount exceeds its wrapped-native pull.
  *   For `midnightRepayWithdrawCollateral`, if `repay.assets` or `repay.maxBuyerAssets` is at least `maxUint256`,
  *   a withdrawal amount or deadline exceeds uint256, or native funding exceeds the repayment pull.
  * @throws {MutuallyExclusiveRepayAmountsError} If a Blue repayment specifies both nonzero assets and shares.
@@ -664,6 +690,10 @@ export function buildTransaction(plan: TransactionPlan, step: Step): Readonly<Tr
  * @throws {BundlesRequirementSignatureMismatchError} If a Blue signature cannot be bound or parsed safely.
  * @throws {UnsupportedChainIdError} If a Blue or Midnight action's chain is absent from the registry.
  * @throws {UnknownAddressError} If BlueBundlesV1, Midnight core, or MidnightBundlesV2 for a Midnight repayment step is not registered on the action's chain.
+ * @throws {LeverageUnsupportedChainError} If a ZeroEx leverage operation or grant has no usable registered bundle on its chain.
+ * @throws {viem.BaseError} If the stored ZeroEx leverage call arguments cannot be ABI-encoded.
+ * @throws {ZeroExQuoteTakerMismatchError} If a ZeroEx leverage operation or grant names a different bundle than the registry.
+ *   Build on a worker with the original registry configuration, or prepare a new plan for the replacement bundle.
  * @throws {EmptyMidnightGroupCancellationsError} If a Midnight cancellation lists no groups.
  * @throws {InvalidMidnightHexInputError} If a Midnight cancellation group is not 32 bytes.
  * @throws {DuplicateMidnightGroupCancellationError} If a Midnight cancellation lists a group twice.

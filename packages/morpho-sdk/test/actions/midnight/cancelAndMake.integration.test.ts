@@ -404,7 +404,7 @@ const createMakerPosition = async (
       target: {
         type: 'units',
         units: borrowUnits,
-        maxBuyerAssets: borrowUnits * 10n + 1n,
+        maxBuyerAssets: (borrowUnits * 109n) / 100n,
       },
       takeableOffers: [
         {
@@ -413,7 +413,7 @@ const createMakerPosition = async (
           units: borrowUnits,
         },
       ],
-      maxContinuousFee: maxUint256,
+      maxContinuousFee: 0n,
       deadline: Time.timestamp() + 600n,
     });
     for (const requirement of await take.getRequirements()) {
@@ -675,7 +675,7 @@ describe('Midnight maker offers on fork', () => {
     await expect(isRootRatified(client, output.root)).resolves.toBe(true);
 
     const loanAssets = parseUnits('1', 6);
-    const maxBuyerAssets = loanAssets * 10n + 1n;
+    const maxBuyerAssets = (loanAssets * 109n) / 100n;
     await client.setBalance({ address: taker, value: parseEther('1') });
     await client.impersonateAccount({ address: taker });
     await client.deal({ erc20: usdc, account: taker, amount: maxBuyerAssets });
@@ -701,7 +701,7 @@ describe('Midnight maker offers on fork', () => {
             units: loanAssets,
           },
         ],
-        maxContinuousFee: maxUint256,
+        maxContinuousFee: 0n,
         deadline: Time.timestamp() + 600n,
       });
     for (const requirement of await take.getRequirements()) {
@@ -805,7 +805,7 @@ describe('Midnight maker offers on fork', () => {
     ).resolves.toBe(collateralAssets);
 
     const loanAssets = parseUnits('1', 6);
-    const maxBuyerAssets = loanAssets * 10n + 1n;
+    const maxBuyerAssets = (loanAssets * 109n) / 100n;
     await client.setBalance({ address: taker, value: parseEther('1') });
     await client.impersonateAccount({ address: taker });
     await client.deal({ erc20: usdc, account: taker, amount: maxBuyerAssets });
@@ -831,7 +831,7 @@ describe('Midnight maker offers on fork', () => {
             units: loanAssets,
           },
         ],
-        maxContinuousFee: maxUint256,
+        maxContinuousFee: 0n,
         deadline: Time.timestamp() + 600n,
       });
     for (const requirement of await take.getRequirements()) {

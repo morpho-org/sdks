@@ -82,6 +82,7 @@ type Output = MidnightActionOutput<BaseAction>;
 
 const { A, B, C, D } = E2E_MIDNIGHT_WALLETS;
 const units = parseEther('1');
+const buyCap = (units * 109n) / 100n;
 const collateralAssets = 4n * units;
 const oraclePrice = 10n ** 36n;
 const takeGas = 8_000_000n;
@@ -354,9 +355,9 @@ const openLoan = async (ctx: Ctx, params: { readonly nativeAmount?: bigint } = {
   const take = ctx.midnight.takeLend({
     marketData: ctx.marketData,
     accountAddress: A,
-    target: { type: 'units', units, maxBuyerAssets: 2n * units },
+    target: { type: 'units', units, maxBuyerAssets: buyCap },
     takeableOffers: getE2eTakeableOffers({ tree, units }),
-    maxContinuousFee: maxUint256,
+    maxContinuousFee: 0n,
     deadline: deadline(),
     ...(params.nativeAmount === undefined ? {} : { nativeAmount: params.nativeAmount }),
   });
@@ -367,9 +368,9 @@ const openLoan = async (ctx: Ctx, params: { readonly nativeAmount?: bigint } = {
       account: A,
       output: take,
       nativeAmount: params.nativeAmount,
-      maxPull: 2n * units,
+      maxPull: buyCap,
     });
-    expect(pulled).toBeLessThan(2n * units);
+    expect(pulled).toBeLessThan(buyCap);
   }
 
   await expect(position(ctx, A)).resolves.toMatchObject({ credit: units });
@@ -635,9 +636,9 @@ describeE2e(liveOfferScenario, (test, { chainId }) => {
     const take = ctx.midnight.takeLend({
       marketData,
       accountAddress: A,
-      target: { type: 'units', units, maxBuyerAssets: 2n * units },
+      target: { type: 'units', units, maxBuyerAssets: buyCap },
       takeableOffers: getE2eTakeableOffers({ tree, units }),
-      maxContinuousFee: maxUint256,
+      maxContinuousFee: 0n,
       now,
       deadline: now + 600n,
     });
@@ -719,7 +720,7 @@ describeE2e(scenario, (test, { chainId }) => {
             B: { collateralAssets },
           },
         });
-        await openLoan(ctx, { nativeAmount: nativeFor(2n * units) });
+        await openLoan(ctx, { nativeAmount: nativeFor(buyCap) });
 
         await expect(position(ctx, A)).resolves.toMatchObject({
           credit: units,
@@ -777,22 +778,22 @@ describeE2e(scenario, (test, { chainId }) => {
           marketData,
           positionData: borrowerPosition,
           collateralPrices: [oraclePrice],
-          target: { type: 'units', units, maxBuyerAssets: 2n * units },
+          target: { type: 'units', units, maxBuyerAssets: buyCap },
           takeableOffers: getE2eTakeableOffers({ tree, units }),
           repayEnabled: false,
           collateralWithdrawals: [{ collateralIndex: 0n, assets: maxUint256 }],
-          maxContinuousFee: maxUint256,
+          maxContinuousFee: 0n,
           deadline: deadline(),
-          nativeAmount: nativeFor(2n * units),
+          nativeAmount: nativeFor(buyCap),
         });
         const { pulled } = await executeNative(ctx, {
           account: B,
           output,
-          nativeAmount: nativeFor(2n * units),
-          maxPull: 2n * units,
+          nativeAmount: nativeFor(buyCap),
+          maxPull: buyCap,
         });
 
-        expect(pulled).toBeLessThan(2n * units);
+        expect(pulled).toBeLessThan(buyCap);
         await expect(position(ctx, B)).resolves.toMatchObject({
           debt: 0n,
           collateral: 0n,
@@ -831,20 +832,20 @@ describeE2e(scenario, (test, { chainId }) => {
           collateralPrices: [],
           repay: {
             type: 'full',
-            maxBuyerAssets: borrowerPosition.debt + units / 5n,
+            maxBuyerAssets: borrowerPosition.debt + units / 20n,
           },
           collateralWithdrawals: [{ collateralIndex: 0n, assets: maxUint256 }],
           deadline: deadline(),
-          nativeAmount: nativeFor(borrowerPosition.debt + units / 5n),
+          nativeAmount: nativeFor(borrowerPosition.debt + units / 20n),
         });
         const { pulled } = await executeNative(ctx, {
           account: B,
           output,
-          nativeAmount: nativeFor(borrowerPosition.debt + units / 5n),
-          maxPull: borrowerPosition.debt + units / 5n,
+          nativeAmount: nativeFor(borrowerPosition.debt + units / 20n),
+          maxPull: borrowerPosition.debt + units / 20n,
         });
 
-        expect(pulled).toBeLessThan(borrowerPosition.debt + units / 5n);
+        expect(pulled).toBeLessThan(borrowerPosition.debt + units / 20n);
         expect(pulled).toBe(borrowerPosition.debt);
         await expect(position(ctx, B)).resolves.toEqual({
           credit: 0n,
@@ -954,8 +955,8 @@ describeE2e(scenario, (test, { chainId }) => {
           collateralSupplies: [{ collateralIndex: 0n, assets: collateralAssets }],
           target:
             funding === 'full'
-              ? { type: 'units', units, minSellerAssets: 1n }
-              : { type: 'assets', assets: units / 2n, maxUnits: units },
+              ? { type: 'units', units, minSellerAssets: (units * 9n) / 10n }
+              : { type: 'assets', assets: units / 2n, maxUnits: (units * 11n) / 20n },
           takeableOffers: getE2eTakeableOffers({ tree, units }),
           deadline: deadline(),
           nativeAmount: nativeFor(collateralAssets),

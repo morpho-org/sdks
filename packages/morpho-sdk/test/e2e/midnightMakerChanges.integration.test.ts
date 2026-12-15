@@ -27,7 +27,6 @@ import {
   erc20Abi,
   type Hex,
   maxUint128,
-  maxUint256,
   parseEther,
   zeroAddress,
 } from 'viem';
@@ -210,7 +209,7 @@ describeE2e(scenario, (test, { chainId }) => {
           maxBuyerAssets: params.maxBuyerAssets,
         },
         takeableOffers: params.takeableOffers,
-        maxContinuousFee: maxUint256,
+        maxContinuousFee: 0n,
         deadline: Time.timestamp() + 600n,
       });
 
@@ -453,7 +452,7 @@ describeE2e(scenario, (test, { chainId }) => {
           accountAddress: taker,
         }),
         collateralPrices: [ORACLE_PRICE_SCALE],
-        target: { type: 'units', units: UNITS, minSellerAssets: 1n },
+        target: { type: 'units', units: UNITS, minSellerAssets: (UNITS * 9n) / 10n },
         takeableOffers: getE2eTakeableOffers({ tree, units: UNITS }),
         deadline: Time.timestamp() + 600n,
       });

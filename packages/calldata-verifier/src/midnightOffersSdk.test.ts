@@ -48,11 +48,11 @@ const borrow = {
   chainId,
   market,
   deadline,
-  target: { type: 'units', units: 10n, minSellerAssets: 1n },
+  target: { type: 'units', units: 10n, minSellerAssets: 9n },
   receiver: account,
   takeableOffers: [borrowOffer],
 } as const;
-const sellGuard = { type: 'min_assets', value: '1' } as const;
+const sellGuard = { type: 'min_assets', value: '9' } as const;
 
 it('rejects a group value that cannot be converted to a regex input', () => {
   const call = sdkCall(midnightTakeBorrow(borrow));
@@ -144,7 +144,7 @@ it.each([
     intent: {
       ...take,
       action: 'midnight.take_lend',
-      guard: { type: 'max_assets', value: '20' },
+      guard: { type: 'max_assets', value: '11' },
       funding: { type: 'erc20' },
     },
     tx: midnightTakeLend({
@@ -152,7 +152,7 @@ it.each([
       market,
       deadline,
       takeableOffers: [takeable(false)],
-      target: { type: 'units', units: 10n, maxBuyerAssets: 20n },
+      target: { type: 'units', units: 10n, maxBuyerAssets: 11n },
       maxContinuousFee: 0n,
       referralFeePct: 10n ** 16n,
       referralFeeRecipient: maker,

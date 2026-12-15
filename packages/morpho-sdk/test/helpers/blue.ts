@@ -2,9 +2,9 @@ import type { AnvilTestClient } from '@morpho-org/test';
 
 import { DEAD_ADDRESS, getChainAddresses, type MarketParams, MathLib } from '@morpho-org/blue-sdk';
 import { blueAbi } from '@morpho-org/blue-sdk-viem';
-import { encodeFunctionData } from 'viem';
+import { encodeFunctionData, parseUnits } from 'viem';
 
-import { MIN_DEAD_SHARES } from '../../src/index.js';
+import { MIN_DEAD_SHARES, morphoViemExtension } from '../../src/index.js';
 
 export async function supplyCollateral(params: {
   client: AnvilTestClient;
@@ -116,4 +116,29 @@ export async function borrow(params: {
     }),
     value: 0n,
   });
+}
+
+/**
+ * Supplies 1M collateral tokens and borrows directly from Morpho until exactly `liquidity` loan
+ * assets remain in the market. Accrual adds the same interest to total supply and total borrow, so
+ * the remaining liquidity stays exact until the next supply, borrow, withdraw or repay.
+ * Returns the market liquidity read back after the borrow.
+ */
+export async function leaveLiquidity(params: {
+  client: AnvilTestClient;
+  chainId: number;
+  market: MarketParams;
+  liquidity: bigint;
+}): Promise<bigint> {
+  const { client, chainId, market, liquidity } = params;
+  await supplyCollateral({
+    client,
+    chainId,
+    market,
+    collateralAmount: parseUnits('1000000', 18),
+  });
+  const blue = client.extend(morphoViemExtension()).morpho.blue(market, chainId);
+  const position = await blue.getPositionData(client.account.address);
+  await borrow({ client, chainId, market, borrowAmount: position.market.liquidity - liquidity });
+  return (await blue.getPositionData(client.account.address)).market.liquidity;
 }

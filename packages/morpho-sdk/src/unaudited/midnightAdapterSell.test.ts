@@ -1,4 +1,5 @@
 import { fc, test } from '@fast-check/vitest';
+import { MathLib } from '@morpho-org/blue-sdk';
 import { MAX_OFFER_CAP, MarketUtils } from '@morpho-org/midnight-sdk';
 import {
   ChainId,
@@ -25,6 +26,7 @@ import {
   MidnightCalldataEncodingError,
   MidnightMarketAddressMismatchError,
   MidnightOfferSideMismatchError,
+  MidnightTakeBoundTooLooseError,
   MidnightTakeableOfferMarketMismatchError,
   MidnightTakeTargetUnreachableError,
   NegativeInputError,
@@ -358,6 +360,20 @@ describe('midnightAdapterSell', () => {
     );
   });
 
+  test('[INV-17] error: MidnightTakeBoundTooLooseError when minSellerAssets gives no protection', () => {
+    expect(() =>
+      midnightAdapterSell({
+        ...params,
+        target: { type: 'units', units: 100n, minSellerAssets: 1n },
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        constructor: MidnightTakeBoundTooLooseError,
+        field: 'target.minSellerAssets',
+      }),
+    );
+  });
+
   test('behavior: an empty offer list still builds an at-par sell', () => {
     expect(midnightAdapterSell({ ...params, takeableOffers: [] }).action.args.takeableOffers).toBe(
       0,
@@ -425,12 +441,16 @@ describe('midnightAdapterSell', () => {
         ? ({
             type: 'assets',
             assets,
-            maxUnits: assets + (bound % (maxUint128 - assets + 1n)),
+            // Within 5% of the assets, inside the take slippage tolerance at the fixture price.
+            maxUnits: MathLib.min(assets + (bound % (assets / 20n + 1n)), maxUint128),
           } as const)
         : ({
             type: 'units',
             units,
-            minSellerAssets: 1n + (bound % (units < maxUint128 ? units : maxUint128)),
+            minSellerAssets:
+              units === maxUint256
+                ? 1n + (bound % maxUint128)
+                : units - (bound % (units / 20n + 1n)),
           } as const);
       const takeableOffers = offerUnits.map((fillUnits) => ({
         ...midnightApiTake({ buy: true }),

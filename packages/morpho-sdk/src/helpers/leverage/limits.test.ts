@@ -26,6 +26,7 @@ import {
 } from '../../types/index.js';
 import {
   LEVERAGE_MAX_EXECUTION_LOSS,
+  LEVERAGE_EXIT_ORACLE_DEVIATION_WARNING,
   LEVERAGE_MAX_ORACLE_DEVIATION,
   MAX_SLIPPAGE_TOLERANCE,
 } from '../constant.js';
@@ -583,6 +584,7 @@ describe('[INV-16] computeLeverLimits oracle price deviation', () => {
     expect(lever(11_500_000n).maxSwapIn).toBe(11_500_000n);
     expect(lever(8_500_000n).maxSwapIn).toBe(8_500_000n);
     expect(LEVERAGE_MAX_ORACLE_DEVIATION).toBe((MathLib.WAD * 15n) / 100n);
+    expect(LEVERAGE_EXIT_ORACLE_DEVIATION_WARNING).toBe((MathLib.WAD * 15n) / 100n);
   });
 
   test('error: LeverageOraclePriceDeviationError one unit above 15% over the oracle', () => {

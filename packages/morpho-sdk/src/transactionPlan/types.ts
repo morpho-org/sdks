@@ -2,6 +2,9 @@ import type { InputMarketParams, MarketParams } from '@morpho-org/blue-sdk';
 import type { MarketUtils } from '@morpho-org/midnight-sdk';
 import type { Address, Hex } from 'viem';
 
+import type { ParsedBlueClose } from '../actions/blue/close.js';
+import type { ParsedBlueDelever } from '../actions/blue/delever.js';
+import type { ParsedBlueLever } from '../actions/blue/lever.js';
 import type { BlueRepayParams } from '../actions/blue/repay.js';
 import type { BlueRepayWithdrawCollateralParams } from '../actions/blue/repayWithdrawCollateral.js';
 import type { BlueSupplyCollateralBorrowParams } from '../actions/blue/supplyCollateralBorrow.js';
@@ -354,6 +357,26 @@ export type Action =
         readonly referralFeePct: bigint;
         readonly referralFeeRecipient: Address;
       };
+    }
+  | {
+      readonly type: 'blueLever';
+      readonly inputs: ActionInputs & Omit<ParsedBlueLever, 'onBehalf' | 'chainId'>;
+    }
+  | {
+      readonly type: 'blueClose';
+      readonly inputs: ActionInputs & Omit<ParsedBlueClose, 'onBehalf' | 'chainId'>;
+    }
+  | {
+      readonly type: 'blueDelever';
+      readonly inputs: ActionInputs & Omit<ParsedBlueDelever, 'onBehalf' | 'chainId'>;
+    }
+  | {
+      readonly type: 'zeroExLeverageAuthorization';
+      readonly inputs: ActionInputs & { readonly bundle: Address };
+    }
+  | {
+      readonly type: 'zeroExLeverageRevocation';
+      readonly inputs: ActionInputs & { readonly bundle: Address };
     }
   | {
       readonly type: 'blueWithdrawBuyCallback';

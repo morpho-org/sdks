@@ -130,15 +130,14 @@ describe('verifyCalldata for midnightAdapterSell', () => {
     {
       unit: fc.constantFrom('assets' as const, 'units' as const),
       assets: fc.bigInt({ min: 2n, max: maxUint128 / 2n }),
-      extraUnits: fc.bigInt({ min: 1n, max: maxUint128 / 2n }),
       expiry: fc.bigInt({ min: 1n, max: deadline }),
       fillUnits: fc.bigInt({ min: 1n, max: fill.offer.maxUnits }),
     },
     { numRuns: 200 },
   )(
     'verifies the SDK call and rejects an altered target or a weaker bound',
-    ({ unit, assets, extraUnits, expiry, fillUnits }) => {
-      const units = assets + extraUnits;
+    ({ unit, assets, expiry, fillUnits }) => {
+      const units = assets + assets / 20n + 1n;
       const target =
         unit === 'assets'
           ? { type: unit, assets, maxUnits: units }
@@ -255,7 +254,6 @@ describe('verifyCalldata for midnightAdapterBuy', () => {
     {
       unit: fc.constantFrom('assets' as const, 'units' as const),
       assets: fc.bigInt({ min: 2n, max: maxUint128 / 2n }),
-      extraUnits: fc.bigInt({ min: 1n, max: maxUint128 / 2n }),
       fee: fc.bigInt({ min: 0n, max: maxUint256 - 1n }),
       fillUnits: fc.bigInt({ min: 1n, max: sellFill.offer.maxUnits }),
       fundingIndex: fc.nat({ max: fundings.length - 1 }),
@@ -263,9 +261,9 @@ describe('verifyCalldata for midnightAdapterBuy', () => {
     { numRuns: 200 },
   )(
     'verifies the SDK call and rejects a weaker bound or another funding source',
-    ({ unit, assets, extraUnits, fee, fillUnits, fundingIndex }) => {
+    ({ unit, assets, fee, fillUnits, fundingIndex }) => {
       const funding = fundings[fundingIndex]!;
-      const units = assets + extraUnits;
+      const units = assets + assets / 20n + 1n;
       const target =
         unit === 'assets'
           ? { type: unit, assets, minUnits: units }

@@ -2120,6 +2120,78 @@ export class MidnightContinuousFeeAboveMaxError extends Error {
 }
 
 /**
+ * Thrown when a Midnight take's slippage bound is more than `MIDNIGHT_MAX_TAKE_SLIPPAGE` (10%)
+ * looser than the outcome at the best price among the supplied offers, so it would not protect the
+ * taker against a worse fill.
+ */
+export class MidnightTakeBoundTooLooseError extends Error {
+  /** Target bound that is too loose. */
+  public readonly field:
+    | 'target.minUnits'
+    | 'target.minSellerAssets'
+    | 'target.maxBuyerAssets'
+    | 'target.maxUnits';
+  /** Supplied bound. */
+  public readonly value: bigint;
+  /** Loosest bound accepted: a minimum for `min*` fields, a maximum for `max*` fields. */
+  public readonly limit: bigint;
+
+  /**
+   * @param params - Loose bound, supplied value and loosest accepted value.
+   * @param params.field - Target bound that is too loose.
+   * @param params.value - Supplied bound.
+   * @param params.limit - Loosest bound accepted.
+   */
+  public constructor(params: {
+    readonly field: MidnightTakeBoundTooLooseError['field'];
+    readonly value: bigint;
+    readonly limit: bigint;
+  }) {
+    const isFloor = params.field === 'target.minUnits' || params.field === 'target.minSellerAssets';
+    super(
+      `Midnight "${params.field}" "${params.value}" is ${isFloor ? 'below' : 'above'} "${params.limit}", the loosest bound within 10% of the best price among the supplied offers. ${isFloor ? 'Raise' : 'Lower'} it to at ${isFloor ? 'least' : 'most'} "${params.limit}" or refresh the quote.`,
+    );
+    this.field = params.field;
+    this.value = params.value;
+    this.limit = params.limit;
+    this.name = 'MidnightTakeBoundTooLooseError';
+  }
+}
+
+/**
+ * Thrown when a Midnight buy's `maxContinuousFee` exceeds the market's continuous fee by more than
+ * `MIDNIGHT_MAX_TAKE_SLIPPAGE` (10%), so it would accept a fee rise the caller never saw.
+ */
+export class MidnightContinuousFeeCeilingTooLooseError extends Error {
+  /** Largest continuous fee the caller accepts. */
+  public readonly maxContinuousFee: bigint;
+  /** Market continuous fee from the market snapshot. */
+  public readonly continuousFee: bigint;
+  /** Largest `maxContinuousFee` accepted for this market fee. */
+  public readonly limit: bigint;
+
+  /**
+   * @param params - Caller cap, market fee and largest accepted cap.
+   * @param params.maxContinuousFee - Largest continuous fee the caller accepts.
+   * @param params.continuousFee - Market continuous fee from the market snapshot.
+   * @param params.limit - Largest `maxContinuousFee` accepted for this market fee.
+   */
+  public constructor(params: {
+    readonly maxContinuousFee: bigint;
+    readonly continuousFee: bigint;
+    readonly limit: bigint;
+  }) {
+    super(
+      `Midnight maxContinuousFee "${params.maxContinuousFee}" is above "${params.limit}", 10% over the market continuous fee "${params.continuousFee}". Lower maxContinuousFee to at most "${params.limit}"; the market fee itself is the tightest value.`,
+    );
+    this.maxContinuousFee = params.maxContinuousFee;
+    this.continuousFee = params.continuousFee;
+    this.limit = params.limit;
+    this.name = 'MidnightContinuousFeeCeilingTooLooseError';
+  }
+}
+
+/**
  * Thrown when a Midnight reduce-only repay targets more than the position's debt, so
  * `MidnightBundlesV2` would revert with `NotReduceOnly()` or `OutOfOffers()`.
  */

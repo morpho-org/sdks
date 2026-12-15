@@ -226,7 +226,7 @@ describe('MorphoVaultV2 with a Midnight adapter', () => {
       ).rejects.toMatchObject({
         constructor: InputExceedsMaxError,
         field: 'shares',
-        max: vaultData.toShares(80n),
+        max: vaultData.toShares(81n, 'Up') - 1n,
       });
     } finally {
       vi.useRealTimers();
@@ -250,7 +250,7 @@ describe('MorphoVaultV2 with a Midnight adapter', () => {
       constructor: InputExceedsMaxError,
       field: 'shares',
       value: shares,
-      max: vaultData.toShares(50n),
+      max: vaultData.toShares(51n, 'Up') - 1n,
     });
   });
 
@@ -355,7 +355,7 @@ describe('MorphoVaultV2 with a Midnight adapter', () => {
         constructor: InputExceedsMaxError,
         field: 'shares',
         value: shares,
-        max: accrued.toShares(accrued.assetBalance),
+        max: accrued.toShares(accrued.assetBalance + 1n, 'Up') - 1n,
       });
     } finally {
       vi.useRealTimers();

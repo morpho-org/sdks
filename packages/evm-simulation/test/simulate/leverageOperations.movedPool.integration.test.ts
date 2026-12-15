@@ -1,10 +1,13 @@
 import { getChainAddress, getChainAddresses } from '@morpho-org/blue-sdk';
-import { computeDeleverLimits, morphoViemExtension } from '@morpho-org/morpho-sdk';
 import {
-  blueAbi,
-  zeroExAllowanceHolderAbi,
-  zeroExLeverageBundlesV1Abi,
-} from '@morpho-org/morpho-sdk/abis';
+  buildTransactions,
+  leverageDeadline,
+  morphoViemExtension,
+  parseTransactionPlan,
+  prepareBlueDelever,
+  serializeTransactionPlan,
+} from '@morpho-org/morpho-sdk';
+import { blueAbi, zeroExAllowanceHolderAbi } from '@morpho-org/morpho-sdk/abis';
 import { markets } from '@morpho-org/morpho-test';
 import { type AnvilTestClient, BASE_LEVERAGE_FORK_BLOCK, getErpcForkUrl } from '@morpho-org/test';
 import { createViemTest } from '@morpho-org/test/vitest';
@@ -26,17 +29,20 @@ import { assert, describe, expect } from 'vitest';
 
 import {
   type LeverageOperationLimit,
+  type SimulationEffect,
   SimulationRevertedError,
   type SimulationTransaction,
   simulate,
 } from '../../src/index.js';
 import { simulationClientFor } from '../../src/test-helpers/index.js';
+import { setZeroExQuoteDeadline } from './zeroExRecordedDeadline.js';
 
 interface RecordedQuote {
   readonly blockNumber: string;
   readonly buyAmount: string;
   readonly sellAmount?: string;
   readonly maxSellAmount?: string;
+  readonly estimatedNetSellAmount?: string;
   readonly transaction: { readonly to: string; readonly data: Hex };
 }
 
@@ -107,14 +113,16 @@ const run = (
   {
     limit,
     delever,
+    effects,
   }: {
     readonly limit: LeverageOperationLimit;
-    readonly delever: SimulationTransaction;
+    readonly delever: readonly SimulationTransaction[];
+    readonly effects?: readonly SimulationEffect[];
   },
 ) =>
   simulate(
     simulationClientFor(client.transport.url, base, 60_000),
-    { limits: { operations: [limit] }, transactions: [delever] },
+    { limits: { operations: [limit], effects }, transactions: delever },
     { timeoutMs: 60_000 },
   );
 
@@ -152,14 +160,6 @@ describe('simulate: an exact-output Delever whose 0x pool moves after the quote'
             args: [market, DEBT, 0n, USER, USER],
           }),
         },
-        {
-          to: MORPHO,
-          data: encodeFunctionData({
-            abi: blueAbi,
-            functionName: 'setAuthorization',
-            args: [BUNDLE, true],
-          }),
-        },
       ],
     });
 
@@ -170,18 +170,49 @@ describe('simulate: an exact-output Delever whose 0x pool moves after the quote'
       data: userQuote.transaction.data,
     });
     const [settler] = exec.args as readonly [Address, ...unknown[]];
-    const signed = computeDeleverLimits({
-      quote: { mode: 'exactOutput', buyAmount, maxSellAmount },
-      slippage: 0n,
-      leverageData: await client
-        .extend(morphoViemExtension())
-        .morpho.blue(market, base.id)
-        .getLeverageData({ userAddress: USER }),
+    const leverageData = await client
+      .extend(morphoViemExtension())
+      .morpho.blue(market, base.id)
+      .getLeverageData({ userAddress: USER });
+    const slippage = 5_000_000_000_000_000n;
+    const prepared = await prepareBlueDelever(client, {
+      chainId: base.id,
+      account: USER,
+      marketParams: market,
+      leverageData,
+      now: leverageData.block.timestamp,
+      slippage,
+      quote: {
+        chainId: base.id,
+        taker: BUNDLE,
+        txOrigin: USER,
+        slippage,
+        sellToken: WETH,
+        buyToken: USDC,
+        blockNumber: BigInt(userQuote.blockNumber),
+        zid: 'recorded',
+        mode: 'exactOutput',
+        buyAmount,
+        maxSellAmount,
+        estimatedNetSellAmount: BigInt(userQuote.estimatedNetSellAmount ?? maxSellAmount),
+        transaction: {
+          to: getAddress(userQuote.transaction.to),
+          data: setZeroExQuoteDeadline(userQuote.transaction.data, leverageDeadline(leverageData)),
+          value: 0n,
+        },
+      },
     });
+    const transactions = buildTransactions(
+      parseTransactionPlan(serializeTransactionPlan(prepared)),
+    );
+    const [, built] = transactions;
+    assert(built?.action.type === 'blueDelever');
+    const signed = built.action.args;
     expect([signed.maxCollateralToSell, signed.minRepayAssets]).toEqual([maxSellAmount, buyAmount]);
     const limit: LeverageOperationLimit = {
       type: 'blueDelever',
       marketId: market.id,
+      account: USER,
       zeroExQuote: {
         settler,
         sellToken: WETH,
@@ -191,26 +222,31 @@ describe('simulate: an exact-output Delever whose 0x pool moves after the quote'
         maxSellAmount,
       },
     };
-    const delever: SimulationTransaction = {
+    const delever = transactions.map((transaction) => ({
       from: USER,
-      to: BUNDLE,
-      data: encodeFunctionData({
-        abi: zeroExLeverageBundlesV1Abi,
-        functionName: 'zeroExLeverageBundlesV1Delever',
-        args: [
-          market,
-          signed.maxCollateralToSell,
-          signed.minRepayAssets,
-          userQuote.transaction.data,
-          signed.maxLtv,
-          signed.deadline,
-        ],
-      }),
+      to: transaction.to,
+      data: transaction.data,
+      value: transaction.value,
+    }));
+
+    expect(transactions.map(({ action }) => action.type)).toEqual([
+      'blueAuthorization',
+      'blueDelever',
+      'blueAuthorization',
+    ]);
+    const revoke: SimulationEffect = {
+      type: 'blueAuthorization',
+      authorizer: USER,
+      authorized: BUNDLE,
+      isAuthorized: false,
     };
 
-    // Before the move, the Delever passes its limit.
-    const before = await run(client, { limit, delever });
-    expect(before.ok).toBe(true);
+    // Before the move, the Delever passes its limit and the last transaction revokes the bundle.
+    const before = await run(client, { limit, delever, effects: [revoke] });
+    assert(before.ok);
+    const checked = before.result.verification.limits;
+    assert(checked !== 'none');
+    expect(checked.effects).toEqual([{ ...revoke, txIdx: transactions.length - 1 }]);
 
     const moverSell = BigInt(moverQuote.sellAmount ?? 0);
     const allowanceHolder = getAddress(moverQuote.transaction.to);
@@ -236,7 +272,7 @@ describe('simulate: an exact-output Delever whose 0x pool moves after the quote'
     const [failure] = after.failures;
     assert(failure instanceof SimulationRevertedError);
     // The Delever itself reverts on the Settler's floor: maxSellAmount no longer buys the quoted USDC.
-    expect(failure.transactionIndex).toBe(0);
+    expect(failure.transactionIndex).toBe(1);
     assert(failure.revertData !== undefined);
     const { errorName, args } = decodeErrorResult({
       abi: settlerErrorsAbi,

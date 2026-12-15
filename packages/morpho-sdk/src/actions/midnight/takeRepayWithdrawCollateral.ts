@@ -13,6 +13,10 @@ import {
 } from '../../helpers/validateMidnightBounds.js';
 import { validateMidnightMarket } from '../../helpers/validateMidnightMarket.js';
 import { validateMidnightReceiver } from '../../helpers/validateMidnightReceiver.js';
+import {
+  MIDNIGHT_MAX_SETTLEMENT_FEE,
+  validateMidnightTakeBound,
+} from '../../helpers/validateMidnightTakeBound.js';
 import { validatePositiveInput } from '../../helpers/validatePositiveInput.js';
 import { validateTakeableOffers } from '../../helpers/validateTakeableOffers.js';
 import {
@@ -82,7 +86,8 @@ export interface MidnightTakeRepayWithdrawCollateralParams extends MidnightRefer
  *   is unused otherwise.
  * @param params.maxContinuousFee - Largest market continuous fee accepted, in the unit of the market's
  *   onchain `continuousFee` (`Market.continuousFee`): a WAD-scaled per-second rate, so `317097919n`
- *   is about 1% per year. The take reverts if the market fee is higher. Pass `maxUint256` for no cap.
+ *   is about 1% per year. The take reverts if the market fee is higher.
+ *   Pass the market's current fee; a looser value only protects up to the protocol maximum.
  * @param params.deadline - Bounded bundle execution deadline as a Unix timestamp in seconds. Not checked against the clock; validate freshness before building.
  * @param params.referralFeePct - Optional WAD-scaled referral fee paid out of the pulled assets.
  * @param params.referralFeeRecipient - Referral fee recipient; required with a positive fee.
@@ -109,6 +114,7 @@ export interface MidnightTakeRepayWithdrawCollateralParams extends MidnightRefer
  *   bundle accepts `uint256`, but a higher ceiling gives no slippage protection); when
  *   `maxContinuousFee` or `deadline` exceeds `uint256`; or when `nativeAmount` exceeds the maximum
  *   wNative amount this call can pull.
+ * @throws {MidnightTakeBoundTooLooseError} when the target's slippage bound is more than 10% looser than the outcome at the best price among the supplied offers.
  * @throws {UnboundedMidnightTakeInputError} when `deadline` is `maxUint256`.
  * @throws {ReferralFeePctExceededError} when `referralFeePct` is not below WAD.
  * @throws {MidnightReferralFeePctExceededError} when `referralFeePct` exceeds 10% (`WAD / 10n`).
@@ -138,7 +144,7 @@ export interface MidnightTakeRepayWithdrawCollateralParams extends MidnightRefer
  *   repayEnabled: true,
  *   collateralWithdrawals: [{ collateralIndex: 0n, assets: maxUint256 }],
  *   collateralReceiver: borrower,
- *   maxContinuousFee: maxUint256,
+ *   maxContinuousFee: BigInt(marketData.continuousFee),
  *   deadline: (await client.getBlock()).timestamp + 600n,
  * });
  * ```
@@ -242,6 +248,15 @@ export const parseMidnightTakeRepayWithdrawCollateral = (
       receiver: referralFeeRecipient,
     });
   }
+  // Validation only; rejects a bound that gives no protection against the supplied offers.
+  validateMidnightTakeBound({
+    side: 'buy',
+    target,
+    takeableOffers,
+    referralFeePct,
+    repayEnabled: params.repayEnabled,
+    settlementFee: MIDNIGHT_MAX_SETTLEMENT_FEE,
+  });
   const marketStruct = MarketUtils.toStruct(market);
   const nativeFunding = parseMidnightNativeFunding({
     chainId: params.chainId,

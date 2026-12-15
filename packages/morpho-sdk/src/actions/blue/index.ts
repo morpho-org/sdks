@@ -1,7 +1,7 @@
 export * from './borrow.js';
-export * from './close.js';
-export * from './delever.js';
-export * from './lever.js';
+export { type BlueCloseData, type BlueCloseParams, blueClose } from './close.js';
+export { type BlueDeleverParams, blueDelever } from './delever.js';
+export { type BlueLeverData, type BlueLeverParams, blueLever } from './lever.js';
 export * from './refinance.js';
 export * from './repay.js';
 export * from './repayWithdrawCollateral.js';

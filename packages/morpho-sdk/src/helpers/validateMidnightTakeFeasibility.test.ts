@@ -11,7 +11,9 @@ import {
 import {
   ExpiredDeadlineError,
   MidnightContinuousFeeAboveMaxError,
+  MidnightContinuousFeeCeilingTooLooseError,
   MidnightRepayExceedsDebtError,
+  MidnightTakeBoundTooLooseError,
   MidnightTakeableOffersNotFillableError,
   MidnightTakeTargetUnreachableError,
 } from '../types/index.js';
@@ -58,7 +60,7 @@ const buy = (overrides: Partial<Extract<MidnightTakeFeasibilityParams, { side: '
     referralFeePct: 0n,
     fallbackUnits: 0n,
     target: { type: 'units', units: 1_000n, maxBuyerAssets: 1_000n },
-    maxContinuousFee: maxUint256,
+    maxContinuousFee: 0n,
     ...overrides,
   });
 
@@ -72,7 +74,7 @@ const sell = (overrides: Partial<Extract<MidnightTakeFeasibilityParams, { side: 
     deadline,
     referralFeePct: 0n,
     fallbackUnits: 0n,
-    target: { type: 'units', units: 1_000n, minSellerAssets: 1n },
+    target: { type: 'units', units: 1_000n, minSellerAssets: 900n },
     increasesDebt: true,
     ...overrides,
   });
@@ -177,7 +179,7 @@ describe('validateMidnightTakeFeasibility', () => {
     expect(
       buy({
         takeableOffers: [outOfRange, take()],
-        target: { type: 'assets', assets: 500n, minUnits: 1n },
+        target: { type: 'assets', assets: 500n, minUnits: 468n },
       }),
     ).toHaveLength(1);
     expect(() => buy({ takeableOffers: [outOfRange] })).toThrow(
@@ -256,7 +258,7 @@ describe('validateMidnightTakeFeasibility', () => {
       sell({
         marketData: marketData({ settlementFeeCbps }),
         takeableOffers: [atFee, live],
-        target: { type: 'assets', assets: 500n, maxUnits: 1_000n },
+        target: { type: 'assets', assets: 500n, maxUnits: 575n },
       }),
     ).toEqual([live]);
     expect(
@@ -314,7 +316,7 @@ describe('validateMidnightTakeFeasibility', () => {
       buy({
         takeableOffers: [take({ tick: 0n }), expiredBuy],
         fallbackUnits: 1_000n,
-        target: { type: 'assets', assets: 900n, minUnits: 1n },
+        target: { type: 'assets', assets: 900n, minUnits: 810n },
       }),
     ).toEqual([expiredBuy]);
   });
@@ -323,6 +325,7 @@ describe('validateMidnightTakeFeasibility', () => {
     const build = () =>
       buy({
         marketData: marketData({ continuousFee: 10 }),
+        maxContinuousFee: 10n,
         takeableOffers: [take({ continuousFeeCap: 9n })],
       });
 
@@ -399,7 +402,7 @@ describe('validateMidnightTakeFeasibility', () => {
     const live = take();
     const result = buy({
       takeableOffers: [take({ tick: 0n }), live],
-      target: { type: 'assets', assets: 900n, minUnits: 1n },
+      target: { type: 'assets', assets: 900n, minUnits: 845n },
     });
 
     expect(result).toEqual([live]);
@@ -419,7 +422,7 @@ describe('validateMidnightTakeFeasibility', () => {
       const result = buy({
         takeableOffers: [take({ tick, expiry: 0n }), live],
         marketData: marketData({ settlementFeeCbps: [...settlementFeeCbps] }),
-        target: { type: 'assets', assets: 900n, minUnits: 1n },
+        target: { type: 'assets', assets: 900n, minUnits: 845n },
       });
 
       expect(result).toEqual([live]);
@@ -433,7 +436,7 @@ describe('validateMidnightTakeFeasibility', () => {
       buy({
         takeableOffers,
         marketData: marketData({ settlementFeeCbps: [1, 1, 1, 1, 1, 1, 1] }),
-        target: { type: 'assets', assets: 900n, minUnits: 1n },
+        target: { type: 'assets', assets: 900n, minUnits: 900n },
       }),
     ).toBe(takeableOffers);
   });
@@ -461,7 +464,7 @@ describe('validateMidnightTakeFeasibility', () => {
       marketData: marketData({
         settlementFeeCbps: [1_000, 1_000, 1_000, 1_000, 1_000, 1_000, 1_000],
       }),
-      target: { type: 'assets', assets: 900n, minUnits: 1n },
+      target: { type: 'assets', assets: 900n, minUnits: 844n },
     });
 
     expect(result).toEqual([live]);
@@ -531,6 +534,38 @@ describe('validateMidnightTakeFeasibility', () => {
     ).not.toThrow();
   });
 
+  test('default: maxContinuousFee up to 10% over the market fee', () => {
+    const fees = {
+      marketData: marketData({ continuousFee: 100 }),
+      takeableOffers: [take({ continuousFeeCap: 200n })],
+    };
+    expect(() => buy({ ...fees, maxContinuousFee: 100n })).not.toThrow();
+    expect(() => buy({ ...fees, maxContinuousFee: 110n })).not.toThrow();
+  });
+
+  test('[INV-17] error: maxContinuousFee more than 10% over the market fee', () => {
+    const build = (maxContinuousFee: bigint, continuousFee = 100) =>
+      buy({ marketData: marketData({ continuousFee }), maxContinuousFee });
+
+    expect(() => build(111n)).toThrow(MidnightContinuousFeeCeilingTooLooseError);
+    expect(() => build(maxUint256)).toThrow(
+      expect.objectContaining({ maxContinuousFee: maxUint256, continuousFee: 100n, limit: 110n }),
+    );
+    expect(() => build(1n, 0)).toThrow(
+      expect.objectContaining({ maxContinuousFee: 1n, continuousFee: 0n, limit: 0n }),
+    );
+    expect(() => build(10n, 9)).toThrow(expect.objectContaining({ limit: 9n }));
+  });
+
+  test('[INV-17] error: a bound more than 10% looser than the best live offer', () => {
+    expect(() => sell({ target: { type: 'units', units: 1_000n, minSellerAssets: 1n } })).toThrow(
+      MidnightTakeBoundTooLooseError,
+    );
+    expect(() => buy({ target: { type: 'assets', assets: 500n, minUnits: 1n } })).toThrow(
+      MidnightTakeBoundTooLooseError,
+    );
+  });
+
   test('error: maxContinuousFee below the market fee', () => {
     const build = () =>
       buy({
@@ -572,7 +607,7 @@ describe('validateMidnightTakeFeasibility', () => {
   test('behavior: an assets repay compares the debt net of the referral fee', () => {
     const repay = (assets: bigint) => () =>
       buy({
-        target: { type: 'assets', assets, minUnits: 1n },
+        target: { type: 'assets', assets, minUnits: 900n },
         referralFeePct: parseEther('0.01'),
         debt: 1_000n,
         fallbackUnits: 1_000n,
@@ -607,7 +642,7 @@ describe('validateMidnightTakeFeasibility', () => {
         marketData: market,
         now: maturity - 30n * 86_400n,
         deadline: maturity - 86_400n,
-        target: { type: 'assets', assets: 900n, minUnits: 1n },
+        target: { type: 'assets', assets: 900n, minUnits: 1_800n },
       }),
     ).toEqual([zeroPrice, live]);
   });

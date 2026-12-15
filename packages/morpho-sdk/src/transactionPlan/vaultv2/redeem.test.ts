@@ -1,15 +1,25 @@
 import { Token } from '@morpho-org/blue-sdk';
-import { getChainAddress } from '@morpho-org/morpho-ts';
-import { createMockClient, mockRead } from '@morpho-org/test/mock';
-import { createPublicClient, custom, erc20Abi, maxUint256, toHex, zeroAddress } from 'viem';
+import { fetchAccrualVaultV2 } from '@morpho-org/blue-sdk-viem';
+import { getChainAddress, getChainAddresses, registerCustomAddresses } from '@morpho-org/morpho-ts';
+import { createMockClient, expectReadCall, mockRead } from '@morpho-org/test/mock';
+import {
+  createPublicClient,
+  custom,
+  defineChain,
+  erc20Abi,
+  maxUint256,
+  toHex,
+  zeroAddress,
+} from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { mainnet } from 'viem/chains';
-import { assert, describe, expect, expectTypeOf, test } from 'vitest';
+import { base, mainnet } from 'viem/chains';
+import { assert, describe, expect, expectTypeOf, test, vi } from 'vitest';
 
 import type { TransactionPlan } from '../types.js';
 
-import { IN_KIND_VAULT } from '../../../test/fixtures/inKindRedeem.js';
+import { IN_KIND_VAULT, inKindVaultV2Data } from '../../../test/fixtures/inKindRedeem.js';
 import { withChainTimestamp } from '../../../test/helpers/time.js';
+import { midnightAdapterFactoryAbi, vaultV2Abi } from '../../abis.js';
 import { encodeVaultSharesPermit } from '../../actions/requirements/encode/encodeVaultSharesPermit.js';
 import { vaultV2Redeem } from '../../actions/vaultV2/redeem.js';
 import {
@@ -33,8 +43,14 @@ import {
 import { parseTransactionPlan, serializeTransactionPlan } from '../serde.js';
 import { prepareVaultV2Redeem, type VaultV2RedeemPlanParams } from './redeem.js';
 
+vi.mock(import('@morpho-org/blue-sdk-viem'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  fetchAccrualVaultV2: vi.fn(() => Promise.resolve(inKindVaultV2Data())),
+}));
+
 const IN_KIND_USER = privateKeyToAccount(toHex(1n, { size: 32 })).address;
 const deadline = 2_000_000_000n;
+const factory = getChainAddress(mainnet.id, 'midnightAdapterFactory');
 const spender = getChainAddress(1, 'bundles.vaultBundlesV1');
 const requirement = encodeVaultSharesPermit({
   vault: new Token({ address: IN_KIND_VAULT }),
@@ -143,6 +159,12 @@ test.each([
     const handle = createMockClient(mainnet);
     mockRead(handle, {
       address: IN_KIND_VAULT,
+      abi: vaultV2Abi,
+      functionName: 'liquidityAdapter',
+      result: zeroAddress,
+    });
+    mockRead(handle, {
+      address: IN_KIND_VAULT,
       abi: erc20Abi,
       functionName: 'allowance',
       result: maxUint256,
@@ -170,8 +192,78 @@ test.each([
 );
 
 describe('Vault V2 redeem plan encoding', () => {
+  test('reuses the snapshot without adapter reads or a redundant chain check', async () => {
+    const handle = createMockClient(mainnet);
+    const shareToken = inKindVaultV2Data();
+    mockRead(handle, {
+      address: shareToken.address,
+      abi: erc20Abi,
+      functionName: 'allowance',
+      result: maxUint256,
+    });
+    const plan = await prepareVaultV2Redeem(handle.client, { ...inputs, shareToken });
+    expect(plan.steps.map(({ action }) => action.type)).toEqual(['vaultV2Redeem']);
+    expect(handle.request.mock.calls.map(([call]) => call.method).sort()).toEqual([
+      'eth_call',
+      'eth_chainId',
+      'eth_getCode',
+    ]);
+  });
+
+  test('skips adapter reads when no Midnight adapter factory is registered', async () => {
+    const chain = defineChain({ ...mainnet, id: 999_325 });
+    const { midnightAdapterFactory: _midnightAdapterFactory, ...addresses } = getChainAddresses(
+      mainnet.id,
+    );
+    registerCustomAddresses({ addresses: { [chain.id]: addresses } });
+    const handle = createMockClient(chain);
+    mockRead(handle, {
+      address: inputs.vault,
+      abi: erc20Abi,
+      functionName: 'allowance',
+      result: maxUint256,
+    });
+    const plan = await prepareVaultV2Redeem(handle.client, {
+      ...inputs,
+      chainId: chain.id,
+      shareToken: new Token({ address: inputs.vault }),
+    });
+    expect(plan.steps.map(({ action }) => action.type)).toEqual(['vaultV2Redeem']);
+    expect(handle.request.mock.calls.map(([call]) => call.method).sort()).toEqual([
+      'eth_call',
+      'eth_chainId',
+      'eth_getCode',
+    ]);
+    expect(fetchAccrualVaultV2).not.toHaveBeenCalled();
+  });
+
+  test('error: rejects the wrong RPC chain before reading adapters with a registered factory', async () => {
+    const handle = createMockClient(mainnet);
+    handle.request.mockResolvedValue(toHex(base.id));
+    await expect(
+      prepareVaultV2Redeem(handle.client, {
+        ...inputs,
+        shareToken: new Token({ address: inputs.vault }),
+      }),
+    ).rejects.toThrow(new ChainIdMismatchError(base.id, mainnet.id));
+    expect(handle.request.mock.calls.map(([call]) => call.method)).toEqual(['eth_chainId']);
+  });
+
   test('stores insufficient-allowance approvals in shares, not assets', async () => {
     const handle = createMockClient(mainnet);
+    const adapter = '0x0000000000000000000000000000000000001A03';
+    mockRead(handle, {
+      address: inputs.vault,
+      abi: vaultV2Abi,
+      functionName: 'liquidityAdapter',
+      result: adapter,
+    });
+    mockRead(handle, {
+      address: factory,
+      abi: midnightAdapterFactoryAbi,
+      functionName: 'isCreated',
+      result: false,
+    });
     mockRead(handle, {
       address: inputs.vault,
       abi: erc20Abi,
@@ -186,6 +278,17 @@ describe('Vault V2 redeem plan encoding', () => {
       expiresAt: Number(deadline),
       supportSignature: false,
     });
+    expect(
+      expectReadCall(handle, {
+        address: factory,
+        abi: midnightAdapterFactoryAbi,
+        functionName: 'isCreated',
+      }).map(({ args }) => args),
+    ).toEqual([[adapter]]);
+    expect(fetchAccrualVaultV2).not.toHaveBeenCalled();
+    expect(
+      handle.request.mock.calls.filter(([call]) => call.method === 'eth_chainId'),
+    ).toHaveLength(1);
     expect(plan.steps[0]?.action.type).toBe('erc20Approval');
     expect(plan.steps[0]?.action.inputs).toMatchObject({
       token: inputs.vault,

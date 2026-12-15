@@ -71,7 +71,7 @@ export async function prepareVaultV1Redeem(
   client: Client,
   params: VaultV1RedeemPlanParams,
 ): Promise<TransactionPlan> {
-  return prepareVaultRedeem(client, { ...params, type: 'vaultV1Redeem' });
+  return prepareVaultRedeem({ client }, { ...params, type: 'vaultV1Redeem' });
 }
 
 /** @internal Encodes a redemption from fixed inputs and the referenced share permit. */

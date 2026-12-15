@@ -39,6 +39,7 @@ import {
   MidnightCalldataEncodingError,
   MidnightMarketAddressMismatchError,
   MidnightOfferSideMismatchError,
+  MidnightTakeBoundTooLooseError,
   MidnightTakeableOfferMarketMismatchError,
   NegativeInputError,
   NonPositiveInputError,
@@ -483,6 +484,20 @@ describe('midnightAdapterBuy', () => {
     );
   });
 
+  test('[INV-17] error: MidnightTakeBoundTooLooseError when maxBuyerAssets gives no protection', () => {
+    expect(() =>
+      midnightAdapterBuy({
+        ...params,
+        target: { type: 'units', units: 100n, maxBuyerAssets: 1_000n },
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        constructor: MidnightTakeBoundTooLooseError,
+        field: 'target.maxBuyerAssets',
+      }),
+    );
+  });
+
   test('error: NonPositiveInputError when a fill takes zero units', () => {
     expect(() =>
       midnightAdapterBuy({
@@ -676,7 +691,6 @@ describe('midnightAdapterBuy', () => {
         .filter((address) => address.toLowerCase() !== adapter),
       sameMarket: fc.boolean(),
       amount: fc.bigInt({ min: 1n, max: maxUint128 }),
-      bound: fc.bigInt({ min: 1n, max: maxUint128 }),
       assetsTarget: fc.boolean(),
       maxContinuousFee: fc.bigInt({ min: 0n, max: maxUint256 }),
       deadline: fc.bigInt({ min: 1n, max: maxUint256 - 1n }),
@@ -689,7 +703,6 @@ describe('midnightAdapterBuy', () => {
       fundingAdapter,
       sameMarket,
       amount,
-      bound,
       assetsTarget,
       maxContinuousFee,
       deadline,
@@ -705,6 +718,9 @@ describe('midnightAdapterBuy', () => {
             : type === 'morphoVaultV1Adapter'
               ? { type, adapter: fundingAdapter }
               : { type, adapter: fundingAdapter, market: fundingMarket };
+      // The fixture offer prices a unit near one asset, so a bound equal to the amount is within
+      // the take slippage tolerance.
+      const bound = amount;
       const target = assetsTarget
         ? ({ type: 'assets', assets: amount, minUnits: bound } as const)
         : ({ type: 'units', units: amount, maxBuyerAssets: bound } as const);

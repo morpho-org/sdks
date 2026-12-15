@@ -15,6 +15,7 @@ import {
   LeverageOracleDeviationError,
   LeverageOraclePriceUnavailableError,
   LimitAccountMismatchError,
+  MidnightTakeBoundTooLooseSimulationError,
   MissingExpectedQuoteError,
   RpcTransportError,
   SIMULATION_ERROR_CODES,
@@ -62,6 +63,7 @@ const ERROR_GROUPS = [
 const ERROR_GROUP_BY_CODE = {
   BLACKLIST_ERROR: SimulationSafetyError,
   LEVERAGE_ORACLE_DEVIATION: SimulationSafetyError,
+  MIDNIGHT_TAKE_BOUND_TOO_LOOSE: SimulationSafetyError,
   LEVERAGE_ORACLE_PRICE_UNAVAILABLE: SimulationSafetyError,
   LEVERAGE_OPERATION_MISMATCH: SimulationSafetyError,
   LEVERAGE_LIMIT_VIOLATION: SimulationExecutionError,
@@ -95,6 +97,7 @@ const SEVERITY_BY_CLASS = {
   BlacklistViolationError: 'fatal',
   LeverageOracleDeviationError: 'fatal',
   LeverageOraclePriceUnavailableError: 'fatal',
+  MidnightTakeBoundTooLooseSimulationError: 'fatal',
   LeverageOperationMismatchError: 'fatal',
   AdapterVaultMismatchError: 'fatal',
   SimulationEffectError: 'fatal',
@@ -174,6 +177,11 @@ const errors = [
     max: 15n * 10n ** 16n,
   }),
   new LeverageOraclePriceUnavailableError(0, A),
+  new MidnightTakeBoundTooLooseSimulationError(0, {
+    field: 'target.minSellerAssets',
+    value: 1n,
+    limit: 9n,
+  }),
   new LeverageOperationMismatchError('mismatch', {
     operationType: 'blueLever',
     reason: 'calldata',
@@ -367,6 +375,7 @@ describe('SimulationPackageError', () => {
         "UNUSED_AUTHORIZATION",
         "SIMULATION_EFFECT_FAILED",
         "LEVERAGE_ORACLE_DEVIATION",
+        "MIDNIGHT_TAKE_BOUND_TOO_LOOSE",
         "LEVERAGE_ORACLE_PRICE_UNAVAILABLE",
         "LEVERAGE_OPERATION_MISMATCH",
         "LEVERAGE_LIMIT_VIOLATION",
@@ -430,6 +439,7 @@ describe('SimulationPackageError', () => {
           "LEVERAGE_OPERATION_MISMATCH",
           "LEVERAGE_ORACLE_DEVIATION",
           "LEVERAGE_ORACLE_PRICE_UNAVAILABLE",
+          "MIDNIGHT_TAKE_BOUND_TOO_LOOSE",
           "SIMULATION_EFFECT_FAILED",
           "UNEXPECTED_MIDNIGHT_AUTHORIZATION",
           "UNEXPECTED_MORPHO_AUTHORIZATION",
@@ -619,7 +629,7 @@ describe('severity', () => {
     const severities: SimulationErrorSeverity[] = Object.values(SEVERITY_BY_CLASS);
     const count = (level: SimulationErrorSeverity) =>
       severities.filter((severity) => severity === level).length;
-    expect([count('fatal'), count('error'), count('warn')]).toEqual([11, 14, 5]);
+    expect([count('fatal'), count('error'), count('warn')]).toEqual([12, 14, 5]);
   });
 
   test('behavior: groups set the default and only UnusedAuthorizationError overrides it', () => {

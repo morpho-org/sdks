@@ -138,6 +138,8 @@ import {
  * declare const marketId: Hex;
  * declare const lender: Address;
  * declare const quote: MidnightApiQuoteResult;
+ * // Units the quote expects for these assets.
+ * declare const expectedUnits: bigint;
  * const client = createPublicClient({ chain: base, transport: http() }).extend(
  *   morphoViemExtension(),
  * );
@@ -146,7 +148,7 @@ import {
  * const output = midnight.takeLend({
  *   accountAddress: lender,
  *   marketData,
- *   target: { type: "assets", assets: 1_000_000n, minUnits: 900_000n },
+ *   target: { type: "assets", assets: 1_000_000n, minUnits: (expectedUnits * 99n) / 100n },
  *   takeableOffers: quote.data.takeableOffers,
  *   maxContinuousFee: BigInt(marketData.continuousFee),
  *   now: (await client.getBlock()).timestamp,
@@ -381,7 +383,8 @@ export class MorphoMidnight {
    * @param raw.takeableOffers - Borrow-side offers returned by the Midnight API.
    * @param raw.maxContinuousFee - Largest market continuous fee accepted, in the unit of the market's
    *   onchain `continuousFee` (`Market.continuousFee`): a WAD-scaled per-second rate, so `317097919n`
-   *   is about 1% per year. The take reverts if the market fee is higher. Pass `maxUint256` for no cap.
+   *   is about 1% per year. The take reverts if the market fee is higher.
+   *   Pass the market's current fee; more than 10% above it is refused.
    * @param raw.deadline - Bundle execution deadline as a Unix timestamp in seconds.
    * @param raw.referralFeePct - Optional WAD-scaled referral fee paid out of the pulled assets.
    * @param raw.referralFeeRecipient - Referral fee recipient; required with a positive fee.
@@ -405,6 +408,7 @@ export class MorphoMidnight {
    * @throws {InvalidMidnightNativeAmountTypeError} when `nativeAmount` is supplied as a non-bigint.
    * @throws {ChainWNativeMissingError} when wNative is not configured for the chain.
    * @throws {NativeAmountOnNonWNativeAssetError} when `marketData.params.loanToken` is not wNative.
+   * @throws {MidnightTakeBoundTooLooseError} when the target's slippage bound is more than 10% looser than the outcome at the best price among the supplied offers.
    * @throws {UnboundedMidnightTakeInputError} when `target.units` or
    *   `target.maxBuyerAssets` is `maxUint256`.
    * @throws {ExpiredDeadlineError} when `deadline` has expired.
@@ -416,6 +420,7 @@ export class MorphoMidnight {
    * @throws {ReferralFeePctExceededError} when `referralFeePct` is not below WAD.
    * @throws {MidnightReferralFeePctExceededError} when `referralFeePct` exceeds 10% (`WAD / 10n`).
    * @throws {ReferralFeeRecipientMissingError} when a positive referral fee has no recipient.
+   * @throws {MidnightContinuousFeeCeilingTooLooseError} when `maxContinuousFee` is more than 10% above the market's continuous fee.
    * @throws {MidnightContinuousFeeAboveMaxError} when `maxContinuousFee` is below the market's
    *   current continuous fee.
    * @throws {MidnightTakeableOffersNotFillableError} when every takeable offer is expired, not yet
@@ -435,6 +440,8 @@ export class MorphoMidnight {
    * declare const marketId: Hex;
    * declare const lender: Address;
    * declare const quote: MidnightApiQuoteResult;
+   * // Units the quote expects for these assets.
+   * declare const expectedUnits: bigint;
    * const client = createPublicClient({ chain: base, transport: http() }).extend(
    *   morphoViemExtension(),
    * );
@@ -443,7 +450,7 @@ export class MorphoMidnight {
    * const output = midnight.takeLend({
    *   accountAddress: lender,
    *   marketData,
-   *   target: { type: "assets", assets: 1_000_000n, minUnits: 900_000n },
+   *   target: { type: "assets", assets: 1_000_000n, minUnits: (expectedUnits * 99n) / 100n },
    *   takeableOffers: quote.data.takeableOffers,
    *   maxContinuousFee: BigInt(marketData.continuousFee),
    *   now: (await client.getBlock()).timestamp,
@@ -550,6 +557,7 @@ export class MorphoMidnight {
    * @throws {MidnightMarketAddressMismatchError} when market data targets another Midnight deployment.
    * @throws {NonPositiveInputError} when the target amount, `maxUnits` or `minSellerAssets` is not positive.
    * @throws {NegativeInputError} when a takeable offer cap or `referralFeePct` is negative.
+   * @throws {MidnightTakeBoundTooLooseError} when the target's slippage bound is more than 10% looser than the outcome at the best price among the supplied offers.
    * @throws {UnboundedMidnightTakeInputError} when `target.units` or
    *   `target.maxUnits` is `maxUint256`.
    * @throws {MidnightZeroReceiverError} when `receiver` is the zero address.
@@ -717,6 +725,7 @@ export class MorphoMidnight {
    * @throws {NonPositiveInputError} when the target amount, `maxUnits` or `minSellerAssets` is
    *   not positive.
    * @throws {NegativeInputError} when a takeable offer cap or `referralFeePct` is negative.
+   * @throws {MidnightTakeBoundTooLooseError} when the target's slippage bound is more than 10% looser than the outcome at the best price among the supplied offers.
    * @throws {UnboundedMidnightTakeInputError} when `target.units` or `target.maxUnits` is `maxUint256`.
    * @throws {MidnightZeroReceiverError} when `receiver` is the zero address.
    * @throws {MidnightContractReceiverError} when `receiver` is a Midnight protocol contract or a
@@ -858,6 +867,7 @@ export class MorphoMidnight {
    * @throws {InvalidMidnightNativeAmountTypeError} when `nativeAmount` is supplied as a non-bigint.
    * @throws {ChainWNativeMissingError} when wNative is not configured for the chain.
    * @throws {NativeAmountOnNonWNativeAssetError} when no collateral pull uses wNative.
+   * @throws {MidnightTakeBoundTooLooseError} when the target's slippage bound is more than 10% looser than the outcome at the best price among the supplied offers.
    * @throws {UnboundedMidnightTakeInputError} when `target.units` or
    *   `target.maxUnits` is `maxUint256`.
    * @throws {MidnightZeroReceiverError} when `receiver` is the zero address.
@@ -1048,7 +1058,8 @@ export class MorphoMidnight {
    *   `collateralWithdrawals` is non-empty, and is unused otherwise.
    * @param raw.maxContinuousFee - Largest market continuous fee accepted, in the unit of the market's
    *   onchain `continuousFee` (`Market.continuousFee`): a WAD-scaled per-second rate, so `317097919n`
-   *   is about 1% per year. The take reverts if the market fee is higher. Pass `maxUint256` for no cap.
+   *   is about 1% per year. The take reverts if the market fee is higher.
+   *   Pass the market's current fee; more than 10% above it is refused.
    * @param raw.deadline - Bundle execution deadline as a Unix timestamp in seconds.
    * @param raw.referralFeePct - Optional WAD-scaled referral fee paid out of the pulled assets.
    * @param raw.referralFeeRecipient - Referral fee recipient; required with a positive fee.
@@ -1089,6 +1100,8 @@ export class MorphoMidnight {
    * @throws {ReferralFeePctExceededError} when `referralFeePct` is not below WAD.
    * @throws {MidnightReferralFeePctExceededError} when `referralFeePct` exceeds 10% (`WAD / 10n`).
    * @throws {ReferralFeeRecipientMissingError} when a positive referral fee has no recipient.
+   * @throws {MidnightTakeBoundTooLooseError} when the target's slippage bound is more than 10% looser than the outcome at the best price among the live offers.
+   * @throws {MidnightContinuousFeeCeilingTooLooseError} when `maxContinuousFee` is more than 10% above the market's continuous fee.
    * @throws {MidnightContinuousFeeAboveMaxError} when `maxContinuousFee` is below the market's
    *   current continuous fee.
    * @throws {MidnightRepayExceedsDebtError} when a reduce-only repay target exceeds the position's debt.

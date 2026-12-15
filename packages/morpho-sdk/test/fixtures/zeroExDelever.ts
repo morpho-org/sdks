@@ -84,6 +84,7 @@ export const makeDeleverQuote = (
     readonly minBuyAmount?: bigint;
     readonly swapInput?: bigint;
     readonly deadline?: bigint;
+    readonly swapFee?: NonNullable<ZeroExExactInputQuote['swapFee']>;
   } = {},
 ): ZeroExExactInputQuote => {
   const sellAmount = params.sellAmount ?? BTC / 100n;
@@ -109,6 +110,10 @@ export const makeDeleverQuote = (
         buyToken: zeroExFixture.loanToken,
         minAmountOut: minBuyAmount,
         deadline: params.deadline,
+        swapFee: params.swapFee && {
+          recipient: params.swapFee.recipient,
+          ppm: params.swapFee.pct / 10n ** 12n,
+        },
       }),
       value: 0n,
     },
@@ -116,6 +121,7 @@ export const makeDeleverQuote = (
     sellAmount,
     buyAmount,
     minBuyAmount,
+    ...(params.swapFee !== undefined && { swapFee: params.swapFee }),
   };
 };
 
@@ -133,6 +139,7 @@ export const makeDeleverExactOutputQuote = (
     readonly slippage?: bigint;
     readonly sellToken?: `0x${string}`;
     readonly buyToken?: `0x${string}`;
+    readonly swapFee?: NonNullable<ZeroExExactOutputQuote['swapFee']>;
   } = {},
 ): ZeroExExactOutputQuote => {
   const maxSellAmount = params.maxSellAmount ?? BTC / 100n;
@@ -158,6 +165,10 @@ export const makeDeleverExactOutputQuote = (
         recipient: zeroExFixture.bundle,
         buyToken,
         minAmountOut: params.minAmountOut ?? buyAmount,
+        swapFee: params.swapFee && {
+          recipient: params.swapFee.recipient,
+          ppm: params.swapFee.pct / 10n ** 12n,
+        },
       }),
       value: 0n,
     },
@@ -165,5 +176,6 @@ export const makeDeleverExactOutputQuote = (
     buyAmount,
     maxSellAmount,
     estimatedNetSellAmount: (maxSellAmount * 99n) / 100n,
+    ...(params.swapFee !== undefined && { swapFee: params.swapFee }),
   };
 };

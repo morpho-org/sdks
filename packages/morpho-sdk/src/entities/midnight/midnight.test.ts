@@ -464,9 +464,9 @@ const takeFlowCases: readonly {
       midnight().takeLend({
         marketData: marketData(),
         accountAddress: midnightAddresses.taker,
-        target: { type: 'assets', assets: 1_000n, minUnits: 900n },
+        target: { type: 'assets', assets: 1_000n, minUnits: 938n },
         takeableOffers,
-        maxContinuousFee: maxUint256,
+        maxContinuousFee: 0n,
         deadline,
       }),
   },
@@ -524,7 +524,7 @@ const takeFlowCases: readonly {
         target: { type: 'units', units: 1_000n, maxBuyerAssets: 990n },
         takeableOffers,
         repayEnabled: true,
-        maxContinuousFee: maxUint256,
+        maxContinuousFee: 0n,
         deadline,
       }),
   },
@@ -889,9 +889,9 @@ describe('MorphoMidnight', () => {
     const params = {
       marketData: marketData(),
       accountAddress: midnightAddresses.taker,
-      target: { type: 'assets', assets: 1_000n, minUnits: 900n },
+      target: { type: 'assets', assets: 1_000n, minUnits: 938n },
       takeableOffers: [midnightApiTake()],
-      maxContinuousFee: maxUint256,
+      maxContinuousFee: 0n,
       deadline: Time.timestamp() + 600n,
     } as const;
 
@@ -901,9 +901,9 @@ describe('MorphoMidnight', () => {
       expect(tx.to).toBe(midnightBundlesV2);
       expect(tx.action.args).toEqual({
         market: midnightMarketId,
-        target: { type: 'assets', assets: 1_000n, minUnits: 900n },
+        target: { type: 'assets', assets: 1_000n, minUnits: 938n },
         takeableOffers: 1,
-        maxContinuousFee: maxUint256,
+        maxContinuousFee: 0n,
         deadline: params.deadline,
         referralFeePct: 0n,
         referralFeeRecipient: zeroAddress,
@@ -1043,7 +1043,7 @@ describe('MorphoMidnight', () => {
       const requirements = await midnightWithHandle(handle)
         .takeLend({
           ...params,
-          target: { type: 'assets', assets: 1_000n, minUnits: 900n },
+          target: { type: 'assets', assets: 1_000n, minUnits: 938n },
         })
         .getRequirements();
 
@@ -1081,7 +1081,7 @@ describe('MorphoMidnight', () => {
       expect(() =>
         midnight().takeLend({
           ...params,
-          target: { type: 'assets', assets: 0n, minUnits: 900n },
+          target: { type: 'assets', assets: 0n, minUnits: 938n },
         }),
       ).toThrow(NonPositiveInputError);
       expect(() =>
@@ -1292,7 +1292,7 @@ describe('MorphoMidnight', () => {
           ...params,
           marketData: market,
           ...healthParams,
-          target: { type: 'units', units, minSellerAssets: 1n },
+          target: { type: 'units', units, minSellerAssets: 659n },
         });
 
       expect(() => borrow(770n)).toThrow(BorrowExceedsSafeLtvError);
@@ -1312,7 +1312,7 @@ describe('MorphoMidnight', () => {
             debt: 500n,
             collateral: [1_000n],
           }),
-          target: { type: 'units', units: 300n, minSellerAssets: 1n },
+          target: { type: 'units', units: 300n, minSellerAssets: 259n },
         });
       } catch (caught) {
         error = caught;
@@ -1334,7 +1334,7 @@ describe('MorphoMidnight', () => {
             debt: 800n,
             collateral: [1_000n],
           }),
-          target: { type: 'units', units: 300n, minSellerAssets: 1n },
+          target: { type: 'units', units: 300n, minSellerAssets: 259n },
         });
       } catch (caught) {
         error = caught;
@@ -1788,7 +1788,7 @@ describe('MorphoMidnight', () => {
           marketData: market,
           ...healthParams,
           collateralSupplies: [{ collateralIndex: 0n, assets: 500n }],
-          target: { type: 'units', units, minSellerAssets: 1n },
+          target: { type: 'units', units, minSellerAssets: 659n },
         });
 
       expect(() => borrow(770n)).toThrow(BorrowExceedsSafeLtvError);
@@ -1809,7 +1809,7 @@ describe('MorphoMidnight', () => {
             collateral: [999n],
           }),
           collateralSupplies: [{ collateralIndex: 0n, assets: 1n }],
-          target: { type: 'units', units: 300n, minSellerAssets: 1n },
+          target: { type: 'units', units: 300n, minSellerAssets: 259n },
         });
       } catch (caught) {
         error = caught;
@@ -1898,7 +1898,7 @@ describe('MorphoMidnight', () => {
       target: { type: 'units', units: 1_000n, maxBuyerAssets: 990n },
       takeableOffers: [midnightApiTake()],
       repayEnabled: true,
-      maxContinuousFee: maxUint256,
+      maxContinuousFee: 0n,
       deadline: Time.timestamp() + 600n,
     } as const;
 
@@ -1925,7 +1925,7 @@ describe('MorphoMidnight', () => {
         collateralWithdrawals: [],
         collateralReceiver: midnightAddresses.taker,
         takeableOffers: 1,
-        maxContinuousFee: maxUint256,
+        maxContinuousFee: 0n,
         deadline: params.deadline,
         referralFeePct: 0n,
         referralFeeRecipient: zeroAddress,
@@ -2141,7 +2141,7 @@ describe('MorphoMidnight', () => {
           collateral: [1_000n],
           collateralPrices: [],
         }),
-        target: { type: 'units', units: 500n, maxBuyerAssets: 990n },
+        target: { type: 'units', units: 500n, maxBuyerAssets: 550n },
       });
 
       expect(() => output.buildTx()).not.toThrow();
@@ -2153,10 +2153,10 @@ describe('MorphoMidnight', () => {
         ...params,
         marketData: market,
         ...positionHealthParams(market, {
-          debt: 770n,
+          debt: 776n,
           collateral: [1_000n],
         }),
-        target: { type: 'assets', assets: 20n, minUnits: 12n },
+        target: { type: 'assets', assets: 20n, minUnits: 18n },
         repayEnabled: false,
         collateralWithdrawals: [{ collateralIndex: 0n, assets: 10n }],
       });
@@ -2172,10 +2172,10 @@ describe('MorphoMidnight', () => {
           ...params,
           marketData: market,
           ...positionHealthParams(market, {
-            debt: 770n,
+            debt: 777n,
             collateral: [1_000n],
           }),
-          target: { type: 'assets', assets: 20n, minUnits: 11n },
+          target: { type: 'assets', assets: 20n, minUnits: 18n },
           repayEnabled: false,
           collateralWithdrawals: [{ collateralIndex: 0n, assets: 10n }],
         }),
@@ -5899,9 +5899,9 @@ describe('approval thresholds', () => {
           .takeLend({
             marketData: marketData(),
             accountAddress: midnightAddresses.taker,
-            target: { type: 'assets', assets: 1_000n, minUnits: 900n },
+            target: { type: 'assets', assets: 1_000n, minUnits: 938n },
             takeableOffers: [midnightApiTake()],
-            maxContinuousFee: maxUint256,
+            maxContinuousFee: 0n,
             deadline: Time.timestamp() + 600n,
           })
           .getRequirements(requirementsParams),
@@ -5921,7 +5921,7 @@ describe('approval thresholds', () => {
             accountAddress: midnightAddresses.taker,
             target: { type: 'units', units: 1_100n, maxBuyerAssets: 1_100n },
             takeableOffers: [midnightApiTake()],
-            maxContinuousFee: maxUint256,
+            maxContinuousFee: 0n,
             deadline: Time.timestamp() + 600n,
           })
           .getRequirements(requirementsParams),
@@ -5982,7 +5982,7 @@ describe('approval thresholds', () => {
             target: { type: 'units', units: 1_000n, maxBuyerAssets: 990n },
             takeableOffers: [midnightApiTake()],
             repayEnabled: true,
-            maxContinuousFee: maxUint256,
+            maxContinuousFee: 0n,
             deadline: Time.timestamp() + 600n,
           })
           .getRequirements(requirementsParams),
@@ -6004,7 +6004,7 @@ describe('approval thresholds', () => {
             target: { type: 'assets', assets: 500n, minUnits: 450n },
             takeableOffers: [midnightApiTake()],
             repayEnabled: true,
-            maxContinuousFee: maxUint256,
+            maxContinuousFee: 0n,
             deadline: Time.timestamp() + 600n,
           })
           .getRequirements(requirementsParams),
@@ -6373,7 +6373,7 @@ describe('take feasibility fallbacks', () => {
       target: { type: 'units', units: 1_000n, maxBuyerAssets: 1_000n },
       takeableOffers: [midnightApiTake({ expiry: 999n })],
       repayEnabled: true,
-      maxContinuousFee: maxUint256,
+      maxContinuousFee: 0n,
       deadline: Time.timestamp() + 600n,
       ...overrides,
     });
@@ -6382,7 +6382,7 @@ describe('take feasibility fallbacks', () => {
       expect(() =>
         midnight().takeRepayWithdrawCollateral(
           params({
-            target: { type: 'units', units: 1_001n, maxBuyerAssets: 2_000n },
+            target: { type: 'units', units: 1_001n, maxBuyerAssets: 1_102n },
           }),
         ),
       ).toThrow(MidnightRepayExceedsDebtError);
@@ -6417,10 +6417,10 @@ describe('take feasibility fallbacks', () => {
           marketData: marketData(),
           ...positionHealthParams(marketData(), { debt: 1_000n }),
           accountAddress: midnightAddresses.taker,
-          target: { type: 'assets', assets: 500n, minUnits: 1n },
+          target: { type: 'assets', assets: 500n, minUnits: 468n },
           takeableOffers: [midnightApiTake({ tick: 0n }), midnightApiTake()],
           repayEnabled: false,
-          maxContinuousFee: maxUint256,
+          maxContinuousFee: 0n,
           deadline: Time.timestamp() + 600n,
         })
         .buildTx();
@@ -6475,13 +6475,13 @@ describe.each([
         ? ({
             type: 'assets',
             assets: 10n,
-            minUnits: 1n,
+            minUnits: 9n,
             ...(extended && { maxUnits: 999n }),
           } as const)
         : ({
             type: 'units',
             units: 10n,
-            maxBuyerAssets: 20n,
+            maxBuyerAssets: 11n,
             ...(extended && { minSellerAssets: 999n }),
           } as const);
     const sellTarget =
@@ -6489,13 +6489,13 @@ describe.each([
         ? ({
             type: 'assets',
             assets: 10n,
-            maxUnits: 20n,
+            maxUnits: 11n,
             ...(extended && { minUnits: 999n }),
           } as const)
         : ({
             type: 'units',
             units: 10n,
-            minSellerAssets: 1n,
+            minSellerAssets: 9n,
             ...(extended && { maxBuyerAssets: 999n }),
           } as const);
     const cases = [
@@ -6511,7 +6511,7 @@ describe.each([
             target: buyTarget,
             takeableOffers: offers,
             deadline: Time.timestamp() + 600n,
-            maxContinuousFee: maxUint256,
+            maxContinuousFee: 0n,
           });
         },
         standalone: (offers: readonly MidnightTakeableOffer[]) =>
@@ -6521,7 +6521,7 @@ describe.each([
             target: buyTarget,
             takeableOffers: offers,
             deadline: Time.timestamp() + 600n,
-            maxContinuousFee: maxUint256,
+            maxContinuousFee: 0n,
           }),
       },
       {
@@ -6613,7 +6613,7 @@ describe.each([
             target: buyTarget,
             takeableOffers: offers,
             deadline: Time.timestamp() + 600n,
-            maxContinuousFee: maxUint256,
+            maxContinuousFee: 0n,
             repayEnabled: false,
             collateralWithdrawals: [{ collateralIndex: 0n, assets: 1n }],
             collateralReceiver: midnightAddresses.taker,
@@ -6626,7 +6626,7 @@ describe.each([
             target: buyTarget,
             takeableOffers: offers,
             deadline: Time.timestamp() + 600n,
-            maxContinuousFee: maxUint256,
+            maxContinuousFee: 0n,
             repayEnabled: false,
             collateralWithdrawals: [{ collateralIndex: 0n, assets: 1n }],
             collateralReceiver: midnightAddresses.taker,
@@ -6660,7 +6660,7 @@ describe.each([
           data: outputB.buildTx().data,
         });
         expect(decoded.args[1]).toBe(10n);
-        expect(decoded.args[2]).toBe(buy === (mode === 'units') ? 20n : 1n);
+        expect(decoded.args[2]).toBe(buy === (mode === 'units') ? 11n : 9n);
         expect(decoded.args[buy ? 5 : 6]).toEqual(
           offers.map(({ offer, units, ratifierData }) => ({
             offer,

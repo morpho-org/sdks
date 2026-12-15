@@ -1,9 +1,34 @@
-import { zeroAddress } from 'viem';
-import { describe, expect, test } from 'vitest';
+import { MarketParams } from '@morpho-org/blue-sdk';
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import { createMockClient, mockRead } from '@morpho-org/test/mock';
+import {
+  type Address,
+  decodeFunctionData,
+  erc20Abi,
+  getAddress,
+  isAddress,
+  zeroAddress,
+} from 'viem';
+import { base } from 'viem/chains';
+import { assert, describe, expect, test, vi } from 'vitest';
 
 import type { Step, TransactionPlan } from './types.js';
 
 import { IN_KIND_ASSET, IN_KIND_USER, IN_KIND_VAULT } from '../../test/fixtures/inKindRedeem.js';
+import { makeLeverPlanInput, makeLeverQuote } from '../../test/fixtures/lever.js';
+import { makeClosePlanInput } from '../../test/fixtures/zeroExClose.js';
+import {
+  BTC,
+  DELEVER_SLIPPAGE,
+  deleverMarketParams,
+  makeDeleverData,
+  makeDeleverExactOutputQuote,
+  makeDeleverQuote,
+  USDC,
+} from '../../test/fixtures/zeroExDelever.js';
+import { registerZeroExFixtureBundle, zeroExFixture } from '../../test/fixtures/zeroExQuote.js';
+import { shipZeroExLeverageBundle } from '../../test/helpers/shippedZeroExLeverageBundle.js';
+import { blueAbi } from '../abis.js';
 import * as sdk from '../index.js';
 import {
   NonPositiveInputError,
@@ -23,6 +48,12 @@ import {
   getPendingSignatureRequests,
 } from './plan.js';
 import { parseTransactionPlan, serializeTransactionPlan } from './serde.js';
+
+vi.mock('@morpho-org/morpho-ts', async (importOriginal) => {
+  const { withShippedZeroExLeverageBundles } =
+    await import('../../test/helpers/shippedZeroExLeverageBundle.js');
+  return withShippedZeroExLeverageBundles(await importOriginal());
+});
 
 const inputs = {
   chainId: 1,
@@ -49,7 +80,376 @@ const plan: TransactionPlan = {
   signatureRequests: [],
 };
 
+const marketWithBadChecksum = (market: MarketParams) => {
+  const loanToken = `0x${market.loanToken.slice(2).toUpperCase()}` as Address;
+  expect(isAddress(loanToken)).toBe(false);
+  return new MarketParams({ ...market, loanToken });
+};
+
+const swapFee = { pct: 10n ** 15n, recipient: IN_KIND_VAULT };
+
 describe('stored plan compatibility', () => {
+  test('restores a data-only Lever and keeps origin bytes off its prerequisites', async () => {
+    registerZeroExFixtureBundle();
+    const handle = createMockClient(base);
+    const input = makeLeverPlanInput();
+    const taker = `0x${input.quote.taker.slice(2).toUpperCase()}` as Address;
+    expect(isAddress(taker)).toBe(false);
+    mockRead(handle, {
+      address: getChainAddress(base.id, 'blue'),
+      abi: blueAbi,
+      functionName: 'isAuthorized',
+      result: false,
+    });
+    for (const address of [input.marketParams.collateralToken, input.marketParams.loanToken]) {
+      mockRead(handle, { address, abi: erc20Abi, functionName: 'allowance', result: 0n });
+    }
+    const prepared = await sdk.prepareBlueLever(handle.client, {
+      ...input,
+      quote: { ...makeLeverQuote({ swapFee }), taker },
+      swapFeePct: swapFee.pct,
+      swapFeeRecipient: swapFee.recipient,
+      marketParams: marketWithBadChecksum(input.marketParams),
+      calldataOrigin: '0xa1b2',
+    });
+    const stored = serializeTransactionPlan(prepared);
+    const restored = parseTransactionPlan(stored);
+    expect(restored).toEqual(prepared);
+    expect(Object.isFrozen(prepared.steps[3]?.action.inputs)).toBe(true);
+    const lever = restored.steps[3];
+    assert(lever?.action.type === 'blueLever');
+    expect(lever.action.inputs.bundle).toBe(zeroExFixture.bundle);
+    expect(restored.steps.map(({ action }) => action.type)).toEqual([
+      'erc20Approval',
+      'erc20Approval',
+      'zeroExLeverageAuthorization',
+      'blueLever',
+      'zeroExLeverageRevocation',
+    ]);
+    expect(restored.steps[0]?.action.inputs).toMatchObject({
+      token: input.marketParams.collateralToken,
+      spender: zeroExFixture.bundle,
+    });
+    expect(restored.steps[1]?.action.inputs).toMatchObject({
+      token: getAddress(input.marketParams.loanToken),
+      spender: zeroExFixture.bundle,
+    });
+    expect(restored.steps[2]?.action.inputs).toMatchObject({ bundle: zeroExFixture.bundle });
+    expect(lever.action.inputs.marketParams.loanToken).toBe(
+      getAddress(input.marketParams.loanToken),
+    );
+    expect(stored).not.toMatch(/leverageData|quote|reallocationData|borrowShares/);
+    expect(getPendingSignatureRequests(restored)).toEqual([]);
+    const built = buildTransactions(restored);
+    expect(built).toEqual(buildTransactions(prepared));
+    expect(built.map(({ data }) => data.endsWith('a1b2'))).toEqual([
+      false,
+      false,
+      false,
+      true,
+      false,
+    ]);
+    expect(() =>
+      parseTransactionPlan(stored.replace('"allocations":[]', '"allocations":{}')),
+    ).toThrow(sdk.InvalidTransactionPlanError);
+    const marketParams = JSON.stringify(input.marketParams, (_, value: unknown) =>
+      typeof value === 'bigint' ? { $bigint: value.toString() } : value,
+    );
+    const allocation = {
+      vault: IN_KIND_VAULT,
+      adapter: IN_KIND_VAULT,
+      fromIdle: false,
+      sourceAdapter: IN_KIND_VAULT,
+      marketParams: JSON.parse(marketParams),
+      sourceMarketParams: JSON.parse(marketParams),
+      assets: { $bigint: '1' },
+      penalty: { $bigint: (1n << 64n).toString() },
+    };
+    expect(() =>
+      parseTransactionPlan(
+        stored.replace('"allocations":[]', `"allocations":[${JSON.stringify(allocation)}]`),
+      ),
+    ).toThrow(expect.objectContaining({ path: '$.steps[3].action.inputs.allocations[0].penalty' }));
+    const withAllocation = parseTransactionPlan(
+      stored.replace(
+        '"allocations":[]',
+        `"allocations":[${JSON.stringify({ ...allocation, penalty: { $bigint: '0' } })}]`,
+      ),
+    );
+    const allocatedLever = withAllocation.steps[3];
+    assert(allocatedLever?.action.type === 'blueLever');
+    const nestedInputs = allocatedLever.action.inputs;
+    assert(nestedInputs.swapFee !== undefined);
+    const [leg] = nestedInputs.allocations;
+    assert(leg !== undefined);
+    const nestedObjects = [
+      withAllocation,
+      ...withAllocation.steps.map(({ action }) => action.inputs),
+      nestedInputs.marketParams,
+      nestedInputs.block,
+      nestedInputs.oracleDeviation,
+      nestedInputs.swapFee,
+      nestedInputs.allocations,
+      leg,
+      leg.marketParams,
+      leg.sourceMarketParams,
+    ];
+    expect(nestedObjects.map(Object.isFrozen)).toEqual(nestedObjects.map(() => false));
+    const transactions = buildTransactions(withAllocation);
+    expect(transactions[3]?.action.args).toMatchObject({ reallocations: 1 });
+    expect(nestedObjects.map(Object.isFrozen)).toEqual(nestedObjects.map(() => false));
+  });
+
+  test('rejects a restored Lever after the registry changes, even without an authorization step', async () => {
+    registerZeroExFixtureBundle();
+    const handle = createMockClient(base);
+    const input = makeLeverPlanInput();
+    mockRead(handle, {
+      address: getChainAddress(base.id, 'blue'),
+      abi: blueAbi,
+      functionName: 'isAuthorized',
+      result: true,
+    });
+    for (const address of [input.marketParams.collateralToken, input.marketParams.loanToken]) {
+      mockRead(handle, {
+        address,
+        abi: erc20Abi,
+        functionName: 'allowance',
+        result: 2n ** 256n - 1n,
+      });
+    }
+    const prepared = await sdk.prepareBlueLever(handle.client, input);
+    expect(prepared.steps.map(({ action }) => action.type)).toEqual(['blueLever']);
+    const stored = serializeTransactionPlan(prepared);
+    expect(buildTransactions(parseTransactionPlan(stored))).toHaveLength(1);
+    try {
+      shipZeroExLeverageBundle(base.id, IN_KIND_VAULT);
+      expect(() => buildTransactions(parseTransactionPlan(stored))).toThrow(
+        sdk.ZeroExQuoteTakerMismatchError,
+      );
+    } finally {
+      shipZeroExLeverageBundle(base.id, zeroExFixture.bundle);
+    }
+  });
+
+  test('restores a data-only Close and keeps origin bytes off the authorization', async () => {
+    registerZeroExFixtureBundle();
+    const handle = createMockClient(base);
+    const input = makeClosePlanInput();
+    const taker = `0x${input.quote.taker.slice(2).toUpperCase()}` as Address;
+    expect(isAddress(taker)).toBe(false);
+    mockRead(handle, {
+      address: getChainAddress(base.id, 'blue'),
+      abi: blueAbi,
+      functionName: 'isAuthorized',
+      result: false,
+    });
+    const prepared = await sdk.prepareBlueClose(handle.client, {
+      ...input,
+      quote: {
+        ...makeDeleverExactOutputQuote({
+          buyAmount: input.quote.buyAmount,
+          maxSellAmount: input.quote.maxSellAmount,
+          swapFee,
+        }),
+        taker,
+      },
+      swapFeePct: swapFee.pct,
+      swapFeeRecipient: swapFee.recipient,
+      marketParams: marketWithBadChecksum(input.marketParams),
+      expiresAt: Number(input.now + 60n),
+      calldataOrigin: '0xa1b2',
+    });
+    const stored = serializeTransactionPlan(prepared);
+    const restored = parseTransactionPlan(stored);
+    expect(restored).toEqual(prepared);
+    const [, close, revoke] = restored.steps;
+    assert(close?.action.type === 'blueClose');
+    expect(close.action.inputs.bundle).toBe(zeroExFixture.bundle);
+    expect(restored.steps[0]?.action.inputs).toMatchObject({ bundle: zeroExFixture.bundle });
+    expect(revoke?.action).toMatchObject({
+      type: 'zeroExLeverageRevocation',
+      inputs: { bundle: zeroExFixture.bundle },
+    });
+    expect(close.action.inputs.marketParams.loanToken).toBe(
+      getAddress(input.marketParams.loanToken),
+    );
+    expect(Object.isFrozen(prepared.steps[1]?.action.inputs)).toBe(true);
+    expect(stored).not.toMatch(/leverageData|quote|borrowShares/);
+    expect(getPendingSignatureRequests(restored)).toEqual([]);
+    const nestedInputs = close.action.inputs;
+    expect(nestedInputs.swapFee).toBeDefined();
+    const nestedObjects = [
+      restored,
+      restored.steps[0]?.action.inputs,
+      nestedInputs,
+      nestedInputs.marketParams,
+      nestedInputs.block,
+      nestedInputs.oracleDeviation,
+      nestedInputs.swapFee,
+    ];
+    expect(nestedObjects.map(Object.isFrozen)).toEqual(nestedObjects.map(() => false));
+    const built = buildTransactions(restored);
+    expect(nestedObjects.map(Object.isFrozen)).toEqual(nestedObjects.map(() => false));
+    expect(built).toEqual(buildTransactions(prepared));
+    expect(built.map(({ data }) => data.endsWith('a1b2'))).toEqual([false, true, false]);
+    expect(() => parseTransactionPlan(stored.replace('keepCollateral', 'invalid'))).toThrow(
+      sdk.InvalidTransactionPlanError,
+    );
+  });
+
+  test('rejects a restored Close after the registry changes, even without an authorization step', async () => {
+    registerZeroExFixtureBundle();
+    const handle = createMockClient(base);
+    mockRead(handle, {
+      address: getChainAddress(base.id, 'blue'),
+      abi: blueAbi,
+      functionName: 'isAuthorized',
+      result: true,
+    });
+    const prepared = await sdk.prepareBlueClose(handle.client, makeClosePlanInput());
+    expect(prepared.steps.map(({ action }) => action.type)).toEqual(['blueClose']);
+    const stored = serializeTransactionPlan(prepared);
+    expect(buildTransactions(parseTransactionPlan(stored))).toHaveLength(1);
+    try {
+      shipZeroExLeverageBundle(base.id, IN_KIND_VAULT);
+      expect(() => buildTransactions(parseTransactionPlan(stored))).toThrow(
+        sdk.ZeroExQuoteTakerMismatchError,
+      );
+    } finally {
+      shipZeroExLeverageBundle(base.id, zeroExFixture.bundle);
+    }
+  });
+
+  test.each([makeDeleverQuote({ swapFee }), makeDeleverExactOutputQuote({ swapFee })])(
+    'restores and builds a $mode delever without class instances',
+    async (quote) => {
+      registerZeroExFixtureBundle();
+      const handle = createMockClient(base);
+      mockRead(handle, {
+        address: getChainAddress(base.id, 'blue'),
+        abi: blueAbi,
+        functionName: 'isAuthorized',
+        result: false,
+      });
+      const leverageData = makeDeleverData({ collateral: BTC / 10n, debt: 8_000n * USDC });
+      const taker = `0x${quote.taker.slice(2).toUpperCase()}` as Address;
+      expect(isAddress(taker)).toBe(false);
+      const prepared = await sdk.prepareBlueDelever(handle.client, {
+        chainId: base.id,
+        account: zeroExFixture.user,
+        marketParams: marketWithBadChecksum(deleverMarketParams),
+        leverageData,
+        quote: { ...quote, taker },
+        swapFeePct: swapFee.pct,
+        swapFeeRecipient: swapFee.recipient,
+        slippage: DELEVER_SLIPPAGE,
+        now: leverageData.block.timestamp,
+        calldataOrigin: '0xa1b2',
+      });
+      const stored = serializeTransactionPlan(prepared);
+      const restored = parseTransactionPlan(stored);
+      expect(restored).toEqual(prepared);
+      const [, delever, revoke] = restored.steps;
+      assert(delever?.action.type === 'blueDelever');
+      expect(delever.action.inputs.bundle).toBe(zeroExFixture.bundle);
+      expect(delever.action.inputs.marketParams.loanToken).toBe(
+        getAddress(deleverMarketParams.loanToken),
+      );
+      const [authorization] = restored.steps;
+      expect(authorization?.action.inputs).toMatchObject({ bundle: zeroExFixture.bundle });
+      expect(revoke?.action).toMatchObject({
+        type: 'zeroExLeverageRevocation',
+        inputs: { bundle: zeroExFixture.bundle },
+      });
+      expect(Object.isFrozen(prepared.steps[1]?.action.inputs)).toBe(true);
+      expect(stored).not.toMatch(/leverageData|quote|borrowShares/);
+      expect(getPendingSignatureRequests(restored)).toEqual([]);
+      const nestedInputs = delever.action.inputs;
+      expect(nestedInputs.swapFee).toBeDefined();
+      const nestedObjects = [
+        restored,
+        authorization?.action.inputs,
+        nestedInputs,
+        nestedInputs.marketParams,
+        nestedInputs.block,
+        nestedInputs.oracleDeviation,
+        nestedInputs.swapFee,
+      ];
+      expect(nestedObjects.map(Object.isFrozen)).toEqual(nestedObjects.map(() => false));
+      const built = buildTransactions(restored);
+      expect(nestedObjects.map(Object.isFrozen)).toEqual(nestedObjects.map(() => false));
+      expect(built).toEqual(buildTransactions(prepared));
+      expect(built.map(({ data }) => data.endsWith('a1b2'))).toEqual([false, true, false]);
+      expect(() =>
+        parseTransactionPlan(
+          stored.replace(/("zeroExLeverageRevocation".*?"bundle":)"[^"]+"/, '$1"0x01"'),
+        ),
+      ).toThrow(expect.objectContaining({ path: '$.steps[2].action.inputs.bundle' }));
+      expect(() => parseTransactionPlan(stored.replace(quote.mode, 'invalid'))).toThrow(
+        sdk.InvalidTransactionPlanError,
+      );
+      expect(() => parseTransactionPlan(stored.replace('"bundle":', '"otherBundle":'))).toThrow(
+        expect.objectContaining({ path: '$.steps[0].action.inputs.bundle' }),
+      );
+      const replacement = IN_KIND_VAULT;
+      try {
+        shipZeroExLeverageBundle(base.id, replacement);
+        const changedRegistryPlan = parseTransactionPlan(stored);
+        const [authorizationStep] = changedRegistryPlan.steps;
+        assert(authorizationStep?.action.type === 'zeroExLeverageAuthorization');
+        expect(() => buildTransaction(changedRegistryPlan, authorizationStep)).toThrow(
+          new sdk.ZeroExQuoteTakerMismatchError({
+            expected: replacement,
+            actual: zeroExFixture.bundle,
+          }),
+        );
+        const revocationStep = changedRegistryPlan.steps[2];
+        assert(revocationStep?.action.type === 'zeroExLeverageRevocation');
+        const rebuiltRevoke = buildTransaction(changedRegistryPlan, revocationStep);
+        expect(rebuiltRevoke.to).toBe(getChainAddress(base.id, 'blue'));
+        expect(decodeFunctionData({ abi: blueAbi, data: rebuiltRevoke.data })).toEqual({
+          functionName: 'setAuthorization',
+          args: [zeroExFixture.bundle, false],
+        });
+      } finally {
+        shipZeroExLeverageBundle(base.id, zeroExFixture.bundle);
+      }
+    },
+  );
+
+  test('rejects a restored delever after the registry changes, even without an authorization step', async () => {
+    registerZeroExFixtureBundle();
+    const handle = createMockClient(base);
+    mockRead(handle, {
+      address: getChainAddress(base.id, 'blue'),
+      abi: blueAbi,
+      functionName: 'isAuthorized',
+      result: true,
+    });
+    const leverageData = makeDeleverData({ collateral: BTC / 10n, debt: 8_000n * USDC });
+    const prepared = await sdk.prepareBlueDelever(handle.client, {
+      chainId: base.id,
+      account: zeroExFixture.user,
+      marketParams: deleverMarketParams,
+      leverageData,
+      quote: makeDeleverQuote(),
+      slippage: DELEVER_SLIPPAGE,
+      now: leverageData.block.timestamp,
+    });
+    expect(prepared.steps.map(({ action }) => action.type)).toEqual(['blueDelever']);
+    const stored = serializeTransactionPlan(prepared);
+    expect(buildTransactions(parseTransactionPlan(stored))).toHaveLength(1);
+    try {
+      shipZeroExLeverageBundle(base.id, IN_KIND_VAULT);
+      expect(() => buildTransactions(parseTransactionPlan(stored))).toThrow(
+        sdk.ZeroExQuoteTakerMismatchError,
+      );
+    } finally {
+      shipZeroExLeverageBundle(base.id, zeroExFixture.bundle);
+    }
+  });
+
   test('package-root exports preserve TransactionPlan error identities', () => {
     expect(sdk).toMatchObject({
       ZeroAccountError: transactionPlan.ZeroAccountError,

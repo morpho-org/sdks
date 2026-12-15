@@ -1,5 +1,29 @@
 # @morpho-org/calldata-verifier
 
+## 0.10.0
+
+### Minor Changes
+
+- Add experimental Blue delever TransactionPlans for exact-input and exact-output 0x quotes. When the leverage bundle is not yet authorized, the plan grants access before the action and revokes it afterward. The calldata verifier recognizes the paired revoke.
+
+  Blue leverage plans verify the RPC chain ID before reading allowances or authorization.
+
+  A plan's revoke step still builds for the original bundle after the registry changes.
+
+### Patch Changes
+
+- Update fflate to 0.8.4 to improve streaming decompression of Midnight maker payloads.
+- Report deposit and withdraw capacity for Vault V2 fee wrappers, whose `MorphoVaultV1Adapter` wraps another Vault V2.
+
+  - `blue-sdk`: `AccrualVaultV2MorphoVaultV1Adapter` takes an optional fourth constructor argument and exposes it as `accrualVaultV2`, the wrapped Vault V2's capacity state. When it is set, the adapter's `maxDeposit` and `maxWithdraw` delegate to that vault (its idle assets, liquidity adapter and allocation caps) instead of returning zero, and `accrueInterest` accrues it to the requested timestamp. Until the adapter is accrued, withdraw capacity values the shares at the onchain redeemable value in `underlyingVaultV2Assets`; after `accrueInterest`, at the projected wrapped vault. Valuation still uses `underlyingVaultV2Assets`. Without it, capacity stays zero as before.
+  - `blue-sdk-viem`: `fetchAccrualVaultV2` reads the Vault V2 wrapped by the liquidity adapter at the same block, in both the deployless and the direct-read paths, so `AccrualVaultV2.maxDeposit` and `maxWithdraw` reflect the wrapped vault's capacity. It reads one level only. A wrapped vault whose read reverts, with an unsupported adapter, with a legacy `MorphoMarketV1Adapter` liquidity adapter, or with a send or receive gate that blocks or reverts for the wrapper's adapter, keeps the earlier zero capacity instead of failing the read, and so does a `pending` read. `safe`, `finalized` and `earliest` tags are now resolved to one block number on the direct-read path and for fee wrappers. Requires the matching `blue-sdk` release to take effect.
+  - `morpho-sdk`, `evm-simulation`, `calldata-verifier` and `wdk-protocol-lending-morpho-evm`: depend on the updated `blue-sdk` and `blue-sdk-viem`, so `vaultV2().getData()` and the other Vault V2 reads report fee wrapper capacity.
+
+- Updated dependencies
+  - @morpho-org/morpho-sdk@10.12.0
+  - @morpho-org/morpho-ts@4.9.0
+  - @morpho-org/blue-sdk-viem@7.10.0
+
 ## 0.9.0
 
 ### Minor Changes

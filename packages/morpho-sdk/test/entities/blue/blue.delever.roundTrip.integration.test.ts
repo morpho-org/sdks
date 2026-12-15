@@ -27,9 +27,13 @@ import { assert, beforeAll, describe, expect, vi } from 'vitest';
 import { zeroExLeverageBundlesV1Abi } from '../../../src/abis.js';
 import { getSafeLtv } from '../../../src/helpers/ltv.js';
 import {
+  buildTransactions,
   fetchZeroExQuote,
   leverageDeadline,
   morphoViemExtension,
+  parseTransactionPlan,
+  prepareBlueDelever,
+  serializeTransactionPlan,
   type ZeroExQuote,
 } from '../../../src/index.js';
 import { executeZeroExPoolMover, zeroExMovedPoolQuotes } from '../../fixtures/zeroExMovedPool.js';
@@ -265,12 +269,14 @@ const deleverRoundTrip = async (
   {
     quoteFor,
     beforeSend,
+    usePlan = false,
     debtFor,
     params = marketParams,
     collateralAssets = collateral,
   }: {
     readonly quoteFor: (deadline: bigint) => Promise<ZeroExQuote>;
     readonly beforeSend?: () => Promise<void>;
+    readonly usePlan?: boolean;
     readonly debtFor?: (oraclePrice: bigint) => bigint;
     readonly params?: MarketParams;
     readonly collateralAssets?: bigint;
@@ -285,6 +291,20 @@ const deleverRoundTrip = async (
   await beforeSend?.();
   const requirements = await delever.getRequirements();
   const tx = delever.buildTx();
+  let txs: readonly { to: Address; value: bigint; data: Hex }[] = [...requirements, tx];
+  if (usePlan) {
+    const plan = await prepareBlueDelever(client, {
+      chainId: client.chain.id,
+      account: user,
+      marketParams: params,
+      leverageData,
+      quote,
+      slippage,
+      now: leverageData.block.timestamp,
+    });
+    txs = buildTransactions(parseTransactionPlan(serializeTransactionPlan(plan)));
+    expect(txs.slice(0, -1)).toEqual([...requirements, tx]);
+  }
   const balancesBefore = await readBundleBalances(client, params);
   const userBalancesBefore = await readAccountBalances(client, { params });
   const { settler } = tx.action.args;
@@ -298,8 +318,18 @@ const deleverRoundTrip = async (
 
   await sendInNextBlockAs(client, {
     from: user,
-    txs: [...requirements, tx],
+    txs,
   });
+  if (usePlan) {
+    expect(
+      await client.readContract({
+        address: getChainAddresses(client.chain.id).blue,
+        abi: blueAbi,
+        functionName: 'isAuthorized',
+        args: [user, tx.to],
+      }),
+    ).toBe(false);
+  }
 
   const after = await readPosition(client, { params });
   // A valid quote's AllowanceHolder amount is its sellAmount, so the whole maxCollateralToSell is sold.
@@ -441,6 +471,7 @@ describe.sequential('MorphoBlue.delever round trip through 0x on Base and Ethere
     async ({ client }) => {
       await deleverRoundTrip(client as AnvilTestClient, {
         quoteFor: recordedDeleverQuote,
+        usePlan: true,
       });
     },
     leverageRoundTripTimeout,

@@ -17,6 +17,10 @@ import {
 import { validateMidnightCollateralSupplies } from '../../helpers/validateMidnightCollateralSupplies.js';
 import { validateMidnightMarket } from '../../helpers/validateMidnightMarket.js';
 import { validateMidnightReceiver } from '../../helpers/validateMidnightReceiver.js';
+import {
+  MIDNIGHT_MAX_SETTLEMENT_FEE,
+  validateMidnightTakeBound,
+} from '../../helpers/validateMidnightTakeBound.js';
 import { validateMidnightSellTargetBounds } from '../../helpers/validateMidnightTakeFeasibility.js';
 import { validatePositiveInput } from '../../helpers/validatePositiveInput.js';
 import { validateTakeableOffers } from '../../helpers/validateTakeableOffers.js';
@@ -93,6 +97,7 @@ export interface MidnightSupplyCollateralTakeBorrowParams extends MidnightTakeBo
  * @throws {InvalidMidnightNativeAmountTypeError} when `nativeAmount` is supplied as a non-bigint.
  * @throws {ChainWNativeMissingError} when wNative is not configured for the chain.
  * @throws {NativeAmountOnNonWNativeAssetError} when no collateral pull uses wNative.
+ * @throws {MidnightTakeBoundTooLooseError} when the target's slippage bound is more than 10% looser than the outcome at the best price among the supplied offers.
  * @throws {UnboundedMidnightTakeInputError} when `target.units`, `target.maxUnits` or
  *   `deadline` is `maxUint256`.
  * @throws {MidnightZeroReceiverError} when `receiver` is the zero address.
@@ -221,6 +226,14 @@ export const parseMidnightSupplyCollateralTakeBorrow = (
   }
   const { referralFeePct, referralFeeRecipient } = parseReferralFee(params);
   validateMidnightSellTargetBounds({ target, referralFeePct });
+  // Validation only; rejects a bound that gives no protection against the supplied offers.
+  validateMidnightTakeBound({
+    side: 'sell',
+    target,
+    takeableOffers,
+    referralFeePct,
+    settlementFee: MIDNIGHT_MAX_SETTLEMENT_FEE,
+  });
   if (referralFeePct > 0n) {
     // Rejects fee recipients that would strand the fee in a contract.
     validateMidnightReceiver({

@@ -19,6 +19,7 @@ export {
   encodeZeroExExec,
   encodeZeroExLever,
   encodeZeroExLeverageCall,
+  encodeZeroExLeverageExit,
   encodeZeroExSettlerExecute,
   registerTestZeroExLeverageBundle,
   TEST_LEVER_ORACLE,

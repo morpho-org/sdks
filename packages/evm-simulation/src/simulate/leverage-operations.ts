@@ -238,8 +238,8 @@ function swapMismatch(
 }
 
 /**
- * Matches a leverage operation to the one sender call that runs its entry point on its market, then checks that call
- * before execution: it targets the chain's registered bundle, the quote's tokens are the market's, its signed amounts
+ * Requires the limit's `account` to match the sender, then matches a leverage operation to the one sender call
+ * that runs its entry point on its market, then checks that call before execution: it targets the chain's registered bundle, the quote's tokens are the market's, its signed amounts
  * are the typed inputs' and the quote's, its signed `maxLtv` is at most `getSafeLtv(lltv)` over the execution buffer for a
  * Lever and not `type(uint256).max` for a Delever, its AllowanceHolder `exec` names the quote's Settler, input token and input
  * amount, and its `msg.value` is a Lever's `nativeAssets`, wrapped by the chain's registered wNative.
@@ -252,7 +252,8 @@ function swapMismatch(
  * @param params.bundle - The chain's registered ZeroExLeverageBundlesV1.
  * @param params.wNative - The chain's registered wNative, when it has one.
  * @returns The matched call.
- * @throws {LeverageOperationMismatchError} when no single call matches or the call disagrees with the limit.
+ * @throws {LeverageOperationMismatchError} when the limit's `account` is not the sender, no single call matches or
+ *   the call disagrees with the limit.
  */
 export function matchLeverageCall(params: {
   readonly limit: LeverageOperationLimit;
@@ -263,6 +264,14 @@ export function matchLeverageCall(params: {
 }): LeverageCall {
   const { limit, owner, bundle, wNative } = params;
   const entryPoint = ENTRY_POINTS[limit.type].name;
+  // The bundle acts on its caller's position, so limits built for another account describe the wrong position.
+  if (!isAddressEqual(limit.account, owner)) {
+    throw fail(limit, {
+      reason: 'account',
+      field: 'account',
+      message: `it was built for account "${limit.account}", but the bundle acts on the sender "${owner}". Build it for the sender.`,
+    });
+  }
   const candidates = params.transactions.flatMap((sent, index) => {
     const args = isAddressEqual(sent.from, owner) ? decodeEntryPoint(limit.type, sent) : undefined;
     return args !== undefined &&

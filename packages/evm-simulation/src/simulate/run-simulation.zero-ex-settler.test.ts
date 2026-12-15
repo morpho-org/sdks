@@ -1,12 +1,16 @@
-import { ChainId, ZERO_EX_ALLOWANCE_HOLDER_ADDRESS } from '@morpho-org/blue-sdk';
+import { ChainId, getChainAddress, ZERO_EX_ALLOWANCE_HOLDER_ADDRESS } from '@morpho-org/blue-sdk';
+import { LEVERAGE_EXIT_ORACLE_DEVIATION_WARNING } from '@morpho-org/morpho-sdk';
+import { midnightBundlesV2Abi } from '@morpho-org/morpho-sdk/abis';
 import {
   type Address,
   encodeAbiParameters,
   encodeEventTopics,
   erc20Abi,
+  getAbiItem,
   getAddress,
   type Hex,
   numberToHex,
+  toFunctionSelector,
 } from 'viem';
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 
@@ -26,6 +30,7 @@ import {
   encodeZeroExExec,
   encodeZeroExLever,
   encodeZeroExLeverageCall,
+  encodeZeroExLeverageExit,
   encodeZeroExSettlerExecute,
   type OraclePriceAnswer,
   oraclePriceRpcResponse,
@@ -602,21 +607,173 @@ describe.sequential('simulate: Lever oracle deviation', () => {
     expect(report.ok ? [] : report.failures).toEqual([expect.any(SimulationValidationError)]);
     expect(oracleBlocks).toEqual([]);
   });
+});
 
+/** A Delever or a Close through the current Settler selling at most 100 collateral for at least `minLoan`. */
+const exit = (entry: 'delever' | 'close', minLoan: bigint): SimulationTransaction => ({
+  from: OWNER,
+  to: TEST_ZERO_EX_LEVERAGE_BUNDLE,
+  data: encodeZeroExLeverageExit({
+    entry,
+    swapData: encodeZeroExExec(CURRENT, { settlerData: encodeZeroExSettlerExecute() }),
+    maxCollateral: 100n,
+    minLoan,
+  }),
+});
+
+const deviations = (report: Awaited<ReturnType<typeof run>>) =>
+  report.warnings.filter((warning) => warning.code === 'LEVERAGE_EXIT_ORACLE_DEVIATION');
+
+describe.sequential('simulate: Delever and Close oracle deviation warning', () => {
   test.each(['delever', 'close'] as const)(
-    'behavior: a %s is never checked against the oracle',
+    'default: a %s exactly 15% below the oracle at the pinned block simulates without a warning',
     async (entry) => {
-      stubChain({ ownerOf: CURRENT, prev: PREVIOUS }, { oraclePrice: 1n });
-      const report = await run(
-        call(
-          entry,
-          encodeZeroExExec(CURRENT, {
-            settlerData: encodeZeroExSettlerExecute(),
-          }),
-        ),
-      );
+      stubChain({ ownerOf: CURRENT, prev: PREVIOUS });
+      const report = await run(exit(entry, 85n));
       expect(report.ok).toBe(true);
-      expect(oracleBlocks).toEqual([]);
+      expect(report.warnings).toEqual([]);
+      expect(oracleBlocks).toEqual([{ blockHash: STATE_BLOCK_HASH, requireCanonical: true }]);
     },
   );
+
+  test.each(['delever', 'close'] as const)(
+    'behavior: a %s more than 15% below the oracle still simulates, with a LEVERAGE_EXIT_ORACLE_DEVIATION warning',
+    async (entry) => {
+      stubChain({ ownerOf: CURRENT, prev: PREVIOUS });
+      const report = await run(exit(entry, 84n));
+      expect(report.ok).toBe(true);
+      expect(methods).toContain('eth_simulateV1');
+      expect(report.warnings).toEqual([
+        {
+          severity: 'warn',
+          code: 'LEVERAGE_EXIT_ORACLE_DEVIATION',
+          chainId: ChainId.BaseMainnet,
+          message: expect.any(String),
+          operation: entry,
+          txIdx: 0,
+          oracle: getAddress(TEST_LEVER_ORACLE),
+          worstPrice: (84n * TEST_LEVER_ORACLE_PRICE) / 100n,
+          oraclePrice: TEST_LEVER_ORACLE_PRICE,
+          deviation: 160_000_000_000_000_000n,
+          threshold: LEVERAGE_EXIT_ORACLE_DEVIATION_WARNING,
+        },
+      ]);
+      expect(Object.isFrozen(report.warnings[0])).toBe(true);
+    },
+  );
+
+  test.each(['revert', 'empty'] as const)(
+    'behavior: a Delever whose oracle answers %s still simulates, with a warning carrying no deviation',
+    async (oraclePrice) => {
+      stubChain({ ownerOf: CURRENT, prev: PREVIOUS }, { oraclePrice });
+      const report = await run(exit('delever', 100n));
+      expect(report.ok).toBe(true);
+      expect(deviations(report)).toMatchObject([
+        { operation: 'delever', worstPrice: null, oraclePrice: null, deviation: null },
+      ]);
+    },
+  );
+
+  test('behavior: the deviation warning follows the Settler warnings, and both stay when eth_simulateV1 fails', async () => {
+    stubChain({ ownerOf: 'revert', prev: 'revert' }, { simulateFails: true });
+    const report = await run(exit('close', 50n));
+    expect(report.ok).toBe(false);
+    expect(report.warnings.map(({ code }) => code)).toEqual([
+      'ZERO_EX_SETTLER_UNVERIFIED',
+      'LEVERAGE_EXIT_ORACLE_DEVIATION',
+    ]);
+  });
+
+  test('error: RpcTransportError when the oracle read of a Delever fails', async () => {
+    stubChain({ ownerOf: CURRENT, prev: PREVIOUS }, { oraclePrice: 'fail' });
+    const report = await run(exit('delever', 100n));
+    expect(report.ok ? [] : report.failures).toEqual([expect.any(RpcTransportError)]);
+    expect(methods).not.toContain('eth_simulateV1');
+  });
+
+  test('behavior: an oracle read that fails in transport keeps the warning of an exit that signs no collateral', async () => {
+    stubChain({ ownerOf: CURRENT, prev: PREVIOUS }, { oraclePrice: 'fail' });
+    const unpriceable: SimulationTransaction = {
+      from: OWNER,
+      to: TEST_ZERO_EX_LEVERAGE_BUNDLE,
+      data: encodeZeroExLeverageExit({
+        entry: 'close',
+        swapData: encodeZeroExExec(CURRENT, { settlerData: encodeZeroExSettlerExecute() }),
+        maxCollateral: 0n,
+        minLoan: 100n,
+      }),
+    };
+    const report = await simulate(simulationClientFor('https://rpc.example', ChainId.BaseMainnet), {
+      limits: 'none',
+      transactions: [exit('delever', 100n), unpriceable],
+    });
+    expect(report.ok ? [] : report.failures).toEqual([expect.any(RpcTransportError)]);
+    expect(methods).not.toContain('eth_simulateV1');
+    expect(deviations(report)).toMatchObject([
+      { operation: 'close', txIdx: 1, worstPrice: null, oraclePrice: null, deviation: null },
+    ]);
+  });
+
+  test('behavior: a registry read that fails in transport keeps the warning of an exit already priced', async () => {
+    stubChain({ ownerOf: 'fail', prev: PREVIOUS });
+    const report = await run(exit('delever', 84n));
+    expect(report.ok ? [] : report.failures).toEqual([expect.any(RpcTransportError)]);
+    expect(methods).not.toContain('eth_simulateV1');
+    expect(deviations(report)).toMatchObject([
+      { operation: 'delever', txIdx: 0, deviation: 160_000_000_000_000_000n },
+    ]);
+  });
+
+  test.each([
+    { pending: 'oracle', codes: ['ZERO_EX_SETTLER_UNVERIFIED'] },
+    { pending: 'registry', codes: ['LEVERAGE_EXIT_ORACLE_DEVIATION'] },
+  ] as const)(
+    'behavior: a deadline reached while the $pending read is pending keeps the warnings of the read that finished',
+    async ({ pending, codes }) => {
+      stubChain({ ownerOf: 'revert', prev: PREVIOUS });
+      const answered = vi.mocked(fetch).getMockImplementation()!;
+      const priceSelector = toFunctionSelector('function price() view returns (uint256)');
+      vi.mocked(fetch).mockImplementation((input, init) => {
+        const body = JSON.parse(String(init?.body)) as {
+          method: string;
+          params?: readonly [{ data?: Hex }];
+        };
+        const isOracle = body.params?.[0]?.data?.startsWith(priceSelector) === true;
+        return body.method === 'eth_call' && isOracle === (pending === 'oracle')
+          ? new Promise<Response>(() => {})
+          : answered(input, init);
+      });
+      const report = await simulate(
+        simulationClientFor('https://rpc.example', ChainId.BaseMainnet),
+        { limits: 'none', transactions: [exit('delever', 84n)] },
+        { timeoutMs: 200 },
+      );
+      expect(report.ok ? [] : report.failures).toEqual([expect.any(RpcTransportError)]);
+      expect(methods).not.toContain('eth_simulateV1');
+      expect(report.warnings.map(({ code }) => code)).toEqual(codes);
+    },
+  );
+
+  test('behavior: a Midnight take that does not decode keeps the warning of an exit already priced', async () => {
+    stubChain({ ownerOf: CURRENT, prev: PREVIOUS });
+    const malformedTake: SimulationTransaction = {
+      from: OWNER,
+      to: getChainAddress(ChainId.BaseMainnet, 'midnightBundlesV2'),
+      data: toFunctionSelector(
+        getAbiItem({
+          abi: midnightBundlesV2Abi,
+          name: 'midnightBundlesV2BuyWithAssetsTargetAndWithdrawCollateral',
+        }),
+      ),
+    };
+    const report = await simulate(simulationClientFor('https://rpc.example', ChainId.BaseMainnet), {
+      limits: 'none',
+      transactions: [exit('delever', 84n), malformedTake],
+    });
+    expect(report.ok ? [] : report.failures).toEqual([expect.any(SimulationValidationError)]);
+    expect(methods).not.toContain('eth_simulateV1');
+    expect(deviations(report)).toMatchObject([
+      { operation: 'delever', txIdx: 0, deviation: 160_000_000_000_000_000n },
+    ]);
+  });
 });

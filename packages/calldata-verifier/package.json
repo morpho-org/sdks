@@ -1,6 +1,6 @@
 {
   "name": "@morpho-org/calldata-verifier",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Verify Morpho action calldata locally before signing.",
   "homepage": "https://github.com/morpho-org/sdks",
   "bugs": {
@@ -43,7 +43,7 @@
     "@morpho-org/morpho-sdk": "workspace:^",
     "@morpho-org/morpho-ts": "workspace:^",
     "@noble/curves": "1.9.1",
-    "fflate": "0.8.3"
+    "fflate": "0.8.4"
   },
   "devDependencies": {
     "typescript": "catalog:",

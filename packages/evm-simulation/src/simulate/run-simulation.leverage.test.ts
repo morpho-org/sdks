@@ -34,6 +34,7 @@ import {
   BlacklistViolationError,
   type LeverageOperationMismatchError,
   simulate,
+  SimulationValidationError,
 } from '../index.js';
 import {
   TEST_ZERO_EX_LEVERAGE_BUNDLE as BUNDLE,
@@ -46,7 +47,7 @@ import {
   TEST_LEVER_ORACLE_PRICE,
 } from '../test-helpers/index.js';
 
-const OWNER = getAddress('0x1111111111111111111111111111111111111111');
+const OWNER = getAddress('0x111111111111111111111111111111111111abCD');
 const SETTLER = getAddress('0x5555555555555555555555555555555555555555');
 const POOL = getAddress('0x9999999999999999999999999999999999999999');
 const LOAN = getAddress('0x00000000000000000000000000000000000000A1');
@@ -67,6 +68,7 @@ const STATE_BLOCK_HASH: Hex = `0x${'ab'.repeat(32)}`;
 const LEVER: LeverageOperationLimit = {
   type: 'blueLever',
   marketId: MARKET_ID,
+  account: OWNER,
   inputs: { collateralAssets: 100n, loanAssets: 50n },
   zeroExQuote: {
     settler: SETTLER,
@@ -358,6 +360,93 @@ describe.sequential('simulate: leverage operations', () => {
       operations: [{ ...LEVER, quote: {}, slippageTolerance: 0n, transactionIndex: 0 }],
     });
   });
+
+  test.for([
+    ['blueLever', LEVER],
+    [
+      'blueDelever',
+      {
+        type: 'blueDelever',
+        marketId: MARKET_ID,
+        account: OWNER,
+        zeroExQuote: { ...LEVER.zeroExQuote, sellToken: COLLATERAL, buyToken: LOAN },
+      },
+    ],
+    [
+      'blueLeverageClose',
+      {
+        type: 'blueLeverageClose',
+        marketId: MARKET_ID,
+        account: OWNER,
+        zeroExQuote: { ...LEVER.zeroExQuote, sellToken: COLLATERAL, buyToken: LOAN },
+      },
+    ],
+  ] as const)(
+    'error: SimulationValidationError without a valid account on %s',
+    async ([, limit]) => {
+      const methods = stubChain();
+      const { account: _account, ...withoutAccount } = limit;
+      for (const fields of [{}, { account: null }, { account: '0x01' }]) {
+        const report = await simulate(
+          simulationClientFor('https://rpc.example', ChainId.BaseMainnet),
+          {
+            limits: {
+              operations: [{ ...withoutAccount, ...fields } as unknown as LeverageOperationLimit],
+            },
+            transactions: [leverCall()],
+          },
+        );
+        expect(report.ok).toBe(false);
+        if (report.ok) continue;
+        const [failure] = report.failures;
+        expect(failure).toBeInstanceOf(SimulationValidationError);
+        expect(failure).toMatchObject({
+          fieldErrors: [expect.stringMatching(/^limits\.operations\[0\]\.account:/)],
+        });
+      }
+      expect(methods).toEqual([]);
+    },
+  );
+
+  test.each([
+    {
+      label: 'the sender with different casing',
+      account: OWNER.toLowerCase() as Address,
+      expected: [],
+    },
+    {
+      label: 'another account',
+      account: OTHER_TARGET,
+      expected: [{ code: 'LEVERAGE_OPERATION_MISMATCH', reason: 'account', field: 'account' }],
+    },
+  ] as const)(
+    'behavior: a Lever built for $label reports $expected.length failure(s)',
+    async ({ account, expected }) => {
+      const methods = stubChain();
+      const report = await simulate(
+        simulationClientFor('https://rpc.example', ChainId.BaseMainnet),
+        {
+          limits: { operations: [{ ...LEVER, account }] },
+          transactions: [leverCall()],
+        },
+      );
+      expect(
+        report.ok
+          ? []
+          : report.failures.map((failure) => ({
+              code: failure.code,
+              reason: (failure as LeverageOperationMismatchError).reason,
+              field: (failure as LeverageOperationMismatchError).field,
+            })),
+      ).toEqual(expected);
+      expect(report.ok && report.result.verification.limits).toEqual(
+        expected.length === 0 && {
+          operations: [{ ...LEVER, quote: {}, slippageTolerance: 0n, transactionIndex: 0 }],
+        },
+      );
+      expect(methods.includes('eth_simulateV1')).toBe(expected.length === 0);
+    },
+  );
 
   test.each([
     { label: 'collateral', token: COLLATERAL },

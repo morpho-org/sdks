@@ -17,7 +17,6 @@ import {
   erc20Abi,
   type Hex,
   isAddressEqual,
-  maxUint256,
   parseEther,
   toFunctionSelector,
   zeroAddress,
@@ -148,7 +147,7 @@ describe.sequential('chaos: Midnight taker RPC', () => {
         const sellTarget = {
           type: 'units',
           units,
-          minSellerAssets: 1n,
+          minSellerAssets: (units * 9n) / 10n,
         } as const;
         const health = {
           accountAddress: borrower,
@@ -174,7 +173,7 @@ describe.sequential('chaos: Midnight taker RPC', () => {
                   marketData,
                   target: buyTarget,
                   takeableOffers: [borrowOffer!],
-                  maxContinuousFee: maxUint256,
+                  maxContinuousFee: 0n,
                   deadline,
                 });
               case 'takeBorrow':
@@ -204,7 +203,7 @@ describe.sequential('chaos: Midnight taker RPC', () => {
                   target: buyTarget,
                   takeableOffers: [exitOffer!],
                   repayEnabled: false,
-                  maxContinuousFee: maxUint256,
+                  maxContinuousFee: 0n,
                   collateralWithdrawals: [{ collateralIndex: 0n, assets: units }],
                 });
               case 'repayWithdrawCollateral':

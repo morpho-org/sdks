@@ -6,6 +6,7 @@ import { Time } from '@morpho-org/morpho-ts';
 import type { TransactionPlan } from './types.js';
 
 import { normalizeBundlesCommonParams } from '../actions/bundles/common.js';
+import { type ChainCheck, createChainCheck } from '../actions/requirements/chainCheck.js';
 import { validateUint256Field } from '../helpers/validate.js';
 import { NonPositiveInputError, type ReferenceTimestampParams } from '../types/index.js';
 import { freezePlan, planHeader } from './assemble.js';
@@ -22,9 +23,15 @@ export interface RedeemPlanParams
   readonly shares: bigint;
 }
 
-/** @internal Prepares an exact-share redemption without fetching a snapshot or asset quote. */
+/** @internal Prepares an exact-share redemption without an asset quote, after any vault preflight. */
 export async function prepareVaultRedeem(
-  client: Client,
+  {
+    client,
+    preflight,
+  }: {
+    readonly client: Client;
+    readonly preflight?: (now: bigint, chainCheck: ChainCheck) => void | Promise<void>;
+  },
   params: RedeemPlanParams & {
     readonly type: 'vaultV1Redeem' | 'vaultV2Redeem';
   },
@@ -38,6 +45,10 @@ export async function prepareVaultRedeem(
   }
   validateUint256Field('shares', shares);
   const common = normalizeBundlesCommonParams(intent);
+  const chainCheck = preflight === undefined ? undefined : createChainCheck(client, chainId);
+  if (preflight !== undefined && chainCheck !== undefined) {
+    await preflight(now, chainCheck);
+  }
   const { approvals, signatureRequests, tokenPermitRequestId } =
     await getVaultShareSpendingRequirements(client, {
       type,
@@ -48,6 +59,7 @@ export async function prepareVaultRedeem(
       deadline: intent.deadline,
       supportSignature: intent.supportSignature,
       now,
+      chainCheck,
     });
   return freezePlan(
     {

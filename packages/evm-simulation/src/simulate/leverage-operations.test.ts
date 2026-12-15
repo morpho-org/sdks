@@ -40,6 +40,7 @@ import {
 
 const OWNER: Address = '0x1111111111111111111111111111111111111111';
 const OTHER: Address = '0x2222222222222222222222222222222222222222';
+const MIXED_CASE_SENDER: Address = '0xABcdEFABcdEFabcdEfAbCdefabcdeFABcDEFabCD';
 const BUNDLE: Address = '0x4444444444444444444444444444444444444444';
 const SETTLER: Address = '0x5555555555555555555555555555555555555555';
 const MORPHO: Address = '0x6666666666666666666666666666666666666666';
@@ -154,6 +155,7 @@ const closeData = ({
 const LEVER: Extract<LeverageOperationLimit, { type: 'blueLever' }> = {
   type: 'blueLever',
   marketId: MARKET_ID,
+  account: OWNER,
   inputs: { collateralAssets: 100n, loanAssets: 50n },
   zeroExQuote: {
     settler: SETTLER,
@@ -167,6 +169,7 @@ const LEVER: Extract<LeverageOperationLimit, { type: 'blueLever' }> = {
 const DELEVER: LeverageOperationLimit = {
   type: 'blueDelever',
   marketId: MARKET_ID,
+  account: OWNER,
   zeroExQuote: {
     settler: SETTLER,
     sellToken: COLLATERAL,
@@ -180,6 +183,7 @@ const DELEVER: LeverageOperationLimit = {
 const DELEVER_EXACT_OUTPUT: LeverageOperationLimit = {
   type: 'blueDelever',
   marketId: MARKET_ID,
+  account: OWNER,
   zeroExQuote: {
     settler: SETTLER,
     sellToken: COLLATERAL,
@@ -192,6 +196,7 @@ const DELEVER_EXACT_OUTPUT: LeverageOperationLimit = {
 const CLOSE: LeverageOperationLimit = {
   type: 'blueLeverageClose',
   marketId: MARKET_ID,
+  account: OWNER,
   zeroExQuote: {
     settler: SETTLER,
     sellToken: COLLATERAL,
@@ -259,6 +264,42 @@ describe('matchLeverageCall', () => {
     ] as const) {
       expect(match(limit, [tx('0x', { to: OTHER }), tx(data)])).toEqual(callFor(limit, 1));
     }
+  });
+
+  test('behavior: an account that is the sender matches, in any address case', () => {
+    for (const [limit, data] of [
+      [LEVER, leverData()],
+      [DELEVER, deleverData()],
+      [CLOSE, closeData()],
+    ] as const) {
+      const built = { ...limit, account: MIXED_CASE_SENDER.toLowerCase() as Address };
+      expect(
+        matchLeverageCall({
+          limit: built,
+          transactions: [tx(data, { from: MIXED_CASE_SENDER })],
+          owner: MIXED_CASE_SENDER,
+          bundle: BUNDLE,
+          wNative: WNATIVE,
+        }),
+      ).toEqual({ ...callFor(built), sender: MIXED_CASE_SENDER });
+    }
+  });
+
+  test('behavior: an account other than the sender fails before any call is matched', () => {
+    for (const [limit, data] of [
+      [LEVER, leverData()],
+      [DELEVER, deleverData()],
+      [CLOSE, closeData()],
+    ] as const) {
+      expect(mismatch({ ...limit, account: OTHER }, [tx(data)])).toEqual({
+        reason: 'account',
+        field: 'account',
+        transactionIndex: undefined,
+      });
+    }
+    expect(() => match({ ...CLOSE, account: OTHER }, [tx(closeData())])).toThrow(
+      `it was built for account "${OTHER}", but the bundle acts on the sender "${OWNER}". Build it for the sender.`,
+    );
   });
 
   test('behavior: matches entry point selectors in any hex case', () => {

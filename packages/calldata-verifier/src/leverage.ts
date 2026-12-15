@@ -73,8 +73,8 @@ const functions = {
 const MAX_SWAP_FEE_PPM = 100_000;
 const WAD_PER_PPM = 10n ** 12n;
 
-// A Lever pulls at most these two tokens and may zero-reset each before approving it; at most one authorization.
-const MAX_CALLS = 6;
+// Two token resets and approvals, a grant, the leverage call, and a matching revoke.
+const MAX_CALLS = 7;
 
 function positive(value: string, { field, call }: { field: string; call: CalldataCall }) {
   const parsed = uint(value, { field, call });
@@ -457,7 +457,7 @@ function bundleChecks(
 }
 
 function checkPrerequisites(
-  { calls, chain }: Context,
+  { calls: prerequisites, chain }: Context,
   {
     bundle,
     pulls,
@@ -474,26 +474,13 @@ function checkPrerequisites(
   const approved: Address[] = [];
   let pendingReset: Address | undefined;
   let hasAuthorization = false;
-  const prerequisites = calls.slice(0, -1);
   for (const [index, call] of prerequisites.entries()) {
     if (sameAddress(call.to, chain.blue)) {
       if (!authorize || hasAuthorization) {
         throw new CalldataCallError('authorization', call.id);
       }
-      requireAmount(uint(call.value, { field: 'value', call }), {
-        expected: 0n,
-        call,
-        field: 'value',
-      });
-      const decoded = decode(call, { abi: blueAbi });
-      if (decoded.functionName !== 'setAuthorization' || !decoded.args[1]) {
-        throw new CalldataCallError('authorization', call.id);
-      }
-      if (!sameAddress(decoded.args[0], bundle)) {
-        throw new CalldataTargetError('authorization.spender', call.id);
-      }
+      checkedCalls.push(checkAuthorization(call, { bundle, isAuthorized: true }));
       hasAuthorization = true;
-      checkedCalls.push(checked(call, decoded));
       continue;
     }
     const pull = pulls.find(({ token, amount }) => amount > 0n && sameAddress(token, call.to));
@@ -510,7 +497,7 @@ function checkPrerequisites(
       minAmount: pull.amount,
       allowReset: pendingReset == null && sameAddress(prerequisites[index + 1]?.to, pull.token),
     });
-    // Like the SDK, only the shipped bundle may keep an allowance beyond the Lever's pull.
+    // Only the shipped bundle's entity-style sequence may approve more than the pull.
     if (exactApprovals && verified.args[1] !== 0n && verified.args[1] !== pull.amount) {
       throw new CalldataAmountError('approval.amount', call.id);
     }
@@ -522,7 +509,22 @@ function checkPrerequisites(
     }
     checkedCalls.push(verified.call);
   }
-  return checkedCalls;
+  return { checkedCalls, hasAuthorization };
+}
+
+function checkAuthorization(
+  call: CalldataCall,
+  { bundle, isAuthorized }: { bundle: Address; isAuthorized: boolean },
+) {
+  requireAmount(uint(call.value, { field: 'value', call }), { expected: 0n, call, field: 'value' });
+  const decoded = decode(call, { abi: blueAbi });
+  if (decoded.functionName !== 'setAuthorization' || decoded.args[1] !== isAuthorized) {
+    throw new CalldataCallError('authorization', call.id);
+  }
+  if (!sameAddress(decoded.args[0], bundle)) {
+    throw new CalldataTargetError('authorization.spender', call.id);
+  }
+  return checked(call, decoded);
 }
 
 function verifyLeverage(
@@ -530,7 +532,10 @@ function verifyLeverage(
   context: Context,
 ): readonly DecodedCalldataCall[] {
   const { calls, chain } = context;
-  const call = mainCall(calls, MAX_CALLS);
+  const last = mainCall(calls, MAX_CALLS);
+  const revoke = sameAddress(last.to, chain.blue) ? last : undefined;
+  const operationCalls = revoke === undefined ? calls : calls.slice(0, -1);
+  const call = mainCall(operationCalls, MAX_CALLS - 1);
   const bundle = chain.bundles?.zeroExLeverageBundlesV1;
   requireTarget(call, bundle);
   const decoded = decode(call, { abi: zeroExLeverageBundlesV1Abi });
@@ -560,15 +565,24 @@ function verifyLeverage(
     nonzero: true,
   });
   checkSwap(swap, { intent, call });
-  return [
-    ...checkPrerequisites(context, {
+  const { checkedCalls, hasAuthorization } = checkPrerequisites(
+    { ...context, calls: operationCalls.slice(0, -1) },
+    {
       bundle: call.to,
       pulls,
       authorize,
-      exactApprovals: !isShippedZeroExLeverageBundle(intent.chain_id, call.to),
-    }),
-    checked(call, decoded),
-  ];
+      exactApprovals:
+        revoke !== undefined || !isShippedZeroExLeverageBundle(intent.chain_id, call.to),
+    },
+  );
+  checkedCalls.push(checked(call, decoded));
+  if (revoke !== undefined) {
+    if (!hasAuthorization) {
+      throw new CalldataCallError('authorization', revoke.id);
+    }
+    checkedCalls.push(checkAuthorization(revoke, { bundle: call.to, isAuthorized: false }));
+  }
+  return checkedCalls;
 }
 
 /** @internal */

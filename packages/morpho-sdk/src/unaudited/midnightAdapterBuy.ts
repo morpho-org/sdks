@@ -28,6 +28,10 @@ import {
   validateMidnightUint128Field,
 } from '../helpers/validateMidnightBounds.js';
 import { validateMidnightMarket } from '../helpers/validateMidnightMarket.js';
+import {
+  MIDNIGHT_MAX_SETTLEMENT_FEE,
+  validateMidnightTakeBound,
+} from '../helpers/validateMidnightTakeBound.js';
 import { validatePositiveInput } from '../helpers/validatePositiveInput.js';
 import { validateTakeableOffers } from '../helpers/validateTakeableOffers.js';
 import {
@@ -367,6 +371,7 @@ const variantType = (variant: unknown): unknown =>
  * @throws {NegativeInputError} when a takeable offer cap or `maxContinuousFee` is negative.
  * @throws {InputExceedsMaxError} when a target amount or an offer cap exceeds `uint128`, or when
  *   `maxContinuousFee` or `deadline` exceeds `uint256`.
+ * @throws {MidnightTakeBoundTooLooseError} when the target's slippage bound is more than 10% looser than the outcome at the best price among the supplied offers.
  * @throws {UnboundedMidnightTakeInputError} when `target.units`, `target.maxBuyerAssets` or `deadline` is
  *   `maxUint256`.
  * @throws {MidnightCalldataEncodingError} when an input cannot be ABI-encoded, such as a malformed address,
@@ -460,6 +465,15 @@ export const midnightAdapterBuy = (
     validateMidnightUint128Field('target.units', target.units);
     validateMidnightUint128Field('target.maxBuyerAssets', target.maxBuyerAssets);
   }
+  // Validation only; rejects a bound that gives no protection against the supplied offers.
+  validateMidnightTakeBound({
+    side: 'buy',
+    target,
+    takeableOffers,
+    referralFeePct: 0n,
+    repayEnabled: false,
+    settlementFee: MIDNIGHT_MAX_SETTLEMENT_FEE,
+  });
   requireAdapterBigInt('maxContinuousFee', params.maxContinuousFee);
   const maxContinuousFee = parseUint256('maxContinuousFee', params.maxContinuousFee);
   requireAdapterBigInt('deadline', params.deadline);
