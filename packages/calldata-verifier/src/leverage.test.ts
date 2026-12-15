@@ -1,7 +1,7 @@
 import { blueAbi } from '@morpho-org/blue-sdk-viem';
 import {
   buildTransactions,
-  DEFAULT_EXECUTION_LTV_BUFFER,
+  DEFAULT_EXECUTION_CAP_BUFFER,
   getSafeLtv,
   parseTransactionPlan,
   prepareBlueClose,
@@ -110,7 +110,7 @@ const deleverIntent = {
   action: 'blue.delever',
   max_collateral_to_sell: '10000000',
   min_repay_assets: '9950000000',
-  max_ltv: '446115288220551379',
+  max_ltv: '449494949494949495',
 } as const satisfies CalldataIntent;
 const closeIntent = {
   ...base,
@@ -369,9 +369,9 @@ describe('blue.lever', () => {
     expect(verifyCalldata(leverIntent, [leverCall()])).toHaveLength(1);
   });
 
-  test('behavior: accepts a maxLtv at the cap, getSafeLtv(LLTV) over (1 − ε) rounded up, and refuses one above', () => {
+  test('behavior: accepts a maxLtv at the cap, getSafeLtv(LLTV) over (1 − ε_cap) rounded up, and refuses one above', () => {
     const wad = 10n ** 18n;
-    const denominator = wad - DEFAULT_EXECUTION_LTV_BUFFER;
+    const denominator = wad - DEFAULT_EXECUTION_CAP_BUFFER;
     const cap = (getSafeLtv(btcMarket.lltv) * wad + denominator - 1n) / denominator;
     expect(verifyCalldata(leverIntent, [withArgs(leverCall(), { 6: cap })])).toHaveLength(1);
     expect(() => verifyCalldata(leverIntent, [withArgs(leverCall(), { 6: cap + 1n })])).toThrow(
@@ -843,7 +843,7 @@ describe('blue.delever', () => {
   test.each([
     { field: 'max_collateral_to_sell', index: 1, value: 10_000_001n },
     { field: 'min_repay_assets', index: 2, value: 9_949_999_999n },
-    { field: 'max_ltv', index: 4, value: 446_115_288_220_551_380n },
+    { field: 'max_ltv', index: 4, value: 449_494_949_494_949_496n },
     { field: 'deadline', index: 5, value: deadline - 1n },
   ] as const)('error: CalldataAmountError when $field is tampered', ({ field, index, value }) => {
     expect(() =>
@@ -861,7 +861,7 @@ describe('blue.delever', () => {
 
   test('behavior: accepts an SDK-built Delever of a position past the LLTV whose signed maxLtv reaches the LLTV', () => {
     // 87.2% LTV; selling 0.1 cbBTC for at least 9,950 USDC leaves a worst fill of about 85.83%, which the SDK
-    // signs over 1 − 0.25% as about 86.05%, above the 86% LLTV.
+    // signs over 1 − 1% as about 86.70%, above the 86% LLTV.
     const call = deleverCall({ debt: 87_200_000_000n });
     const maxLtv = decodeFunctionData({
       abi: zeroExLeverageBundlesV1Abi,

@@ -76,6 +76,14 @@ baselines remain in `.github/workflows/AGENTS.md`.
 - **Approved in:** The documentation-only PR that added this entry and accepted ADR-2026-11-17-midnight-direct-offer-cancellation, ahead of the implementation in PR #933, with maintainer approval from Jinsuk (GitHub @jinmel).
 - **Remove when:** `@morpho-org/morpho-sdk` 10.0.0 is published, so the retyping no longer relies on this waiver.
 
+## 0x response signature verification by default in morpho-sdk v11
+
+- **Waives:** Only the deprecation steps of root [§7 deprecation flow](../AGENTS.md#7-releases--versioning) (introduce a successor, deprecate, maintain both for one minor). The major bump, the changeset, the migration guide and the dependent bump audit remain required.
+- **Scope:** Only the parameters of `fetchZeroExQuote` in `@morpho-org/morpho-sdk` 11.0.0: they change to require either `trustedSigningKeys` or the literal `unsafeSkipSignatureVerification: true` (the new `ZeroExSignatureVerification` type), and a call that passes neither throws the new `ZeroExSigningKeysRequiredError` before any request. No other symbol, package or version inherits this exception.
+- **Why:** ADR-2026-12-11-zero-ex-response-signatures, proposed with the implementation in PR #1653, verifies the 0x response signature before the leverage flow uses its swap calldata. A 10.x minor that kept verification off would leave the calldata source unproven for every caller that does not read release notes, so verification turns on in the major and a caller that wants the previous behavior opts out with one greppable option. `packages/morpho-sdk/MIGRATION-v10-to-v11.md`, which PR #1653 adds beside the earlier morpho-sdk guides, shows the call before and after.
+- **Approved in:** This documentation-only PR, ahead of the implementation in PR #1653, with maintainer approval from Foulques Pellabeuf (GitHub @Foulks-Plb), December 11, 2026: "Le check par defautl est activé mais on peux le desactiver."
+- **Remove when:** `@morpho-org/morpho-sdk` 11.0.0 is published, so the change no longer relies on this waiver.
+
 ## evm-simulation report-returning simulate
 
 - **Waives:** The successor, deprecation and one-minor coexistence steps of root [§7 deprecation flow](../AGENTS.md#7-releases--versioning).

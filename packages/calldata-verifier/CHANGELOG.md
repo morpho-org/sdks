@@ -1,5 +1,16 @@
 # @morpho-org/calldata-verifier
 
+## 0.11.0
+
+### Minor Changes
+
+- Breaking for proof mode: pin the Actions API version this release verifies. Proof verification now rejects a proof whose signed `api_version` is missing or differs from the new `ACTIONS_API_VERSION` (`2026-12-02`), with `CalldataProofError` field `proof.api_version`. Send the headers from the new `actionsRequestHeaders()` on every Actions API request so the API serves that version. The new `readActionsDeprecation(body)` returns the signed deprecation notice of a response served on a deprecated version, or `null`. Upgrade only once the Actions API you call signs `2026-12-02`; proofs signed `v1` or without a version are rejected.
+
+### Patch Changes
+
+- Updated dependencies
+  - @morpho-org/morpho-sdk@10.13.0
+
 ## 0.10.0
 
 ### Minor Changes

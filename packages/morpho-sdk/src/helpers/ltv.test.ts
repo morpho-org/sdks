@@ -1,7 +1,11 @@
 import { MathLib, ORACLE_PRICE_SCALE } from '@morpho-org/blue-sdk';
 import { describe, expect, test } from 'vitest';
 
-import { DEFAULT_EXECUTION_LTV_BUFFER, DEFAULT_LLTV_BUFFER } from './constant.js';
+import {
+  DEFAULT_EXECUTION_CAP_BUFFER,
+  DEFAULT_EXECUTION_LTV_BUFFER,
+  DEFAULT_LLTV_BUFFER,
+} from './constant.js';
 import { getExecutionMaxLtv, getLtv, getSafeLtv } from './ltv.js';
 
 describe('getSafeLtv', () => {
@@ -34,7 +38,7 @@ describe('getExecutionMaxLtv', () => {
 
   test('default: divides the projected LTV by one minus the execution buffer, rounded up', () => {
     expect(getExecutionMaxLtv({ ltv: 800_000_000_000_000_000n, cap })).toBe(
-      802_005_012_531_328_321n,
+      808_080_808_080_808_081n,
     );
   });
 
@@ -44,13 +48,39 @@ describe('getExecutionMaxLtv', () => {
     );
   });
 
-  test('behavior: a fill at the cap still executes after an oracle drop of the execution buffer, never at the LLTV', () => {
+  test('behavior: a position below the cap gets the full execution buffer of headroom', () => {
+    const ltv = 249_000_000_000_000_000n;
+    expect(getExecutionMaxLtv({ ltv, cap })).toBe(
+      MathLib.wDivUp(ltv, MathLib.WAD - DEFAULT_EXECUTION_LTV_BUFFER),
+    );
+  });
+
+  test('behavior: a fill at the cap still executes after an oracle drop of the cap buffer, never at the LLTV', () => {
     const lltv = 860_000_000_000_000_000n;
     const maxLtv = getExecutionMaxLtv({ ltv: cap, cap });
-    expect(MathLib.wDivUp(cap, MathLib.WAD - DEFAULT_EXECUTION_LTV_BUFFER)).toBeLessThanOrEqual(
-      maxLtv,
-    );
+    expect(maxLtv).toBe(MathLib.wDivUp(cap, MathLib.WAD - DEFAULT_EXECUTION_CAP_BUFFER));
     expect(maxLtv).toBeLessThan(lltv);
+  });
+
+  test('behavior: the signed maxLtv never exceeds the cap over one minus the cap buffer, and stays below the LLTV', () => {
+    for (const lltv of [
+      385_000_000_000_000_000n,
+      860_000_000_000_000_000n,
+      980_000_000_000_000_000n,
+    ]) {
+      const safeLtv = getSafeLtv(lltv);
+      const ceiling = MathLib.wDivUp(safeLtv, MathLib.WAD - DEFAULT_EXECUTION_CAP_BUFFER);
+      for (const ltv of [0n, safeLtv / 2n, (safeLtv * 99n) / 100n, safeLtv, MathLib.MAX_UINT_256]) {
+        const maxLtv = getExecutionMaxLtv({ ltv, cap: safeLtv });
+        expect(maxLtv).toBeLessThanOrEqual(ceiling);
+        expect(maxLtv).toBeLessThan(lltv);
+      }
+    }
+  });
+
+  test('invariant: the cap buffer stays below the LLTV buffer, and the execution buffer is 1%', () => {
+    expect(DEFAULT_EXECUTION_CAP_BUFFER).toBeLessThan(DEFAULT_LLTV_BUFFER);
+    expect(DEFAULT_EXECUTION_LTV_BUFFER).toBe(MathLib.WAD / 100n);
   });
 
   test('behavior: zero stays zero', () => {

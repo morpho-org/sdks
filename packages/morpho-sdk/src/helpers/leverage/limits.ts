@@ -508,7 +508,9 @@ const validateWorstFillLtv = (params: {
  *   down), first against the LLTV (Blue's health check, `check: "health"`, also when the cap fails too, because the
  *   contract hits that check first), then against the safe cap `getSafeLtv(lltv)` (`check: "maxLtv"`).
  * - `maxLtv` is `getExecutionMaxLtv` of the worst fill's LTV under that cap, never `type(uint256).max`: the Lever
- *   passes the bundle's `maxLtv` check as long as the oracle drops by at most `DEFAULT_EXECUTION_LTV_BUFFER`.
+ *   passes the bundle's `maxLtv` check as long as the oracle drops by at most `DEFAULT_EXECUTION_LTV_BUFFER` (1%)
+ *   while the worst fill stays under about 99.25% of the cap; above that the headroom shrinks to
+ *   `DEFAULT_EXECUTION_CAP_BUFFER` (0.25%) at the cap.
  * - The deadline is the leverage data timestamp plus `LEVERAGE_DEADLINE_WINDOW`.
  *
  * @param params - Lever inputs.
@@ -671,10 +673,12 @@ export const computeLeverLimits = (params: LeverLimitsParams): LeverLimits => {
  *   Refuses when the worst fill fails Blue's health check or exceeds the cap, so a Delever never ends above the LTV
  *   of doing nothing at any oracle price: both scale with the price alike.
  * - `maxLtv` is `getExecutionMaxLtv` of the worst fill's LTV under that cap: the Delever passes the bundle's
- *   `maxLtv` check as long as the oracle drops by at most `DEFAULT_EXECUTION_LTV_BUFFER`; a worst fill just below the
- *   LLTV can still fail Blue's health check after a smaller drop. The bundle enforces only that bound onchain: if the
- *   debt at inclusion exceeds the projection (for example, the owner borrows more first), a Delever can end up
- *   to `DEFAULT_EXECUTION_LTV_BUFFER` above the LTV of doing nothing. Blue's health check still applies.
+ *   `maxLtv` check as long as the oracle drops by at most `DEFAULT_EXECUTION_LTV_BUFFER` (1%) while the worst fill
+ *   stays under about 99.25% of the cap; above that the headroom shrinks to `DEFAULT_EXECUTION_CAP_BUFFER` (0.25%) at
+ *   the cap. A worst fill just below the LLTV can still fail Blue's health check after a smaller drop. The bundle
+ *   enforces only that bound onchain: if the debt at inclusion exceeds the projection (for example, the owner borrows
+ *   more first), a Delever can end up to `DEFAULT_EXECUTION_CAP_BUFFER` above the LTV of doing nothing. Blue's health
+ *   check still applies.
  *
  * @param params - Delever inputs.
  * @param params.quote - Quote amounts: exact input selling `sellAmount` of collateral, or exact output buying

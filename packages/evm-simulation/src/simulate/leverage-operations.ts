@@ -175,7 +175,7 @@ function signedAmounts(
 
 /**
  * Why a call's signed `maxLtv` leaves the position unprotected, when it does. A Lever may sign at most the highest
- * value the SDK builder signs: `getSafeLtv(lltv)` divided by `1 − DEFAULT_EXECUTION_LTV_BUFFER`, rounded up. A Delever
+ * value the SDK builder signs: `getSafeLtv(lltv)` divided by `1 − DEFAULT_EXECUTION_CAP_BUFFER`, rounded up. A Delever
  * may not sign `type(uint256).max`, which turns the bundle's LTV check off; any other value passes, because the SDK
  * caps it at the position's LTV accrued to the deadline, which is at or above the LLTV for a position at or past it,
  * and Blue's health check bounds the withdrawal anyway.

@@ -90,7 +90,7 @@ For Blue and Midnight, pass the market ID as `market` and the chain separately a
 - For `amount.unit: "all"`, the owner and every recipient (including any referral recipient) must be `account`. The verifier does not compare a concrete share or asset amount, so a withdrawal may return less than the full balance.
 - An approval's spender must match the main call's target, except where an action's section names another spender (Midnight maker lend and repay approve Midnight core). A positive approval included in the response must cover the encoded pull where the amount is available: at least the encoded assets on Vault deposits, or at least the encoded shares on share-unit and `"all"` Vault withdrawals. An unlimited approval is accepted. A zero reset must immediately precede a positive approval for the same token and spender.
 - Nonzero native value must be authorized by the request's `funding.max_native_assets`. The verifier does not require a native-capable request to use native funds.
-- Blue borrow, collateral-withdraw, refinance and Lever calls must sign a `maxLtv` at most `LLTV × (1 − 0.5%) / (1 − 0.25%)`, rounded up, using the market's LLTV (the destination's for refinance). The SDK signs the position's projected LTV under that cap, so a lower value is accepted; whether it fits the live position is an onchain check left to simulation. Pure collateral supply and pure repay must sign `type(uint256).max`.
+- Blue borrow, collateral-withdraw, refinance and Lever calls must sign a `maxLtv` at most `LLTV × (1 − 0.5%) / (1 − 0.25%)`, rounded up, using the market's LLTV (the destination's for refinance). The SDK signs the position's projected LTV over `1 − 1%`, clamped to that cap, so a lower value is accepted; whether it fits the live position is an onchain check left to simulation. Pure collateral supply and pure repay must sign `type(uint256).max`.
 - Midnight accepts `slippage` or no guard, and checks explicit `min_units`/`max_assets` on buys and `max_units`/`min_assets` on sells and direct withdrawals. Unknown and wrong-side guards throw `CalldataUnsupportedError`.
 - For Midnight, an approval, if included, must cover the encoded loan-token or collateral pull.
 - Midnight borrows (`midnight.borrow`, `midnight.take_borrow` and `midnight.supply_collateral_take_borrow`) are rejected when the encoded deadline is later than two hours before the market's maturity, matching the SDK's `MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY`. The verifier has no clock, so this also rejects post-maturity borrow sells, which the SDK allows; sell credit with `midnight.withdraw` instead.
@@ -104,7 +104,7 @@ For Blue and Midnight, pass the market ID as `market` and the chain separately a
 `blue.lever`, `blue.delever` and `blue.close` verify a ZeroExLeverageBundlesV1 call built by morpho-sdk's `blueLever`, `blueDelever` and `blueClose`. The call must target the chain's registered ZeroExLeverageBundlesV1, run the action's entry point on `market`, and encode the request's `deadline` and amounts exactly:
 
 - Lever: `collateral_assets`, `loan_assets`, `min_collateral_to_buy` (nonzero) and `max_borrow_assets`. `maxLtv` must be at most the Blue cap above, `LLTV × (1 − 0.5%) / (1 − 0.25%)` rounded up; the SDK signs the worst-fill LTV capped there, so any lower value is accepted and `maxUint256` is refused. Reallocations follow the route and idle-uniqueness rules of the Blue reallocations in Scope, so idle-funded legs must be unique per vault and destination adapter (pass one merged idle allocation instead of splitting it). Instead of a caller-supplied cap, the Lever uses a fixed cap of 100 basis points (1%) per leg. Reallocations also need a borrow, must target the market and move at most `max_borrow_assets`, and `penaltyAssets` must equal their total penalty as the SDK computes it. Native value needs `funding.max_native_assets`, the chain's wNative as `wrappedNative`, and may fund only wNative pulls (the collateral, the loan token or both); without value, `wrappedNative` must be zero.
-- Delever: `max_collateral_to_sell`, `min_repay_assets` (both nonzero) and `max_ltv`. `maxLtv` is not capped by the LLTV buffer: the SDK signs the worst fill's LTV over `1 − 0.25%`, bounded by the position's current LTV rather than `getSafeLtv(LLTV)`, so a position near or past liquidation can still delever and Blue's health check bounds the withdrawal. `maxUint256` never verifies.
+- Delever: `max_collateral_to_sell`, `min_repay_assets` (both nonzero) and `max_ltv`. `maxLtv` is not capped by the LLTV buffer: the SDK signs the worst fill's LTV over `1 − 1%`, at most the position's current LTV over `1 − 0.25%`, rather than `getSafeLtv(LLTV)`, so a position near or past liquidation can still delever and Blue's health check bounds the withdrawal. `maxUint256` never verifies.
 - Close: `max_collateral_in` and `min_loan_out`, both nonzero. A zero `min_loan_out` is refused; whether debt remains at the signing block is a state check left to simulation (see Scope).
 
 The `swapData` is checked with morpho-sdk's `validateZeroExSwapData`, the same decoder the builders use: an AllowanceHolder `exec` whose operator is its target, whose AllowanceHolder amount, the action's input token, equals the bundle's swap cap (`loanAssets + maxBorrowAssets - penaltyAssets` for a Lever, `maxCollateralToSell` or `maxCollateralIn` otherwise), with a Settler payload of AMM-only actions whose permit deadline is the signed deadline, and, when the Settler slippage is set, the bundle as recipient, the action's output token and the signed minimum. Its refusals map to `CalldataDecodeError`, `CalldataTargetError`, `CalldataRecipientError`, `CalldataAmountError` or, for any other refusal (a permit deadline other than the signed one, a Settler action outside the AMM set, a non-positive swap cap), `CalldataCallError`, with the morpho-sdk error as `cause`.
@@ -145,6 +145,53 @@ const verified = verifyCalldata(intent, data.calls, {
 ```
 
 Verification stays synchronous and throws `CalldataProofError` if the signature, freshness, exchange, or supplied calls do not match, or if the signed response is not prepared with a successful simulation and an approved decision. The signed response must include a `chain_id` matching the intent. A valid proof authenticates the bytes as attested by Morpho; it does not bind the host or prevent replay within the proof's short validity window. It does not establish transaction safety or current chain state. Proof mode still runs the static checks; use simulation and independent state-dependent bounds before signing.
+
+### Actions API version
+
+Each release verifies one Actions API version, exported as `ACTIONS_API_VERSION` (`2026-12-02` since 0.11.0). Send the headers from `actionsRequestHeaders()` on every Actions API request: `Morpho-Actions-Version` selects that version, and `Morpho-Calldata-Verifier: ts/<package version>` tells Morpho which verifier release you run. The helper returns constants: it makes no network call and needs no API key.
+
+```ts
+import { actionsRequestHeaders, readActionsDeprecation, verifyCalldata } from "@morpho-org/calldata-verifier";
+
+const path = `/v0/actions/vaults-v2/8453:${vault}/deposit`;
+const requestBytes = new TextEncoder().encode(
+  JSON.stringify({ account, amount: { unit: "assets", value: "1000000" }, funding: { type: "erc20" }, slippage_bps: 50 }),
+);
+const response = await fetch(`https://api.morpho.org${path}`, {
+  method: "POST",
+  headers: { "content-type": "application/json", "x-api-key": apiKey, ...actionsRequestHeaders() },
+  body: requestBytes,
+  redirect: "error",
+});
+if (response.status === 410) throw new Error("Actions API version retired: upgrade @morpho-org/calldata-verifier.");
+if (!response.ok) throw new Error(`Actions API request failed with status ${response.status}.`);
+const responseBytes = new Uint8Array(await response.arrayBuffer());
+const body = JSON.parse(new TextDecoder().decode(responseBytes));
+verifyCalldata(intent, body.data.calls, {
+  proof: {
+    header: response.headers.get("Morpho-Action-Proof") ?? "",
+    jwks: trustedJwks,
+    now: Math.floor(Date.now() / 1000),
+    request: { method: "POST", path, contentType: "application/json", body: requestBytes },
+    response: {
+      status: response.status,
+      contentType: response.headers.get("Content-Type") ?? "",
+      requestId: response.headers.get("X-Request-Id") ?? "",
+      body: responseBytes,
+    },
+  },
+});
+
+// Read the notice only from the bytes the proof just authenticated.
+const notice = readActionsDeprecation(body);
+if (notice) logger.warn(`Actions API ${notice.version} ends ${notice.sunset_at}`);
+```
+
+The proof signs the version it was served under as `api_version`. Proof mode throws `CalldataProofError` with field `proof.api_version` when that claim is missing or differs from `ACTIONS_API_VERSION`; the comparison is exact. To move to a newer API version, upgrade the verifier: the version is not configurable.
+
+On a deprecated version, the response body carries a `deprecation` object covered by the proof. `readActionsDeprecation(body)` returns it (`version`, `replacement`, `sunset_at`, `min_verifier`) or `null` when the body has no well-formed notice. Use it to warn and plan the upgrade; it never blocks verification. After `sunset_at` the API answers the old version with `410`.
+
+Release policy: only a breaking release moves to a new API version (a breaking calldata or proof change). From 1.0.0 that is a major release; while the package is 0.x, it is a minor release, and 0.11.0 is the first release that requires `2026-12-02`, rejecting proofs signed `v1` or without a version. Other releases add actions, chains or optional fields, or fix bugs, under the same version. Check the changelog before upgrading a 0.x minor.
 
 ### Midnight offers
 

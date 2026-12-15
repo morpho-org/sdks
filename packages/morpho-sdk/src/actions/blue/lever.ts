@@ -146,7 +146,8 @@ function assertReallocationAmounts(
  * Every bound is computed, none is taken from the caller:
  * - `computeLeverLimits` takes the quote's `maxSellAmount` as the swap cap (0x already applied the
  *   slippage, and the Settler pulls that whole amount) and derives the borrow and `maxLtv` (the worst fill's LTV
- *   divided by `1 − DEFAULT_EXECUTION_LTV_BUFFER`, never `type(uint256).max`). It refuses a worst fill, with the
+ *   divided by `1 − DEFAULT_EXECUTION_LTV_BUFFER`, at most `getSafeLtv(lltv) / (1 − DEFAULT_EXECUTION_CAP_BUFFER)`,
+ *   never `type(uint256).max`). It refuses a worst fill, with the
  *   debt accrued to the deadline, that fails Blue's mid-flow health check (`check: "health"`) or exceeds
  *   `getSafeLtv(lltv)` (`check: "maxLtv"`), refuses a worst swap price (`maxSwapIn` per `minCollateralToBuy`) more than
  *   `LEVERAGE_MAX_ORACLE_DEVIATION` (15%) above the market's oracle price (a lower price is never refused), and fixes the deadline one hour

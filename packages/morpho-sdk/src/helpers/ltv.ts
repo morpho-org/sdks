@@ -1,6 +1,10 @@
 import { MathLib, ORACLE_PRICE_SCALE } from '@morpho-org/blue-sdk';
 
-import { DEFAULT_EXECUTION_LTV_BUFFER, DEFAULT_LLTV_BUFFER } from './constant.js';
+import {
+  DEFAULT_EXECUTION_CAP_BUFFER,
+  DEFAULT_EXECUTION_LTV_BUFFER,
+  DEFAULT_LLTV_BUFFER,
+} from './constant.js';
 
 /**
  * Returns the highest LTV a new or changed position may reach: `lltv × (1 − DEFAULT_LLTV_BUFFER)`, rounded down.
@@ -42,12 +46,15 @@ export const getLtv = (params: {
 
 /**
  * Returns the `maxLtv` to sign for a position whose projected LTV is `ltv`:
- * `min(cap, ltv) / (1 − DEFAULT_EXECUTION_LTV_BUFFER)`, rounded up.
+ * `min(min(cap, ltv) / (1 − DEFAULT_EXECUTION_LTV_BUFFER), cap / (1 − DEFAULT_EXECUTION_CAP_BUFFER))`, each term
+ * rounded up.
  *
- * The projected LTV uses the debt accrued to the deadline and the snapshot oracle price. The buffer adds headroom
- * to the signed limit for a drop in the oracle price; it does not guarantee execution. Blue's health check at the
- * LLTV still applies separately. Passing the cap as `ltv` (unbounded deadlines) provides more headroom for a
- * position below the cap. Callers check `ltv <= cap` first; the `min` only bounds a caller that skips it.
+ * The projected LTV uses the debt accrued to the deadline and the snapshot oracle price. The execution buffer (1%)
+ * adds headroom to the signed limit for a drop in the oracle price; the cap term (0.25%) bounds that headroom near
+ * the cap, so with `cap = getSafeLtv(lltv)` the signed limit stays below the LLTV. The buffer does not guarantee
+ * execution. Blue's health check at the LLTV still applies separately. Passing the cap as `ltv` (unbounded
+ * deadlines) provides more headroom for a position below the cap. Callers check `ltv <= cap` first; the `min` only
+ * bounds a caller that skips it.
  *
  * @param params.ltv - Projected LTV after the operation, from {@link getLtv}.
  * @param params.cap - Cap on the projected LTV before adding the execution margin: {@link getSafeLtv} for an
@@ -60,15 +67,18 @@ export const getLtv = (params: {
  * getExecutionMaxLtv({
  *   ltv: 800_000_000_000_000_000n,
  *   cap: getSafeLtv(860_000_000_000_000_000n),
- * }); // 802_005_012_531_328_321n
+ * }); // 808_080_808_080_808_081n
  * ```
  */
 export const getExecutionMaxLtv = (params: {
   readonly ltv: bigint;
   readonly cap: bigint;
 }): bigint =>
-  MathLib.mulDivUp(
-    MathLib.min(params.ltv, params.cap),
-    MathLib.WAD,
-    MathLib.WAD - DEFAULT_EXECUTION_LTV_BUFFER,
+  MathLib.min(
+    MathLib.mulDivUp(
+      MathLib.min(params.ltv, params.cap),
+      MathLib.WAD,
+      MathLib.WAD - DEFAULT_EXECUTION_LTV_BUFFER,
+    ),
+    MathLib.mulDivUp(params.cap, MathLib.WAD, MathLib.WAD - DEFAULT_EXECUTION_CAP_BUFFER),
   );

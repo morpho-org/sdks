@@ -57,11 +57,19 @@ export const LEVERAGE_MAX_REALLOCATION_PENALTY = MathLib.WAD / 100n;
 export const DEFAULT_LLTV_BUFFER = MathLib.WAD / 200n;
 
 /**
- * Execution buffer `ε`, WAD-scaled: half of `DEFAULT_LLTV_BUFFER` (0.25%). The signed `maxLtv` lets the oracle drop
- * by `ε` between signing and execution. It must stay below `DEFAULT_LLTV_BUFFER`, so a transaction never executes
- * above `LLTV × (1 − b) / (1 − ε)`, which stays under the LLTV. See {@link getExecutionMaxLtv}.
+ * Execution buffer `ε`, WAD-scaled: 1%. The signed `maxLtv` lets the oracle drop by `ε` between signing and
+ * execution, up to the ceiling `DEFAULT_EXECUTION_CAP_BUFFER` sets. See {@link getExecutionMaxLtv}.
  */
-export const DEFAULT_EXECUTION_LTV_BUFFER = DEFAULT_LLTV_BUFFER / 2n;
+export const DEFAULT_EXECUTION_LTV_BUFFER = MathLib.WAD / 100n;
+
+/**
+ * Execution cap buffer `ε_cap`, WAD-scaled: half of `DEFAULT_LLTV_BUFFER` (0.25%). A signed `maxLtv` never exceeds
+ * `cap / (1 − ε_cap)`. For Blue and Lever, whose cap is `getSafeLtv(lltv)`, a transaction therefore never executes
+ * above `LLTV × (1 − b) / (1 − ε_cap)`, which stays under the LLTV; it must stay below `DEFAULT_LLTV_BUFFER`. A
+ * Delever's cap is the LTV of doing nothing, so its `maxLtv` can reach the LLTV and Blue's health check bounds it.
+ * See {@link getExecutionMaxLtv}.
+ */
+export const DEFAULT_EXECUTION_CAP_BUFFER = DEFAULT_LLTV_BUFFER / 2n;
 
 /**
  * SDK slippage ceiling per leverage action, WAD-scaled: `MAX_SLIPPAGE_TOLERANCE` (10%) for every action, the

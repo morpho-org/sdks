@@ -102,7 +102,7 @@ at the SDK level. The differences are at the protocol layer:
   handling. Combined methods support either non-zero leg or both legs.
 - **LLTV buffer**: Borrow, collateral-withdraw, and migration legs validate that the resulting
   position stays below `getSafeLtv(LLTV) = LLTV × (1 − buffer)` (default 0.5%), and sign the
-  projected LTV divided by `1 − DEFAULT_EXECUTION_LTV_BUFFER` (0.25%) as `maxLtv`. Pure collateral supply and pure repay disable
+  projected LTV divided by `1 − DEFAULT_EXECUTION_LTV_BUFFER` (1%), at most `getSafeLtv(LLTV) / (1 − DEFAULT_EXECUTION_CAP_BUFFER)` (0.25%), as `maxLtv`. Pure collateral supply and pure repay disable
   the onchain LTV cap so they can improve an unhealthy position.
 - **No Blue share-price slippage input**: BlueBundlesV1 has no `minSharePrice` / `maxSharePrice`
   checks, so high-level Blue writes do not accept `slippageTolerance`.

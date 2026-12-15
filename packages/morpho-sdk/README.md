@@ -728,10 +728,12 @@ instant liquidation. Blue writes do not accept `slippageTolerance`, `minSharePri
 
 The resulting LTV may reach `getSafeLtv(lltv)`, the LLTV reduced by the relative
 `DEFAULT_LLTV_BUFFER` (0.5%). The signed `maxLtv` is that resulting LTV divided by
-`1 − DEFAULT_EXECUTION_LTV_BUFFER` (0.25%): that margin lets the `maxLtv` check pass after an oracle drop
-of up to 0.25% before inclusion, and Blue's own health check still applies at the LLTV. A deadline more
-than 365 days out has no horizon to project debt to, so the signed `maxLtv` is then `getSafeLtv(lltv)`
-divided by `1 − DEFAULT_EXECUTION_LTV_BUFFER`, which tolerates a larger drop for a position below the cap.
+`1 − DEFAULT_EXECUTION_LTV_BUFFER` (1%), at most `getSafeLtv(lltv)` divided by
+`1 − DEFAULT_EXECUTION_CAP_BUFFER` (0.25%), so it stays below the LLTV: that margin lets the `maxLtv` check
+pass after an oracle drop of up to 1% before inclusion (0.25% for a position at the cap), and Blue's own
+health check still applies at the LLTV. A deadline more than 365 days out has no horizon to project debt
+to, so the signed `maxLtv` is then `getSafeLtv(lltv)` divided by `1 − DEFAULT_EXECUTION_CAP_BUFFER`, which
+tolerates a larger drop for a position below the cap.
 
 To offer a maximum borrow that the SDK accepts, start from the debt capacity at the same cap. It is a
 total, not an amount to add: subtract the position's debt accrued to the deadline and one more unit,

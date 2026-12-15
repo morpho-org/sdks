@@ -103,7 +103,8 @@ export interface BlueDeleverParams {
  *   doing nothing), never the LLTV buffer, so a position already past `getSafeLtv(lltv)` can still delever. The
  *   build refuses when the worst fill (all collateral withdrawn, only `minRepayAssets` repaid, debt accrued to the
  *   deadline) would exceed that cap or fail Blue's health check. The signed `maxLtv` is the worst fill's LTV
- *   divided by `1 − DEFAULT_EXECUTION_LTV_BUFFER`, never `type(uint256).max`.
+ *   divided by `1 − DEFAULT_EXECUTION_LTV_BUFFER`, at most that cap divided by `1 − DEFAULT_EXECUTION_CAP_BUFFER`,
+ *   never `type(uint256).max`.
  * - The deadline is the leverage data timestamp plus one hour. No reallocation is involved.
  *
  * The SDK does not refuse on the quoted price: `action.args.oracleDeviation` reports the worst fill's deviation from the

@@ -599,7 +599,8 @@ export interface BlueActions {
    * The transaction is built eagerly and synchronously by {@link blueDelever}, so every guard runs when the
    * handle is created and a failing one throws instead of returning a handle. `maxLtv` is the worst fill's LTV,
    * capped at the position's LTV with its debt accrued to the deadline (data block plus one hour) at the leverage data
-   * price, divided by `1 − DEFAULT_EXECUTION_LTV_BUFFER`. The cap is not the LTV the position shows now, so a position
+   * price, divided by `1 − DEFAULT_EXECUTION_LTV_BUFFER`, at most that cap divided by
+   * `1 − DEFAULT_EXECUTION_CAP_BUFFER`. The cap is not the LTV the position shows now, so a position
    * already past the LLTV buffer can still delever; the build refuses when the worst fill would raise the LTV. A repay above the debt refuses with `RepayExceedsDebtError`: offer the no-swap
    * `repayWithdrawCollateral` exit instead.
    * No reallocation is involved.

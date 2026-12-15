@@ -5,11 +5,13 @@ import * as viem from 'viem';
 import { describe, expect, test, vi } from 'vitest';
 
 import {
+  ACTIONS_API_VERSION,
   type ActionProofInput,
   CalldataAmountError,
   type CalldataCall,
   type CalldataIntent,
   CalldataProofError,
+  readActionsDeprecation,
   verifyCalldata,
 } from './index.js';
 import jwks from './test/action-proof-jwks.json' with { type: 'json' };
@@ -457,6 +459,50 @@ test('rejects extra unsigned calls even when every signed call matches', () => {
   expectProofError(proof, {
     calls: [...calls, ...calls.slice(0, 1)],
     field: 'proof.calls',
+  });
+});
+
+describe('signed Actions API version', () => {
+  test('default', () => {
+    const proof = approvedProof();
+    expect(
+      verifyCalldata(intent, responseCalls(proof), {
+        proof: reissue(proof, { claims: { api_version: ACTIONS_API_VERSION } }),
+      }),
+    ).toHaveLength(2);
+  });
+
+  test.each([
+    undefined,
+    null,
+    'v1',
+    '2027-02-01',
+    '2026-12-2',
+    ` ${ACTIONS_API_VERSION}`,
+    20261202,
+  ])('error: CalldataProofError for api_version %j', (apiVersion) => {
+    const proof = approvedProof();
+    expectProofError(reissue(proof, { claims: { api_version: apiVersion } }), {
+      calls: responseCalls(proof),
+      field: 'proof.api_version',
+    });
+  });
+
+  test('behavior: a signed deprecation notice warns without blocking verification', () => {
+    const proof = approvedProof();
+    const deprecation = {
+      version: ACTIONS_API_VERSION,
+      replacement: '2027-02-01',
+      sunset_at: '2027-03-15T00:00:00Z',
+      min_verifier: { ts: '2.0.0', go: 'v2.0.0' },
+    };
+    const body = { ...JSON.parse(new TextDecoder().decode(proof.response.body)), deprecation };
+    const responseBody = new TextEncoder().encode(JSON.stringify(body));
+    const signed = reissue(proof, { responseBody });
+    expect(verifyCalldata(intent, responseCalls(signed), { proof: signed })).toHaveLength(2);
+    expect(readActionsDeprecation(JSON.parse(new TextDecoder().decode(responseBody)))).toEqual(
+      deprecation,
+    );
   });
 });
 

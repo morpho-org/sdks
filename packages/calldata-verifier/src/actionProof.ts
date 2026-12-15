@@ -3,6 +3,7 @@ import { sha256 } from 'viem';
 
 import type { ActionProofInput, CalldataCall } from './types.js';
 
+import { ACTIONS_API_VERSION } from './actionsVersion.js';
 import { CalldataProofError } from './errors.js';
 
 const algorithm = 'ES256';
@@ -101,6 +102,10 @@ function verifyClaims(
       (typeof nbf !== 'number' || !Number.isFinite(nbf) || nbf > now + clockTolerance))
   ) {
     throw new CalldataProofError('proof.claims');
+  }
+  // Each verifier release checks the calldata and proof format of one API version only.
+  if (claims.api_version !== ACTIONS_API_VERSION) {
+    throw new CalldataProofError('proof.api_version');
   }
 }
 

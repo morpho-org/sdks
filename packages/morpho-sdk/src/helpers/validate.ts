@@ -593,7 +593,7 @@ export const validatePositionHealth = (params: {
 /**
  * @internal Runs the {@link validatePositionHealth} checks and returns the `maxLtv` to sign, from
  * {@link getExecutionMaxLtv}: the LTV after the operation, including the rounding allowance, divided
- * by `1 − DEFAULT_EXECUTION_LTV_BUFFER`. With `unboundedDeadline` (a deadline past the 365-day health
+ * by `1 − DEFAULT_EXECUTION_LTV_BUFFER`, at most `getSafeLtv(lltv) / (1 − DEFAULT_EXECUTION_CAP_BUFFER)`. With `unboundedDeadline` (a deadline past the 365-day health
  * horizon), debt has no horizon to accrue to, so the signed LTV is `getSafeLtv(lltv)` itself.
  */
 export const getPositionHealthMaxLtv = (params: {
@@ -833,7 +833,7 @@ export const validatePositionHealthAfterWithdraw = (params: {
 /**
  * @internal Runs the {@link validatePositionHealthAfterWithdraw} checks and returns the `maxLtv` to
  * sign, from {@link getExecutionMaxLtv}: the LTV after the withdrawal divided by
- * `1 − DEFAULT_EXECUTION_LTV_BUFFER`, or `0n` without debt, which Blue's `maxLtv` check skips. With
+ * `1 − DEFAULT_EXECUTION_LTV_BUFFER`, at most `getSafeLtv(lltv) / (1 − DEFAULT_EXECUTION_CAP_BUFFER)`, or `0n` without debt, which Blue's `maxLtv` check skips. With
  * `unboundedDeadline` (a deadline past the 365-day health horizon), debt has no horizon to accrue to,
  * so the signed LTV is `getSafeLtv(lltv)` itself.
  */

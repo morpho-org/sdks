@@ -25,6 +25,10 @@ import { base, mainnet } from 'viem/chains';
 import { assert, beforeAll, describe, expect, vi } from 'vitest';
 
 import { zeroExLeverageBundlesV1Abi } from '../../../src/abis.js';
+import {
+  DEFAULT_EXECUTION_CAP_BUFFER,
+  DEFAULT_EXECUTION_LTV_BUFFER,
+} from '../../../src/helpers/constant.js';
 import { getSafeLtv } from '../../../src/helpers/ltv.js';
 import {
   buildTransactions,
@@ -1089,7 +1093,41 @@ describe.sequential('MorphoBlue.delever round trip through 0x on Base and Ethere
     );
 
     recordedTest(
-      'S-13 error: a Delever built at the safe LTV reverts and moves nothing once a 1% oracle drop puts its fill above the signed maxLtv',
+      'S-13 behavior: a Delever built at the safe LTV still lands after a 0.9% oracle drop, which the former 0.25% execution buffer refused',
+      async ({ client }) => {
+        const anvilClient = client as AnvilTestClient;
+        const params = await setUp(anvilClient);
+        const { tx, leverageData, after } = await deleverRoundTrip(anvilClient, {
+          quoteFor: recordedDeleverQuote,
+          debtFor: debtAt(getSafeLtv(lltv)),
+          params,
+          collateralAssets,
+          beforeSend: async () => {
+            const price = await readPrice(anvilClient);
+            await anvilClient.setCode({
+              address: marketParams.oracle,
+              bytecode: constantPriceOracleCode((price * 991n) / 1000n),
+            });
+          },
+        });
+        const ltvAfter = MathLib.wDivUp(
+          leverageData.market.toBorrowAssets(after.borrowShares),
+          MathLib.mulDivDown(after.collateral, await readPrice(anvilClient), ORACLE_PRICE_SCALE),
+        );
+        expect(ltvAfter).toBeLessThanOrEqual(tx.action.args.maxLtv);
+        // The worst fill's LTV over 1 − 0.25%, what the former buffer signed: this fill lands above it.
+        const formerMaxLtv = MathLib.mulDivUp(
+          tx.action.args.maxLtv,
+          MathLib.WAD - DEFAULT_EXECUTION_LTV_BUFFER,
+          MathLib.WAD - DEFAULT_EXECUTION_CAP_BUFFER,
+        );
+        expect(ltvAfter).toBeGreaterThan(formerMaxLtv);
+      },
+      leverageRoundTripTimeout,
+    );
+
+    recordedTest(
+      'S-13 error: a Delever built at the safe LTV reverts and moves nothing once a 2% oracle drop puts its fill above the signed maxLtv',
       async ({ client }) => {
         const anvilClient = client as AnvilTestClient;
         const params = await setUp(anvilClient);
@@ -1107,7 +1145,7 @@ describe.sequential('MorphoBlue.delever round trip through 0x on Base and Ethere
           beforeRevert: () =>
             anvilClient.setCode({
               address: marketParams.oracle,
-              bytecode: constantPriceOracleCode((price * 99n) / 100n),
+              bytecode: constantPriceOracleCode((price * 98n) / 100n),
             }),
           params,
         });

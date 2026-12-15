@@ -1,5 +1,13 @@
 # @morpho-org/morpho-sdk
 
+## 10.13.0
+
+### Minor Changes
+
+- Widen the execution LTV buffer to 1% so signed Blue, Lever and Delever `maxLtv` limits tolerate an oracle drop of up to 1% between signing and execution, up from 0.25%. `getExecutionMaxLtv` now returns `min(min(ltv, cap) / (1 − DEFAULT_EXECUTION_LTV_BUFFER), cap / (1 − DEFAULT_EXECUTION_CAP_BUFFER))`, so headroom shrinks from 1% to 0.25% as the LTV nears the cap. For Blue and Lever, whose cap is `getSafeLtv(lltv)`, a signed `maxLtv` is still at most `getSafeLtv(lltv) / (1 − 0.25%)`, strictly below the LLTV; a Delever caps at the LTV of doing nothing and relies on Blue's health check. `DEFAULT_EXECUTION_LTV_BUFFER` is now 1% and the new `DEFAULT_EXECUTION_CAP_BUFFER` (0.25%) is exported. The LLTV buffer stays at 0.5%.
+
+  Migration: a verifier that bounds the signed `maxLtv` with `getSafeLtv(lltv) / (1 − DEFAULT_EXECUTION_LTV_BUFFER)` now accepts values above the LLTV. Use `DEFAULT_EXECUTION_CAP_BUFFER` in that formula, or `getExecutionMaxLtv({ ltv: cap, cap })`.
+
 ## 10.12.0
 
 ### Minor Changes

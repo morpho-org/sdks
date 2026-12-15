@@ -68,10 +68,11 @@ Borrow, collateral-withdraw, and migration legs enforce a buffer below LLTV:
   where `collateralValue` uses `ORACLE_PRICE_SCALE = 1e36`.
 - `DEFAULT_LLTV_BUFFER` is hardcoded at 0.5% (`WAD / 200`) and is not user-configurable.
 - The signed `maxLtv` is the post-operation LTV, with the debt accrued to the quote timestamp, divided by
-  `1 − DEFAULT_EXECUTION_LTV_BUFFER` (half the LLTV buffer), as returned by the internal
+  `1 − DEFAULT_EXECUTION_LTV_BUFFER` (1%), at most `getSafeLtv(LLTV) / (1 − DEFAULT_EXECUTION_CAP_BUFFER)` (half the LLTV
+  buffer), as returned by the internal
   `getPositionHealthMaxLtv` and `getPositionHealthAfterWithdrawMaxLtv`. The public `validatePositionHealth` and
   `validatePositionHealthAfterWithdraw` only throw and return `void`. A deadline more than 365 days out has no
-  horizon to project debt to and signs `getSafeLtv(LLTV) / (1 − DEFAULT_EXECUTION_LTV_BUFFER)`. The buffer is the
+  horizon to project debt to and signs `getSafeLtv(LLTV) / (1 − DEFAULT_EXECUTION_CAP_BUFFER)`. The buffer is the
   margin of the signed limit, not an execution guarantee: Blue's health check at the LLTV still applies. A
   withdrawal that leaves no debt signs `0`, which Blue's `maxLtv` check skips.
 - `borrow` and `supplyCollateralBorrow` enforce the cap when `borrowAssets > 0n`.
