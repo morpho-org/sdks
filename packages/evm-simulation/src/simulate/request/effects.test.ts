@@ -146,3 +146,59 @@ describe('control effect parsing', () => {
   });
   it('leaves omitted effects absent', () => expect(parseEffects(undefined, 1)).toBeUndefined());
 });
+
+describe('BlueFallbackRolling setConfig effect parsing', () => {
+  const MIDNIGHT_ID = `0x${'AB'.repeat(32)}` as const;
+  const BLUE_ID = `0x${'cd'.repeat(32)}` as const;
+  const setConfig = {
+    type: 'midnightBlueFallbackRollingSetConfig',
+    user: '0x000000000000000000000000000000000000dEaD'.toLowerCase(),
+    midnightMarket: MIDNIGHT_ID,
+    blueMarket: BLUE_ID,
+    config: {
+      start: 1n,
+      end: 2n,
+      incentiveAtStart: 0n,
+      incentiveAtEnd: 0n,
+      minRollableAssets: maxUint256,
+    },
+    enabled: true,
+  };
+
+  it('default: checksums the user and lowercases the market ids', () => {
+    expect(parseEffects([setConfig], 1)).toEqual([
+      {
+        ...setConfig,
+        user: '0x000000000000000000000000000000000000dEaD',
+        midnightMarket: MIDNIGHT_ID.toLowerCase(),
+      },
+    ]);
+  });
+
+  it.each([
+    ['a short market id', { ...setConfig, midnightMarket: '0x01' }, 'midnightMarket'],
+    ['a non-boolean enabled', { ...setConfig, enabled: 1 }, 'enabled'],
+    [
+      'a negative config field',
+      { ...setConfig, config: { ...setConfig.config, end: -1n } },
+      'config.end',
+    ],
+    [
+      'a config field above uint256',
+      { ...setConfig, config: { ...setConfig.config, start: maxUint256 + 1n } },
+      'config.start',
+    ],
+    [
+      'an unknown config field',
+      { ...setConfig, config: { ...setConfig.config, extra: 1n } },
+      'config: unknown field',
+    ],
+    ['a missing config', { ...setConfig, config: undefined }, 'config'],
+    ['an unknown field', { ...setConfig, extra: 1 }, ': unknown field'],
+  ])('error: rejects %s', (_label, effect, path) => {
+    expect(() => parseEffects([effect], 1)).toThrow(SimulationValidationError);
+    expect(() => parseEffects([effect], 1)).toThrow(
+      `limits.effects[0]${path.startsWith(':') ? '' : '.'}${path}`,
+    );
+  });
+});

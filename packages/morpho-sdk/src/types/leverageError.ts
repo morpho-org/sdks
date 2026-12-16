@@ -16,7 +16,9 @@ const CLOSE_NO_SWAP_EXITS =
  * {@link ZeroExInvalidTxOriginError}, refused for a malformed `txOrigin`, and the three refusals of the caller's own
  * integrator fee, {@link ZeroExSwapFeePctExceededError}, {@link ZeroExSwapFeePrecisionError} and
  * {@link ZeroExSwapFeeRecipientMissingError}, which need a valid `swapFeePct` or `swapFeeRecipient`. Handle them
- * before the generic requote branch. The leverage builders never throw {@link ZeroExSettlerPausedError} or {@link ZeroExSettlerNotOfficialError}:
+ * before the generic requote branch. The response-signature refusals of `fetchZeroExQuote` (`ZeroExResponseSignatureError`)
+ * add two more: `ZeroExResponseSignatureUnknownKeyError` and `ZeroExInvalidSigningKeyError`, which need the trusted
+ * signing keys fixed. The leverage builders never throw {@link ZeroExSettlerPausedError} or {@link ZeroExSettlerNotOfficialError}:
  * the `@morpho-org/evm-simulation` 0x Settler registry check reports the same conditions as non-blocking
  * `ZERO_EX_SETTLER_UNVERIFIED` entries in `report.warnings`, with `reason` `"paused"` or `"notOfficial"`, read from
  * the registry at the simulation block. The simulation still runs, and it returns no instance of these classes: read
@@ -26,12 +28,14 @@ const CLOSE_NO_SWAP_EXITS =
  * ```ts
  * import {
  *   ZeroExExactOutputUnsupportedError,
+ *   ZeroExInvalidSigningKeyError,
  *   ZeroExInvalidTxOriginError,
  *   ZeroExQuoteChainMismatchError,
  *   ZeroExQuoteError,
  *   ZeroExQuoteNoLiquidityError,
  *   ZeroExQuoteRequestError,
  *   ZeroExQuoteShortTimeBoundError,
+ *   ZeroExResponseSignatureUnknownKeyError,
  *   ZeroExSwapFeePctExceededError,
  *   ZeroExSwapFeePrecisionError,
  *   ZeroExSwapFeeRecipientMissingError,
@@ -64,6 +68,12 @@ const CLOSE_NO_SWAP_EXITS =
  *     // Fix the action kind; requoting hits the same refusal.
  *   } else if (error instanceof ZeroExInvalidTxOriginError) {
  *     // Pass a valid txOrigin, or omit it; requoting hits the same refusal.
+ *   } else if (
+ *     error instanceof ZeroExResponseSignatureUnknownKeyError ||
+ *     error instanceof ZeroExInvalidSigningKeyError
+ *   ) {
+ *     // Compare the trusted signing keys with the keys 0x publishes and fix them (0x may have rotated its key);
+ *     // requoting with the same keys hits the same refusal.
  *   } else if (
  *     error instanceof ZeroExSwapFeePctExceededError ||
  *     error instanceof ZeroExSwapFeePrecisionError ||

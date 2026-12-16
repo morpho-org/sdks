@@ -181,26 +181,125 @@ loan token on a borrow (the borrow net of reallocation penalties) and `repayAsse
   Delever and on a Close the base is the cap, so it also covers the slippage headroom and, on a Close, the
   interest buffer added to the debt (`pct / (1 − pct) × buffer` at the swap's price).
 
+### Verifying 0x response signatures
+
+0x signs its API responses on request ([RFC 9421](https://www.rfc-editor.org/rfc/rfc9421), Ed25519): a valid signature
+proves that the quote comes from 0x and answers the exact request that was sent.
+`fetchZeroExQuote` verifies every quote by default: it sends `Accept-Signature` and verifies a 2xx response on the
+bytes it received, against the URL it requested, before parsing anything, with the keys the SDK ships in
+`ZERO_EX_SIGNING_KEYS`. A response that fails a check is refused with a `ZeroExResponseSignatureError` and nothing of
+it is returned.
+
+```ts
+import { fetchZeroExQuote } from "@morpho-org/morpho-sdk";
+
+declare const request: Omit<
+  Parameters<typeof fetchZeroExQuote>[0],
+  "trustedSigningKeys" | "unsafeSkipSignatureVerification"
+>;
+const quote = await fetchZeroExQuote(request);
+quote.signedResponse; // the request URL, status, signature headers and body bytes that were verified
+```
+
+> [!CAUTION]
+> `unsafeSkipSignatureVerification: true` explicitly accepts unverified quotes when no keys are supplied. No signature is
+> requested or checked, so nothing proves that the quote comes from 0x or answers your request, and anyone on the
+> path to 0x can substitute it. `validateZeroExQuote` still checks the calldata, but not where it comes from. Use it
+> only where the path to 0x is trusted or the quote is not acted on, such as replaying unsigned fixtures in tests.
+
+**Key rotation.** 0x rotates its signing keys rarely: it publishes the next key beside the current one before a
+rotation, and removes a retired key. A signature names its key id (`keyid`), and the key is selected by that id:
+
+1. When 0x publishes a new key, an SDK patch release adds it to `ZERO_EX_SIGNING_KEYS` next to the current one.
+   Responses signed by either key verify, so upgrade before 0x switches to the new key.
+2. If 0x switches before you can upgrade, pass the set yourself. `trustedSigningKeys` replaces the shipped keys rather
+   than extending it, so spread them in:
+
+   ```ts
+   import { ZERO_EX_SIGNING_KEYS, type ZeroExTrustedSigningKeys } from "@morpho-org/morpho-sdk";
+
+   // The key 0x announced, from https://docs.0x.org/docs/developer-resources/response-signatures#public-keys
+   declare const nextKeyId: string;
+   declare const nextKey: `0x${string}`;
+   const trustedSigningKeys: ZeroExTrustedSigningKeys = { ...ZERO_EX_SIGNING_KEYS, [nextKeyId]: nextKey };
+   ```
+
+3. When 0x removes the old key from its page, a later release removes it from `ZERO_EX_SIGNING_KEYS`. A response signed
+   with a key id that is not trusted is refused with `ZeroExResponseSignatureUnknownKeyError`, whose `keyId` names the
+   key to add.
+
+Load your own keys from where you keep configuration, not from the 0x API host: a key fetched over the connection the
+signature is meant to distrust proves nothing. 0x documents no key discovery endpoint.
+
+The checks are the ones 0x documents: a trusted key id and the `ed25519` algorithm, a `created` time within 60
+seconds of the clock, coverage of the status, the body digest and the request's method, host, path and query, a body
+that hashes to `Content-Digest`, and a valid signature. Each failure has its own error class under
+`ZeroExResponseSignatureError`, itself a `ZeroExQuoteError`.
+
+A service that receives a quote from another one must not trust the quote that travels beside the proof: the proof
+only shows that `signedResponse.body` is what 0x answered for `signedResponse.url`. Replay it through
+`fetchZeroExQuote` with the action's own parameters and a `fetch` that returns the recorded response. The SDK then
+rebuilds the URL from those parameters, verifies the signature against it, and parses the quote from the verified
+bytes, with no network call:
+
+```ts
+import { fetchZeroExQuote, ZERO_EX_SIGNING_KEYS, type ZeroExSignedResponse } from "@morpho-org/morpho-sdk";
+import { hexToBytes } from "viem";
+
+declare const proof: ZeroExSignedResponse; // received from the other service
+// The parameters of the action this service is asked to act on, never ones read from the proof.
+declare const action: Omit<Parameters<typeof fetchZeroExQuote>[0], "apiKey" | "trustedSigningKeys" | "unsafeSkipSignatureVerification" | "fetch">;
+
+const quote = await fetchZeroExQuote({
+  ...action,
+  apiKey: "", // nothing is sent
+  // Set after the spread, so fields slipped into the received data cannot change the signature policy.
+  trustedSigningKeys: ZERO_EX_SIGNING_KEYS, // or this service's own key set
+  unsafeSkipSignatureVerification: false,
+  fetch: async () =>
+    new Response(Uint8Array.from(hexToBytes(proof.body)), { status: proof.status, headers: proof.headers }),
+});
+// Use this quote, not the one that was forwarded.
+```
+
+`verifyZeroExResponseSignature` runs the same signature checks without fetching. Pass it the proof's `url`,
+`status`, `headers` and `body` by name. Supply your own `trustedSigningKeys` and set `now` to
+`Math.floor(Date.now() / 1000)` on the receiving service. A forwarded clock could let a stale response pass.
+The standalone verifier leaves two checks to the
+receiver: that `proof.url` is the request its action needs, and that the quote it acts on is parsed from
+`proof.body`. Either path must run within 60 seconds of the signature's `created` time, on a
+synchronized clock: after that the same proof is refused with `ZeroExResponseSignatureStaleError`.
+
+A signature proves origin and request binding, nothing about the quote's content: `validateZeroExQuote` still checks
+the calldata. A non-2xx response is reported as `ZeroExQuoteRequestError` without verification, because 0x does not
+sign what its gateway rejects (an invalid API key, a rate limit).
+
+If you supply a custom `fetch`, preserve the exact body bytes, `Signature`, `Signature-Input`, and every response
+header named in `Signature-Input`, currently including `Content-Digest` and `Content-Type`.
+
 ### Leverage refusals and fallbacks
 
 `lever`, `delever` and `close` refuse before building when a check fails. Check each specific error before
 its base class, in the order of this table.
 
-| Refusal                                                                                                                                                                                                                                                             | What to do                                                                                                                                                                                                        |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ExpiredLeverageDeadlineError` (an `ExpiredDeadlineError`)                                                                                                                                                                                                          | Read the leverage data again. Lever and Delever: fetch a new 0x quote and rebuild. Close: do the same if debt is left; if only collateral is left, use `withdrawCollateral`.                                      |
-| `ZeroExQuoteNoLiquidityError`                                                                                                                                                                                                                                       | Offer a smaller amount, or a no-swap exit.                                                                                                                                                                        |
-| `ZeroExExactOutputUnsupportedError`, `ZeroExUnknownSwapKindError`, `ZeroExInvalidTxOriginError`, `ZeroExSwapFeePctExceededError`, `ZeroExSwapFeePrecisionError`, `ZeroExSwapFeeRecipientMissingError`, a `ZeroExQuoteRequestError` with a 4xx status other than 429 | Fix the request (pair, kind, `txOrigin`, fee rate or recipient, API key); a new quote alone does not help.                                                                                                        |
-| `ZeroExQuoteShortTimeBoundError`                                                                                                                                                                                                                                    | Fetch a new 0x quote once. If it refuses again on the same word, the flagged value may be your own amount: offer a different amount, retry later, or a no-swap exit (`repayWithdrawCollateral` to leave at once). |
-| Any other `ZeroExQuoteError`                                                                                                                                                                                                                                        | Fetch a new 0x quote and rebuild.                                                                                                                                                                                 |
-| `LeverageSlippageAboveLimitError`                                                                                                                                                                                                                                   | Lower the slippage to `error.max` or less, with a new quote if the action swaps.                                                                                                                                  |
-| `LeverageUnsupportedChainError`                                                                                                                                                                                                                                     | Only the no-swap exits are available, where Blue is.                                                                                                                                                              |
-| `LeverageCloseEmptyPositionError`                                                                                                                                                                                                                                   | Nothing to close.                                                                                                                                                                                                 |
-| `LeverageCloseWithoutDebtError`                                                                                                                                                                                                                                     | The position has collateral but no debt: withdraw it with `withdrawCollateral`. A Close would revert in its 0x swap.                                                                                              |
-| `LeverageOraclePriceUnavailableError`                                                                                                                                                                                                                               | Lever: read the leverage data again once the oracle answers. Delever and Close: a no-swap exit.                                                                                                                   |
-| `RepayExceedsDebtError` from `delever`                                                                                                                                                                                                                              | Repay the whole debt with `close`.                                                                                                                                                                                |
-| Any other `LeverageLimitError`                                                                                                                                                                                                                                      | Offer a smaller action, or a no-swap exit.                                                                                                                                                                        |
-| `LeverageReallocationError`                                                                                                                                                                                                                                         | Lever with other vaults, or without reallocations (`reallocationOptions`).                                                                                                                                        |
+| Refusal                                                                                                                                                                                                                                                             | What to do                                                                                                                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ExpiredLeverageDeadlineError` (an `ExpiredDeadlineError`)                                                                                                                                                                                                          | Read the leverage data again. Lever and Delever: fetch a new 0x quote and rebuild. Close: do the same if debt is left; if only collateral is left, use `withdrawCollateral`.                                                |
+| `ZeroExQuoteNoLiquidityError`                                                                                                                                                                                                                                       | Offer a smaller amount, or a no-swap exit.                                                                                                                                                                                  |
+| `ZeroExExactOutputUnsupportedError`, `ZeroExUnknownSwapKindError`, `ZeroExInvalidTxOriginError`, `ZeroExSwapFeePctExceededError`, `ZeroExSwapFeePrecisionError`, `ZeroExSwapFeeRecipientMissingError`, a `ZeroExQuoteRequestError` with a 4xx status other than 429 | Fix the request (pair, kind, `txOrigin`, fee rate or recipient, API key); a new quote alone does not help.                                                                                                                  |
+| `ZeroExQuoteShortTimeBoundError`                                                                                                                                                                                                                                    | Fetch a new 0x quote once. If it refuses again on the same word, the flagged value may be your own amount: offer a different amount, retry later, or a no-swap exit (`repayWithdrawCollateral` to leave at once).           |
+| `ZeroExResponseSignatureUnknownKeyError`, `ZeroExInvalidSigningKeyError`                                                                                                                                                                                            | 0x may have rotated its key: upgrade the SDK, or pass `{ ...ZERO_EX_SIGNING_KEYS, [keyId]: key }` as `trustedSigningKeys` with the key 0x publishes, then fetch a new quote. Requoting with the same keys is refused again. |
+| `ZeroExResponseSignatureMissingError` again on a new quote                                                                                                                                                                                                          | A proxy or custom `fetch` drops a signature header: make the transport send `Accept-Signature` and keep the response header named in `error.header`. A new quote fails the same way until the transport is fixed.           |
+| `ZeroExResponseSignatureStaleError` again on a new quote                                                                                                                                                                                                            | The host clock is off by more than 60 seconds: synchronize it. A new quote fails the same way until the clock is fixed.                                                                                                     |
+| Any other `ZeroExQuoteError`                                                                                                                                                                                                                                        | Fetch a new 0x quote and rebuild.                                                                                                                                                                                           |
+| `LeverageSlippageAboveLimitError`                                                                                                                                                                                                                                   | Lower the slippage to `error.max` or less, with a new quote if the action swaps.                                                                                                                                            |
+| `LeverageUnsupportedChainError`                                                                                                                                                                                                                                     | Only the no-swap exits are available, where Blue is.                                                                                                                                                                        |
+| `LeverageCloseEmptyPositionError`                                                                                                                                                                                                                                   | Nothing to close.                                                                                                                                                                                                           |
+| `LeverageCloseWithoutDebtError`                                                                                                                                                                                                                                     | The position has collateral but no debt: withdraw it with `withdrawCollateral`. A Close would revert in its 0x swap.                                                                                                        |
+| `LeverageOraclePriceUnavailableError`                                                                                                                                                                                                                               | Lever: read the leverage data again once the oracle answers. Delever and Close: a no-swap exit.                                                                                                                             |
+| `RepayExceedsDebtError` from `delever`                                                                                                                                                                                                                              | Repay the whole debt with `close`.                                                                                                                                                                                          |
+| Any other `LeverageLimitError`                                                                                                                                                                                                                                      | Offer a smaller action, or a no-swap exit.                                                                                                                                                                                  |
+| `LeverageReallocationError`                                                                                                                                                                                                                                         | Lever with other vaults, or without reallocations (`reallocationOptions`).                                                                                                                                                  |
 
 The no-swap exits are the Blue methods `repay` and `supplyCollateral`, which reduce risk, and
 `repayWithdrawCollateral`, which leaves the position.

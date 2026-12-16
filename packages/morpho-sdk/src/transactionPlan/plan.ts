@@ -49,6 +49,12 @@ import {
 import { buildZeroExLeverageAuthorization } from './blue/zeroExLeverageAuthorization.js';
 import { IncompleteTransactionPlanError, TransactionPlanSignatureMismatchError } from './error.js';
 import { buildMidnightAuthorization } from './midnight/authorization.js';
+import {
+  buildMidnightBlueFallbackRollingAuthorization,
+  buildMidnightBlueFallbackRollingMorphoAuthorization,
+  buildMidnightBlueFallbackRollingRoll,
+  buildMidnightBlueFallbackRollingSetConfig,
+} from './midnight/blueFallbackRolling.js';
 import { buildMidnightCancelOffers } from './midnight/cancelOffers.js';
 import { buildMidnightMakerPublication } from './midnight/makerPublication.js';
 import { buildMidnightRedeem } from './midnight/redeem.js';
@@ -426,6 +432,14 @@ function encodeStep(action: Action, requests: readonly SignatureRequest[]) {
       return buildMidnightWithdrawCollateralBatch(action);
     case 'midnightRedeem':
       return buildMidnightRedeem(action);
+    case 'midnightBlueFallbackRollingAuthorization':
+      return buildMidnightBlueFallbackRollingAuthorization(action);
+    case 'midnightBlueFallbackRollingMorphoAuthorization':
+      return buildMidnightBlueFallbackRollingMorphoAuthorization(action);
+    case 'midnightBlueFallbackRollingSetConfig':
+      return buildMidnightBlueFallbackRollingSetConfig(action);
+    case 'midnightBlueFallbackRollingRoll':
+      return buildMidnightBlueFallbackRollingRoll(action);
     case 'midnightTakeRepayWithdrawCollateral':
       return buildMidnightTakeRepayWithdrawCollateral(action);
     case 'midnightCancelOffers':
@@ -468,6 +482,10 @@ export const CALLDATA_ORIGIN_ROLE = {
   blueWithdrawCollateral: 'operation',
   erc20Approval: 'prerequisite',
   midnightAuthorization: 'prerequisite',
+  midnightBlueFallbackRollingAuthorization: 'prerequisite',
+  midnightBlueFallbackRollingMorphoAuthorization: 'prerequisite',
+  midnightBlueFallbackRollingRoll: 'operation',
+  midnightBlueFallbackRollingSetConfig: 'operation',
   midnightCancelOffers: 'operation',
   midnightMakeBorrow: 'operation',
   midnightMakeLend: 'operation',

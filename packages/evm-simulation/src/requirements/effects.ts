@@ -53,6 +53,19 @@ export function deriveControlEffect(
         onBehalf: action.args.onBehalf,
         groups: [...action.args.groups],
       };
+    case 'midnightBlueFallbackRollingSetConfig': {
+      const { start, end, incentiveAtStart, incentiveAtEnd, minRollableAssets } =
+        action.args.config;
+      return {
+        ...binding,
+        type: action.type,
+        user: action.args.user,
+        midnightMarket: action.args.midnightMarket,
+        blueMarket: action.args.blueMarket,
+        config: { start, end, incentiveAtStart, incentiveAtEnd, minRollableAssets },
+        enabled: action.args.enabled,
+      };
+    }
     default:
       return undefined;
   }

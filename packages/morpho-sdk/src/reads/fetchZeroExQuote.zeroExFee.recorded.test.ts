@@ -113,6 +113,7 @@ const validate = async (recorded: RecordedZeroExSwapFeeQuote, response = recorde
     slippage,
     deadline: recorded.deadline,
     apiKey: 'test-key',
+    unsafeSkipSignatureVerification: true, // the fixture response is unsigned
     fetch: async (input) => {
       urls.push(new URL(String(input)));
       return new Response(JSON.stringify(response), { status: 200 });

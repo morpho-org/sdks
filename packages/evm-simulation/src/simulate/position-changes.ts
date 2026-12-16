@@ -537,6 +537,12 @@ export function findUnexpectedPositionChanges(params: {
     readonly marketId: Hex;
     readonly logs: ReadonlySet<RawLog>;
   };
+  /** The roll verifier bounds the Midnight collateral withdrawal and Blue borrow its own transaction makes. */
+  readonly roll?: {
+    readonly marketId: Hex;
+    readonly blueMarketId: Hex;
+    readonly logs: ReadonlySet<RawLog>;
+  };
 }): UnexpectedPositionChangeError[] {
   const failures: UnexpectedPositionChangeError[] = [];
   const withdrawals: CollateralMovement[] = [];
@@ -607,6 +613,17 @@ export function findUnexpectedPositionChanges(params: {
       event !== 'Withdraw' &&
       params.leverage?.logs.has(log) === true &&
       marketId.toLowerCase() === params.leverage.marketId.toLowerCase()
+    ) {
+      continue;
+    }
+    if (
+      params.roll?.logs.has(log) === true &&
+      ((protocol === 'Blue' &&
+        event === 'Borrow' &&
+        marketId.toLowerCase() === params.roll.blueMarketId.toLowerCase()) ||
+        (protocol === 'Midnight' &&
+          event === 'WithdrawCollateral' &&
+          marketId.toLowerCase() === params.roll.marketId.toLowerCase()))
     ) {
       continue;
     }

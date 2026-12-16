@@ -1,8 +1,16 @@
-import { type Address, getAddress, isAddress, isHex, maxUint256 } from 'viem';
+import { type Address, getAddress, type Hex, isAddress, isHex, maxUint256 } from 'viem';
 
 import type { SimulationEffect } from '../../limits.js';
 
 import { SimulationValidationError } from '../../errors.js';
+
+const CONFIG_FIELDS = [
+  'start',
+  'end',
+  'incentiveAtStart',
+  'incentiveAtEnd',
+  'minRollableAssets',
+] as const;
 
 const invalid = (path: string): never => {
   throw new SimulationValidationError(
@@ -117,6 +125,43 @@ function parseEffect(
         type,
         onBehalf: address('onBehalf'),
         groups: parsed,
+      };
+    }
+    case 'midnightBlueFallbackRollingSetConfig': {
+      keys(['user', 'midnightMarket', 'blueMarket', 'config', 'enabled']);
+      const bytes32 = (key: string): Hex => {
+        const value = field(key);
+        return typeof value === 'string' && isHex(value, { strict: true }) && value.length === 66
+          ? (value.toLowerCase() as Hex)
+          : invalid(`${path}.${key}`);
+      };
+      const enabled = field('enabled');
+      if (typeof enabled !== 'boolean') {
+        return invalid(`${path}.enabled`);
+      }
+      const config = field('config');
+      if (typeof config !== 'object' || config === null || Array.isArray(config)) {
+        return invalid(`${path}.config`);
+      }
+      if (Object.keys(config).some((key) => !(CONFIG_FIELDS as readonly string[]).includes(key))) {
+        return invalid(`${path}.config: unknown field`);
+      }
+      const [start, end, incentiveAtStart, incentiveAtEnd, minRollableAssets] = CONFIG_FIELDS.map(
+        (key) => {
+          const value: unknown = Reflect.get(config, key);
+          return typeof value === 'bigint' && value >= 0n && value <= maxUint256
+            ? value
+            : invalid(`${path}.config.${key}`);
+        },
+      ) as [bigint, bigint, bigint, bigint, bigint];
+      return {
+        ...binding,
+        type,
+        user: address('user'),
+        midnightMarket: bytes32('midnightMarket'),
+        blueMarket: bytes32('blueMarket'),
+        config: { start, end, incentiveAtStart, incentiveAtEnd, minRollableAssets },
+        enabled,
       };
     }
     default:

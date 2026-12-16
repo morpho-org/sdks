@@ -6,6 +6,13 @@ export {
   type MidnightRootActivationSignature,
   midnightCancelAndMake,
 } from './cancelAndMake.js';
+export {
+  getMidnightRollBlueMarketParams,
+  type MidnightBlueFallbackRollingRollParams,
+  type MidnightBlueFallbackRollingSetConfigParams,
+  midnightBlueFallbackRollingRoll,
+  midnightBlueFallbackRollingSetConfig,
+} from './blueFallbackRolling.js';
 export { type MidnightCancelOffersParams, midnightCancelOffers } from './cancelOffers.js';
 export { type MidnightRedeemParams, midnightRedeem } from './redeem.js';
 export {

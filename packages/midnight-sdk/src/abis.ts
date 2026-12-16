@@ -1,5 +1,8 @@
 import type { Abi } from 'viem';
 
+import { marketParamsAbi } from '@morpho-org/morpho-ts/abis/marketParams';
+import { midnightMarketAbi } from '@morpho-org/morpho-ts/abis/midnight';
+
 /**
  * Pinned ABI JSON for the core Midnight contract.
  *
@@ -6843,6 +6846,387 @@ export const blueBuyCallbackAbi = [
   {
     type: 'error',
     name: 'TransferReturnedFalse',
+    inputs: [],
+  },
+] as const satisfies Abi;
+
+/**
+ * Pinned ABI JSON for BlueFallbackRolling, the Midnight periphery that rolls a borrower's Midnight debt and
+ * single activated collateral into a Morpho Blue market through Blue's `supplyCollateral` callback.
+ *
+ * Source: `morpho-org/midnight` commit `06de6396563b98cabd710cc5ad6da9a8138e4996`,
+ * `src/periphery/blue-fallback-rolling/interfaces/IBlueFallbackRolling.sol`, `forge inspect` ABI output.
+ * The `setConfig`, `roll` and `isConfig` selectors match the deployed runtime code on Base.
+ *
+ * @example
+ * ```ts
+ * import { blueFallbackRollingAbi } from "@morpho-org/midnight-sdk";
+ *
+ * console.log(blueFallbackRollingAbi.length);
+ * ```
+ */
+export const blueFallbackRollingAbi = [
+  {
+    type: 'function',
+    name: 'BLUE',
+    inputs: [],
+    outputs: [
+      {
+        name: '',
+        type: 'address',
+        internalType: 'address',
+      },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    name: 'MIDNIGHT',
+    inputs: [],
+    outputs: [
+      {
+        name: '',
+        type: 'address',
+        internalType: 'address',
+      },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    name: 'isConfig',
+    inputs: [
+      {
+        name: 'user',
+        type: 'address',
+        internalType: 'address',
+      },
+      {
+        name: 'configId',
+        type: 'bytes32',
+        internalType: 'bytes32',
+      },
+    ],
+    outputs: [
+      {
+        name: '',
+        type: 'bool',
+        internalType: 'bool',
+      },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    name: 'onMorphoSupplyCollateral',
+    inputs: [
+      {
+        name: 'assets',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'data',
+        type: 'bytes',
+        internalType: 'bytes',
+      },
+    ],
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    name: 'roll',
+    inputs: [
+      {
+        name: 'midnightMarket',
+        type: 'tuple',
+        internalType: 'struct Market',
+        components: midnightMarketAbi.components,
+      },
+      {
+        name: 'blueMarketParams',
+        type: 'tuple',
+        internalType: 'struct MarketParams',
+        components: marketParamsAbi.components,
+      },
+      {
+        name: 'user',
+        type: 'address',
+        internalType: 'address',
+      },
+      {
+        name: 'start',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'end',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'incentiveAtStart',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'incentiveAtEnd',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'minRollableAssets',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'assets',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    name: 'setConfig',
+    inputs: [
+      {
+        name: 'user',
+        type: 'address',
+        internalType: 'address',
+      },
+      {
+        name: 'midnightId',
+        type: 'bytes32',
+        internalType: 'bytes32',
+      },
+      {
+        name: 'blueId',
+        type: 'bytes32',
+        internalType: 'bytes32',
+      },
+      {
+        name: 'start',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'end',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'incentiveAtStart',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'incentiveAtEnd',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'minRollableAssets',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'enabled',
+        type: 'bool',
+        internalType: 'bool',
+      },
+    ],
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'event',
+    name: 'Roll',
+    inputs: [
+      {
+        name: 'caller',
+        type: 'address',
+        indexed: false,
+        internalType: 'address',
+      },
+      {
+        name: 'user',
+        type: 'address',
+        indexed: true,
+        internalType: 'address',
+      },
+      {
+        name: 'midnightId',
+        type: 'bytes32',
+        indexed: true,
+        internalType: 'bytes32',
+      },
+      {
+        name: 'blueId',
+        type: 'bytes32',
+        indexed: true,
+        internalType: 'bytes32',
+      },
+      {
+        name: 'configId',
+        type: 'bytes32',
+        indexed: false,
+        internalType: 'bytes32',
+      },
+      {
+        name: 'debtAssets',
+        type: 'uint256',
+        indexed: false,
+        internalType: 'uint256',
+      },
+      {
+        name: 'collateralAssets',
+        type: 'uint256',
+        indexed: false,
+        internalType: 'uint256',
+      },
+      {
+        name: 'incentiveAssets',
+        type: 'uint256',
+        indexed: false,
+        internalType: 'uint256',
+      },
+    ],
+    anonymous: false,
+  },
+  {
+    type: 'event',
+    name: 'SetConfig',
+    inputs: [
+      {
+        name: 'caller',
+        type: 'address',
+        indexed: false,
+        internalType: 'address',
+      },
+      {
+        name: 'user',
+        type: 'address',
+        indexed: true,
+        internalType: 'address',
+      },
+      {
+        name: 'midnightId',
+        type: 'bytes32',
+        indexed: true,
+        internalType: 'bytes32',
+      },
+      {
+        name: 'blueId',
+        type: 'bytes32',
+        indexed: true,
+        internalType: 'bytes32',
+      },
+      {
+        name: 'start',
+        type: 'uint256',
+        indexed: false,
+        internalType: 'uint256',
+      },
+      {
+        name: 'end',
+        type: 'uint256',
+        indexed: false,
+        internalType: 'uint256',
+      },
+      {
+        name: 'incentiveAtStart',
+        type: 'uint256',
+        indexed: false,
+        internalType: 'uint256',
+      },
+      {
+        name: 'incentiveAtEnd',
+        type: 'uint256',
+        indexed: false,
+        internalType: 'uint256',
+      },
+      {
+        name: 'minRollableAssets',
+        type: 'uint256',
+        indexed: false,
+        internalType: 'uint256',
+      },
+      {
+        name: 'enabled',
+        type: 'bool',
+        indexed: false,
+        internalType: 'bool',
+      },
+    ],
+    anonymous: false,
+  },
+  {
+    type: 'error',
+    name: 'DecreasingIncentive',
+    inputs: [],
+  },
+  {
+    type: 'error',
+    name: 'EndNotAfterStart',
+    inputs: [],
+  },
+  {
+    type: 'error',
+    name: 'Ended',
+    inputs: [],
+  },
+  {
+    type: 'error',
+    name: 'IncentiveTooHigh',
+    inputs: [],
+  },
+  {
+    type: 'error',
+    name: 'InconsistentCollateralToken',
+    inputs: [],
+  },
+  {
+    type: 'error',
+    name: 'InconsistentLoanToken',
+    inputs: [],
+  },
+  {
+    type: 'error',
+    name: 'IncorrectActivatedCollateral',
+    inputs: [],
+  },
+  {
+    type: 'error',
+    name: 'LiquidationLocked',
+    inputs: [],
+  },
+  {
+    type: 'error',
+    name: 'NotBlue',
+    inputs: [],
+  },
+  {
+    type: 'error',
+    name: 'NotConfigured',
+    inputs: [],
+  },
+  {
+    type: 'error',
+    name: 'NotStarted',
+    inputs: [],
+  },
+  {
+    type: 'error',
+    name: 'RolledAssetsTooLow',
+    inputs: [],
+  },
+  {
+    type: 'error',
+    name: 'Unauthorized',
     inputs: [],
   },
 ] as const satisfies Abi;

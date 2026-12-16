@@ -71,6 +71,7 @@ const fetchRecorded = (recorded: RecordedZeroExSwapFeeQuote, fee: Fee) =>
     slippage,
     deadline: recorded.deadline,
     apiKey: 'test-key',
+    unsafeSkipSignatureVerification: true, // the fixture response is unsigned
     fetch: async () => new Response(JSON.stringify(recorded.response), { status: 200 }),
     ...fee,
   });
@@ -323,6 +324,7 @@ describe('fetchZeroExQuote and validateZeroExQuote on the 2026-12-07 recorded 0x
         slippage,
         deadline: recorded.deadline,
         apiKey: 'test-key',
+        unsafeSkipSignatureVerification: true, // the fixture response is unsigned
         fetch: async (input) => {
           urls.push(new URL(String(input)));
           return new Response(JSON.stringify(recorded.response), {
@@ -369,6 +371,7 @@ describe('fetchZeroExQuote and validateZeroExQuote on the 2026-12-07 recorded 0x
       slippage,
       deadline: recorded.deadline,
       apiKey: 'test-key',
+      unsafeSkipSignatureVerification: true, // the fixture response is unsigned
       fetch: async (input) => {
         urls.push(new URL(String(input)));
         return new Response(JSON.stringify(recorded.response), { status: 200 });

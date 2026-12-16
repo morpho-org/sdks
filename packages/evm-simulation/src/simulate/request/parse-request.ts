@@ -25,6 +25,7 @@ import {
   INACTIVE_LEG_CAP,
   type InKindPositionQuote,
   type LeverageOperationLimit,
+  type MidnightRollOperationLimit,
   MIDNIGHT_MARKET_INPUT_OPERATION_TYPES,
   type MidnightAdapterBuyFundingWithdrawal,
   type MidnightCollateralAmount,
@@ -52,6 +53,7 @@ import {
 import { parseEffects } from './effects.js';
 import { INPUT_FIELDS, validateOperationInputs } from './operation-inputs.js';
 import { isLeverageOperationType, parseLeverageLimit } from './parse-leverage.js';
+import { isMidnightRollOperationType, parseMidnightRollLimit } from './parse-midnight-roll.js';
 
 /** A normalized user transaction: checksummed addresses, `value` defaulted to `0n`.
  * @internal
@@ -134,6 +136,8 @@ export interface ParsedRequest {
         readonly operations: readonly ParsedOperationLimit[];
         /** The request's ZeroExLeverageBundlesV1 operation, its only operation when present. */
         readonly leverage?: LeverageOperationLimit;
+        /** The request's BlueFallbackRolling roll, its only operation when present. */
+        readonly roll?: MidnightRollOperationLimit;
       })
     | 'none';
 }
@@ -2294,6 +2298,7 @@ function parseLimits(
   const fieldErrors = check.errors;
   const operations: ParsedOperationLimit[] = [];
   const leverage: LeverageOperationLimit[] = [];
+  const roll: MidnightRollOperationLimit[] = [];
   // Assigned on every branch: never defaulting to the opt-out.
   let normalizedLimits: ParsedRequest['limits'];
   if (limits === 'none') {
@@ -2320,6 +2325,16 @@ function parseLimits(
           }
           continue;
         }
+        if (isRecord(operation) && isMidnightRollOperationType(readField(operation, 'type'))) {
+          const parsedRoll = parseMidnightRollLimit(check, {
+            operation: operation as Record<string, unknown>,
+            path: `limits.operations[${i}]`,
+          });
+          if (parsedRoll !== undefined) {
+            roll.push(parsedRoll);
+          }
+          continue;
+        }
         const parsedOperation = check.operation(operation, `limits.operations[${i}]`);
         if (parsedOperation !== undefined) {
           operations.push(parsedOperation);
@@ -2334,6 +2349,17 @@ function parseLimits(
       ) {
         fieldErrors.push(
           "limits.operations: a leverage operation must be the request's only operation",
+        );
+      }
+      if (
+        rawOperations.length > 1 &&
+        rawOperations.some(
+          (operation) =>
+            isRecord(operation) && isMidnightRollOperationType(readField(operation, 'type')),
+        )
+      ) {
+        fieldErrors.push(
+          "limits.operations: a midnightBlueFallbackRollingRoll operation must be the request's only operation",
         );
       }
     }
@@ -2355,6 +2381,7 @@ function parseLimits(
     normalizedLimits = {
       operations,
       ...(leverage[0] !== undefined && { leverage: leverage[0] }),
+      ...(roll[0] !== undefined && { roll: roll[0] }),
       ...(effects === undefined ? {} : { effects }),
       ...(approvals === undefined ? {} : { approvals }),
     };

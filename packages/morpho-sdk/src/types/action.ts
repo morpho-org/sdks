@@ -775,6 +775,58 @@ export interface MidnightCancelOffersAction extends BaseAction<
 > {}
 
 /**
+ * Window, caller incentive and minimum roll size of one `BlueFallbackRolling` configuration. The contract
+ * identifies a configuration by `keccak256(abi.encode(midnightId, blueId, start, end, incentiveAtStart,
+ * incentiveAtEnd, minRollableAssets))`, so a roll must repeat these values exactly.
+ */
+export interface BlueFallbackRollingConfig {
+  /** First Unix timestamp, in seconds, at which `roll` is accepted. */
+  readonly start: bigint;
+  /** Last Unix timestamp, in seconds, at which `roll` is accepted; strictly after `start`. */
+  readonly end: bigint;
+  /** WAD-scaled share of the rolled debt paid to the roll caller at `start`. */
+  readonly incentiveAtStart: bigint;
+  /** WAD-scaled share of the rolled debt paid to the roll caller at `end`; at least `incentiveAtStart`, at most `WAD`. */
+  readonly incentiveAtEnd: bigint;
+  /** Smallest debt one roll may move, unless it moves the whole debt. `maxUint256` allows full-debt rolls only. */
+  readonly minRollableAssets: bigint;
+}
+
+/** Metadata for a `BlueFallbackRolling.setConfig` call that enables or disables one rolling configuration. */
+export interface MidnightBlueFallbackRollingSetConfigAction extends BaseAction<
+  'midnightBlueFallbackRollingSetConfig',
+  {
+    /** Borrower whose configuration changes. */
+    readonly user: Address;
+    /** Midnight market the debt is rolled from. */
+    readonly midnightMarket: Hex;
+    /** Morpho Blue market id the debt is rolled into. */
+    readonly blueMarket: Hex;
+    readonly config: BlueFallbackRollingConfig;
+    /** `true` registers the configuration, `false` removes it. */
+    readonly enabled: boolean;
+  }
+> {}
+
+/** Metadata for a `BlueFallbackRolling.roll` call that moves a borrower's Midnight debt and collateral into Morpho Blue. */
+export interface MidnightBlueFallbackRollingRollAction extends BaseAction<
+  'midnightBlueFallbackRollingRoll',
+  {
+    /** Borrower whose position is rolled. */
+    readonly user: Address;
+    /** Midnight market the debt is rolled from. */
+    readonly midnightMarket: Hex;
+    /** Morpho Blue market id the debt is rolled into. */
+    readonly blueMarket: Hex;
+    /** Collateral index of the single activated Midnight collateral the roll moves. */
+    readonly collateralIndex: bigint;
+    readonly config: BlueFallbackRollingConfig;
+    /** Midnight debt repaid and borrowed on Blue, before the caller incentive. */
+    readonly assets: bigint;
+  }
+> {}
+
+/**
  * Metadata for a ZeroExLeverageBundlesV1 Delever (pay back with collateral): the signed bounds, the 0x Settler
  * the swap runs through and the data block the bounds were priced at.
  */
@@ -871,7 +923,9 @@ export type TransactionAction =
   | MidnightTakeRepayWithdrawCollateralAction
   | MidnightRepayWithdrawCollateralAction
   | MidnightCancelAndMakeAction
-  | MidnightCancelOffersAction;
+  | MidnightCancelOffersAction
+  | MidnightBlueFallbackRollingSetConfigAction
+  | MidnightBlueFallbackRollingRollAction;
 
 /**
  * Describes a single, immutable, deep-frozen transaction to submit on-chain:

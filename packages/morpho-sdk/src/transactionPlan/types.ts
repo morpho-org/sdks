@@ -17,6 +17,7 @@ import type { BlueReallocationInput } from '../helpers/validate.js';
 import type { MidnightBlueSupply, MidnightCollateralTransfer } from '../types/action.js';
 import type {
   AuthorizationSignatureArgs,
+  BlueFallbackRollingConfig,
   PermitAction,
   RequirementTypedData,
   VaultV1MigrateToV2AmountArgs,
@@ -220,6 +221,33 @@ export type Action =
         /** Native ETH in wei, passed as transaction value. */
         readonly nativeAssets: bigint;
         readonly deadline: bigint;
+      };
+    }
+  | {
+      readonly type: 'midnightBlueFallbackRollingAuthorization';
+      readonly inputs: ActionInputs;
+    }
+  | {
+      readonly type: 'midnightBlueFallbackRollingMorphoAuthorization';
+      readonly inputs: ActionInputs;
+    }
+  | {
+      readonly type: 'midnightBlueFallbackRollingSetConfig';
+      readonly inputs: ActionInputs & {
+        readonly midnightMarket: Hex;
+        readonly blueMarket: Hex;
+        readonly config: BlueFallbackRollingConfig;
+        readonly enabled: boolean;
+      };
+    }
+  | {
+      readonly type: 'midnightBlueFallbackRollingRoll';
+      readonly inputs: ActionInputs & {
+        readonly market: ReturnType<typeof MarketUtils.toStruct>;
+        readonly blueMarketParams: InputMarketParams;
+        readonly user: Address;
+        readonly config: BlueFallbackRollingConfig;
+        readonly assets: bigint;
       };
     }
   | {

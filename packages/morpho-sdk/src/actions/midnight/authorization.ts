@@ -23,7 +23,7 @@ export interface MidnightSetIsAuthorizedParams {
 }
 
 /**
- * Encodes `Midnight.setIsAuthorized`. Grants target MidnightBundlesV2;
+ * Encodes `Midnight.setIsAuthorized`. Grants target MidnightBundlesV2 or BlueFallbackRolling;
  * revocations accept any operator.
  *
  * Prefer requirement helpers or entity `getRequirements()` in app flows; they

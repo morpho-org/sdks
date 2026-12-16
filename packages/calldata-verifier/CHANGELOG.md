@@ -1,5 +1,19 @@
 # @morpho-org/calldata-verifier
 
+## 0.12.0
+
+### Minor Changes
+
+- Verify the two `BlueFallbackRolling` actions, which roll a borrower's Midnight debt and single activated collateral into a Morpho Blue market. `midnight.set_blue_fallback_rolling` registers or removes a rolling configuration for the account: when enabling, it accepts optional Midnight and Morpho Blue authorizations of `BlueFallbackRolling` before exactly one `setConfig`; when disabling, the `setConfig` must be the only call. `midnight.roll` must be exactly one `roll` call and may be sent by any account. Both intents carry the trusted Midnight `market` and Blue `blue_market` ids and the `config` (window, caller incentives and minimum roll size); `midnight.roll` also carries the rolled `user` and `assets`. Every encoded value must match the request exactly.
+- Breaking change for proof verification. Actions API version `2026-12-16` signs responses with ML-DSA-65. Upgrade once your endpoint serves this version, send `actionsRequestHeaders()` on every request and refresh your trusted JWKS to include the matching AKP key. Stay on 0.11.0 for ES256 proofs from `2026-12-02`.
+
+### Patch Changes
+
+- Updated dependencies
+  - @morpho-org/morpho-ts@4.10.0
+  - @morpho-org/midnight-sdk@2.12.0
+  - @morpho-org/morpho-sdk@10.14.0
+
 ## 0.11.0
 
 ### Minor Changes

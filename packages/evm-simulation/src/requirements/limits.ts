@@ -1,4 +1,7 @@
-import type { TransactionAction } from '@morpho-org/morpho-sdk';
+import type {
+  MidnightBlueFallbackRollingRollAction,
+  TransactionAction,
+} from '@morpho-org/morpho-sdk';
 import type {
   MidnightAdapterBuyAction,
   MidnightAdapterSellAction,
@@ -13,9 +16,11 @@ import type {
   MidnightCollateralAmount,
   MidnightDebtPositionBounds,
   MidnightMarketStruct,
+  MidnightRollOperationLimit,
   OperationLimit,
   OperationType,
   ScalarQuoteField,
+  SimulationInputLimits,
   SimulationLimits,
   SlippageQuote,
 } from '../limits.js';
@@ -603,6 +608,11 @@ type LimitsResult = SimulationLimits & {
   readonly operations: readonly OperationLimit[];
 };
 
+/** `toSimulationLimits` result for a BlueFallbackRolling roll: its one input-form roll operation. */
+type MidnightRollLimitsResult = SimulationInputLimits & {
+  readonly operations: readonly [MidnightRollOperationLimit];
+};
+
 /**
  * Builds the {@link SimulationLimits} of a morpho-sdk action transaction, quoting the sides the
  * encoded calldata fixes and the caller supplies.
@@ -1112,6 +1122,9 @@ export function toSimulationLimits(action: LimitAction, options: LimitOptions): 
     }
     return deepFreeze({ operations: [], effects: [effect] });
   }
+  if (action.type === 'midnightBlueFallbackRollingRoll') {
+    throw new UnsupportedLimitActionError(action.type, { use: 'toMidnightRollSimulationLimits' });
+  }
   if (action.type === 'midnightWithdrawCollateral') {
     const { market, collateralIndex, assets, onBehalf, receiver } = action.args;
     return toSimulationLimits(
@@ -1323,6 +1336,76 @@ const resolveLimitReceiver = (
   return options.receiver ?? owner;
 };
 
+/**
+ * Builds the {@link SimulationInputLimits} of a morpho-sdk `midnightBlueFallbackRollingRoll` transaction: one
+ * input-form `midnightBlueFallbackRollingRoll` operation carrying the action's markets, collateral index, amount and
+ * configuration, with `owner` as the rolled account. The roll's checks are exact, so there is no quote or tolerance.
+ * Pure and synchronous: it reads only `action.args`. `toSimulationLimits` rejects roll actions so that its
+ * return type stays quote-only {@link SimulationLimits}.
+ *
+ * @param action - The roll transaction's action metadata (`tx.action`).
+ * @param options - Limit options.
+ * @param options.owner - The connected account; it must be the action's `args.user` and the simulated sender.
+ * @returns Deep-frozen input limits with the one roll operation.
+ * @throws {LimitAccountMismatchError} when `args.user` is not `owner` (`field: "args.user"`).
+ * @example
+ * ```ts
+ * import {
+ *   type BlueFallbackRollingConfig,
+ *   getMidnightRollBlueMarketParams,
+ *   midnightBlueFallbackRollingRoll,
+ * } from "@morpho-org/morpho-sdk";
+ * import {
+ *   type SimulationClient,
+ *   simulate,
+ *   toMidnightRollSimulationLimits,
+ * } from "@morpho-org/evm-simulation";
+ * import type { Address } from "viem";
+ *
+ * declare const client: SimulationClient;
+ * declare const user: Address;
+ * declare const market: Parameters<typeof getMidnightRollBlueMarketParams>[0]["market"];
+ * declare const config: BlueFallbackRollingConfig; // the configuration the user registered with setConfig
+ * declare const debt: bigint;
+ * declare const collateralIndex: bigint; // the borrower's single activated collateral
+ * const tx = midnightBlueFallbackRollingRoll({
+ *   chainId: 8453,
+ *   midnightMarket: market,
+ *   blueMarketParams: getMidnightRollBlueMarketParams({ chainId: 8453, market, collateralIndex }),
+ *   user,
+ *   config,
+ *   assets: debt,
+ * });
+ * const report = await simulate(client, {
+ *   transactions: [{ from: user, to: tx.to, data: tx.data, value: tx.value }],
+ *   limits: toMidnightRollSimulationLimits(tx.action, { owner: user }),
+ * });
+ * ```
+ */
+export function toMidnightRollSimulationLimits(
+  action: MidnightBlueFallbackRollingRollAction,
+  options: { readonly owner: Address },
+): MidnightRollLimitsResult {
+  const account = resolveLimitAccount(action, {
+    options: { owner: options.owner },
+    owner: options.owner,
+  });
+  const { start, end, incentiveAtStart, incentiveAtEnd, minRollableAssets } = action.args.config;
+  return deepFreeze({
+    operations: [
+      {
+        type: action.type,
+        account,
+        marketId: action.args.midnightMarket,
+        blueMarketId: action.args.blueMarket as MarketId,
+        collateralIndex: action.args.collateralIndex,
+        assets: action.args.assets,
+        config: { start, end, incentiveAtStart, incentiveAtEnd, minRollableAssets },
+      },
+    ],
+  });
+}
+
 const resolveLimitAccount = (
   action: LimitAction,
   { options, owner }: { readonly options: LimitOptions; readonly owner: Address },
@@ -1348,6 +1431,18 @@ const resolveLimitAccount = (
     action.type === 'blueWithdrawBuyCallback'
       ? (options.onBehalf ?? owner)
       : owner;
+
+  if (
+    (action.type === 'midnightBlueFallbackRollingSetConfig' ||
+      action.type === 'midnightBlueFallbackRollingRoll') &&
+    !isAddressEqual(action.args.user, owner)
+  ) {
+    throw new LimitAccountMismatchError({
+      field: 'args.user',
+      expected: owner,
+      actual: action.args.user,
+    });
+  }
 
   if (
     action.type === 'midnightSupplyCollateralWithNative' &&

@@ -234,6 +234,7 @@ const recordedCloseQuote = (amount: bigint, deadline: bigint) =>
     slippage,
     deadline,
     apiKey: 'recorded',
+    unsafeSkipSignatureVerification: true, // the fixture response is unsigned
     fetch: recordedZeroExFetch(closeResponse),
   });
 
@@ -252,6 +253,7 @@ const recordedUniswapCloseQuote = (amount: bigint, deadline: bigint) =>
     slippage,
     deadline,
     apiKey: 'recorded',
+    unsafeSkipSignatureVerification: true, // the fixture response is unsigned
     fetch: recordedZeroExFetch(readZeroExRegistryResponse('b-s29-delever-exact-output-user')),
   });
 
@@ -910,6 +912,7 @@ describe.sequential('MorphoBlue.close round trip through 0x on Base and Ethereum
         deadline: leverageDeadline(leverageData),
         slippage,
         apiKey: 'recorded',
+        unsafeSkipSignatureVerification: true, // the fixture response is unsigned
         fetch: recordedZeroExFetch(ethereumResponse),
       });
       const close = market.close({
@@ -1236,6 +1239,7 @@ describe.sequential('MorphoBlue.close round trip through 0x on Base and Ethereum
             slippage,
             deadline,
             apiKey: 'recorded',
+            unsafeSkipSignatureVerification: true, // the fixture response is unsigned
             fetch: recordedZeroExFetch({
               ...closeResponse,
               maxSellAmount: collateral.toString(),
@@ -1746,6 +1750,7 @@ describe.sequential('MorphoBlue.close round trip through 0x on Base and Ethereum
             slippage,
             deadline: leverageDeadline(leverageData),
             apiKey: 'recorded',
+            unsafeSkipSignatureVerification: true, // the fixture response is unsigned
             fetch: recordedZeroExFetch(closeResponse),
           });
           assert(quote.mode === 'exactOutput');

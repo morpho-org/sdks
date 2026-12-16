@@ -1,8 +1,12 @@
+import { marketParamsAbi } from '@morpho-org/morpho-ts/abis/marketParams';
+import { midnightMarketAbi } from '@morpho-org/morpho-ts/abis/midnight';
+import { getAbiItem, toFunctionSelector } from 'viem';
 import { describe, expect, test } from 'vitest';
 
 import {
   blueBuyCallbackAbi,
   blueBuyCallbackFactoryAbi,
+  blueFallbackRollingAbi,
   ecrecoverAuthorizerAbi,
   midnightBundlesV2Abi,
   midnightEventsAbi,
@@ -200,5 +204,44 @@ describe('midnightEventsAbi', () => {
         internalType: 'address',
       },
     ]);
+  });
+});
+
+describe('blueFallbackRollingAbi', () => {
+  test('behavior: exposes the configuration, roll and callback entrypoints', () => {
+    const functions = blueFallbackRollingAbi
+      .filter((entry) => entry.type === 'function')
+      .map((entry) => entry.name);
+
+    expect(functions).toEqual([
+      'BLUE',
+      'MIDNIGHT',
+      'isConfig',
+      'onMorphoSupplyCollateral',
+      'roll',
+      'setConfig',
+    ]);
+  });
+
+  test('behavior: encodes the deployed setConfig, roll and isConfig selectors', () => {
+    expect(toFunctionSelector(getAbiItem({ abi: blueFallbackRollingAbi, name: 'setConfig' }))).toBe(
+      '0x9cfbf858',
+    );
+    expect(toFunctionSelector(getAbiItem({ abi: blueFallbackRollingAbi, name: 'roll' }))).toBe(
+      '0x1f2eb9a7',
+    );
+    expect(toFunctionSelector(getAbiItem({ abi: blueFallbackRollingAbi, name: 'isConfig' }))).toBe(
+      '0x26f0d304',
+    );
+  });
+
+  test('behavior: reuses the canonical Midnight Market and Blue MarketParams tuples in roll', () => {
+    const [midnightMarket, blueMarketParams] = getAbiItem({
+      abi: blueFallbackRollingAbi,
+      name: 'roll',
+    }).inputs;
+
+    expect(midnightMarket.components).toBe(midnightMarketAbi.components);
+    expect(blueMarketParams.components).toBe(marketParamsAbi.components);
   });
 });

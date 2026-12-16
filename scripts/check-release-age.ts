@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { basename, isAbsolute, join } from 'node:path';
 
 import { getErrorMessage, sanitizeLogLine } from './publish/helpers.ts';
 import { isMain } from './workflow.ts';
@@ -251,44 +252,152 @@ export async function fetchRegistryMetadata(
   }
 }
 
+const PACKAGE_LOCKFILE = /^packages\/(?:(?!node_modules\/)[^/]+\/)+bun\.lock$/;
+
 /**
- * Compares against the merge base, falling back to its pre-migration registry graph.
+ * Picks the Bun lockfiles from a list of paths: the workspace's `bun.lock` and every
+ * `bun.lock` under `packages/` at any depth outside `node_modules`, such as the own
+ * lockfile of a mirror's root package or of a project nested in a package.
+ *
+ * @param paths - Repository-relative paths, such as `git ls-tree` lists them.
+ * @returns The lockfile paths, sorted.
+ * @example lockfilePaths(["bun.lock", "packages/a/bun.lock", "README.md"]);
+ */
+export function lockfilePaths(paths: readonly string[]): string[] {
+  return paths.filter((path) => path === 'bun.lock' || PACKAGE_LOCKFILE.test(path)).sort();
+}
+
+function listFiles(cwd: string, dir: string): string[] {
+  if (!existsSync(join(cwd, dir))) return [];
+  return readdirSync(join(cwd, dir), { withFileTypes: true }).flatMap((entry) => {
+    const path = `${dir}/${entry.name}`;
+    if (!entry.isDirectory()) return [path];
+    return entry.name === 'node_modules' ? [] : listFiles(cwd, path);
+  });
+}
+
+/** Lockfiles of other package managers, whose registry identities the check can't read. */
+const UNCHECKED_LOCKFILES = new Set([
+  'package-lock.json',
+  'npm-shrinkwrap.json',
+  'yarn.lock',
+  'pnpm-lock.yaml',
+  'bun.lockb',
+]);
+
+function refuseUncheckedLockfiles(files: readonly string[]): void {
+  const unchecked = files.filter((file) => UNCHECKED_LOCKFILES.has(basename(file)));
+  if (unchecked.length > 0) {
+    throw new Error(
+      `${unchecked.join(', ')} can't be checked for release age. Remove them, or lock with bun.lock.`,
+    );
+  }
+}
+
+function repositoryLockfiles(cwd: string): string[] {
+  const files = listFiles(cwd, 'packages');
+  refuseUncheckedLockfiles(files);
+  return ['bun.lock', ...lockfilePaths(files)];
+}
+
+function lockfilesIn(cwd: string, path: string): string[] {
+  const absolute = isAbsolute(path) ? path : join(cwd, path);
+  if (!statSync(absolute).isDirectory()) return [path];
+  const files = listFiles(absolute, '.');
+  refuseUncheckedLockfiles(files.map((file) => join(path, file)));
+  const found = files
+    .filter((file) => basename(file) === 'bun.lock')
+    .map((file) => join(path, file))
+    .sort();
+  if (found.length === 0) throw new Error(`${path} has no bun.lock.`);
+  return found;
+}
+
+function lockedIdentities(
+  lockfiles: readonly string[],
+  read: (path: string) => string,
+): Set<string> {
+  const identities = new Set<string>();
+  for (const path of lockfiles) {
+    try {
+      for (const identity of registryIdentities(read(path))) identities.add(identity);
+    } catch (error) {
+      throw new Error(`${path}: ${getErrorMessage(error)}`, { cause: error });
+    }
+  }
+  return identities;
+}
+
+/**
+ * Checks the workspace's `bun.lock` and every `bun.lock` under `packages/` at any depth
+ * against the merge base's lockfiles, falling back to its pre-migration registry graph, and
+ * refuses another package manager's lockfile under `packages/`. The age policy and
+ * exceptions always come from the root. The current lockfiles are found on
+ * disk, so a lockfile git doesn't track yet is checked too, and `--all` runs without git.
  *
  * @param baseRef - The Git reference used to find the merge base, or --all to validate every locked identity before install.
- * @param lockfile - The current Bun lockfile path.
- * @returns Resolves after validating new identities and printing their count.
+ * @param options - One lockfile to check instead of the repository's, or a directory whose every `bun.lock` outside `node_modules` is checked, relative to the repository directory or absolute, and injectable repository directory, clock and registry reader.
+ * @returns The number of new identities checked, after printing it.
+ * @throws If `packages/`, or the directory given instead, has a `package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, `pnpm-lock.yaml` or `bun.lockb` outside `node_modules`, which the check can't read, or if that directory has no `bun.lock`.
  * @example await main("origin/main");
  */
-export async function main(baseRef: string, lockfile = 'bun.lock'): Promise<void> {
+export async function main(
+  baseRef: string,
+  {
+    lockfile,
+    cwd = '.',
+    now = Date.now(),
+    fetchMetadata = fetchRegistryMetadata,
+  }: {
+    readonly lockfile?: string;
+    readonly cwd?: string;
+    readonly now?: number;
+    readonly fetchMetadata?: (name: string) => Promise<unknown>;
+  } = {},
+): Promise<number> {
   if (!baseRef)
-    throw new Error('Usage: node scripts/check-release-age.ts <base-ref|--all> [lockfile]');
+    throw new Error(
+      'Usage: node scripts/check-release-age.ts <base-ref|--all> [lockfile|directory]',
+    );
   const git = (args: string[]) =>
-    execFileSync('git', args, {
+    execFileSync('git', ['-C', cwd, ...args], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     });
+  const lockfiles = lockfile === undefined ? repositoryLockfiles(cwd) : lockfilesIn(cwd, lockfile);
   let previous = new Set<string>();
   if (baseRef !== '--all') {
     const base = git(['merge-base', 'HEAD', baseRef]).trim();
-    const files = git(['ls-tree', '--name-only', base]).split('\n');
-    previous = files.includes('bun.lock')
-      ? registryIdentities(git(['show', `${base}:bun.lock`]))
-      : legacyIdentities(git(['show', `${base}:pnpm-lock.yaml`]));
+    const baseLockfiles = lockfilePaths(
+      git(['ls-tree', '-r', '-z', '--name-only', base]).split('\0'),
+    );
+    previous =
+      baseLockfiles.length > 0
+        ? lockedIdentities(baseLockfiles, (path) => git(['show', `${base}:${path}`]))
+        : legacyIdentities(git(['show', `${base}:pnpm-lock.yaml`]));
   }
-  const config = readFileSync('bunfig.toml', 'utf8');
+  const config = readFileSync(join(cwd, 'bunfig.toml'), 'utf8');
   const checked = await checkReleaseAges({
-    current: registryIdentities(readFileSync(lockfile, 'utf8')),
+    current: lockedIdentities(lockfiles, (path) =>
+      readFileSync(isAbsolute(path) ? path : join(cwd, path), 'utf8'),
+    ),
     previous,
     seconds: minimumReleaseAge(config),
-    exceptions: releaseAgeExceptions(readFileSync('release-age-exceptions.json', 'utf8')),
-    now: Date.now(),
-    fetchMetadata: fetchRegistryMetadata,
+    exceptions: releaseAgeExceptions(
+      readFileSync(join(cwd, 'release-age-exceptions.json'), 'utf8'),
+    ),
+    now,
+    fetchMetadata,
   });
   console.log(`Release age: checked ${checked} new identities.`);
+  return checked;
 }
 
 if (isMain(import.meta.url)) {
-  main(process.argv[2] ?? '', process.argv[3]).catch((error) => {
+  main(
+    process.argv[2] ?? '',
+    process.argv[3] === undefined ? {} : { lockfile: process.argv[3] },
+  ).catch((error) => {
     console.error(sanitizeLogLine(getErrorMessage(error)));
     process.exitCode = 1;
   });

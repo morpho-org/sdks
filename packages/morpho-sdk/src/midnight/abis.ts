@@ -1,6 +1,7 @@
 export {
   blueBuyCallbackAbi,
   blueBuyCallbackFactoryAbi,
+  blueFallbackRollingAbi,
   ecrecoverAuthorizerAbi,
   ecrecoverRatifierAbi,
   midnightAbi,

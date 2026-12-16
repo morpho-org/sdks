@@ -146,6 +146,8 @@ export type {
   OfferValidationParams as MidnightOfferValidationParams,
   RedeemParams as MidnightRedeemParams,
   RepayWithdrawCollateralParams as MidnightRepayWithdrawCollateralParams,
+  RollParams as MidnightRollParams,
+  SetBlueFallbackRollingParams as MidnightSetBlueFallbackRollingParams,
   SupplyBlueMakeLendParams as MidnightSupplyBlueMakeLendParams,
   SupplyCollateralBatchParams as MidnightSupplyCollateralBatchParams,
   SupplyCollateralMakeBorrowParams as MidnightSupplyCollateralMakeBorrowParams,
@@ -162,6 +164,8 @@ export {
   type MidnightActionOutput,
   type MidnightActions,
   type MidnightRequirementsParams,
+  type MidnightRollOutput,
+  type MidnightSetBlueFallbackRollingOutput,
   MorphoMidnight,
 } from './midnight/index.js';
 export * from './requirements/index.js';

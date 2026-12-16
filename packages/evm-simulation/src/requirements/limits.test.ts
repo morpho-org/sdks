@@ -7,6 +7,9 @@ import {
   blueSupplyCollateralBorrow,
   blueWithdraw,
   blueWithdrawBuyCallback,
+  getMidnightRollBlueMarketParams,
+  midnightBlueFallbackRollingRoll,
+  midnightBlueFallbackRollingSetConfig,
   type MidnightBuyTarget,
   midnightCancelAndMake,
   midnightCancelOffers,
@@ -52,10 +55,15 @@ import {
   zeroHash,
 } from 'viem';
 import { base, mainnet } from 'viem/chains';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 
-import type { MidnightMarketStruct, OperationLimit, SlippageQuote } from '../limits.js';
-import type { SimulateParams } from '../params.js';
+import type {
+  MidnightMarketStruct,
+  OperationLimit,
+  SimulationLimits,
+  SlippageQuote,
+} from '../limits.js';
+import type { SimulateInputParams, SimulateParams } from '../params.js';
 
 import {
   AmbiguousExpectedQuoteError,
@@ -65,7 +73,7 @@ import {
   UnsupportedLimitActionError,
 } from '../errors.js';
 import { parseRequest } from '../simulate/request/parse-request.js';
-import { toSimulationLimits } from './limits.js';
+import { toMidnightRollSimulationLimits, toSimulationLimits } from './limits.js';
 
 const OWNER: Address = '0x0000000000000000000000000000000000000001';
 const RECEIVER: Address = '0x0000000000000000000000000000000000000002';
@@ -3841,5 +3849,115 @@ describe('toSimulationLimits — midnightTakeRepayWithdrawCollateral', () => {
       }),
     );
     expect(() => onlyLimit(tx.action, { onBehalf: OTHER })).toThrowError(LimitAccountMismatchError);
+  });
+});
+
+describe('toSimulationLimits: BlueFallbackRolling', () => {
+  const chainId = base.id;
+  const midnightAddress = getChainAddress(chainId, 'midnight') as Address;
+  const collateralToken = '0x00000000000000000000000000000000000000C1' as Address;
+  const market = {
+    chainId: BigInt(chainId),
+    midnight: midnightAddress,
+    loanToken: '0x00000000000000000000000000000000000000A1' as Address,
+    collateralParams: [
+      {
+        token: collateralToken,
+        lltv: 860_000_000_000_000_000n,
+        liquidationCursor: 0n,
+        oracle: '0x00000000000000000000000000000000000000D1' as Address,
+      },
+    ],
+    maturity: 2_000_000_000n,
+    rcfThreshold: 0n,
+    enterGate: zeroAddress,
+    liquidatorGate: zeroAddress,
+  };
+  const config = {
+    start: 1_799_999_880n,
+    end: 1_800_000_780n,
+    incentiveAtStart: 0n,
+    incentiveAtEnd: 0n,
+    minRollableAssets: maxUint256,
+  };
+  const roll = midnightBlueFallbackRollingRoll({
+    chainId,
+    midnightMarket: market,
+    blueMarketParams: getMidnightRollBlueMarketParams({ chainId, market, collateralIndex: 0n }),
+    user: OWNER,
+    config,
+    assets: 1_000n,
+  });
+  const setConfig = midnightBlueFallbackRollingSetConfig({
+    chainId,
+    user: OWNER,
+    midnightMarket: roll.action.args.midnightMarket,
+    blueMarket: roll.action.args.blueMarket,
+    config,
+    enabled: true,
+  });
+
+  it('default: setConfig derives an exact control effect', () => {
+    expect(toSimulationLimits(setConfig.action, { owner: OWNER, txIdx: 0 })).toEqual({
+      operations: [],
+      effects: [
+        {
+          txIdx: 0,
+          type: 'midnightBlueFallbackRollingSetConfig',
+          user: OWNER,
+          midnightMarket: roll.action.args.midnightMarket,
+          blueMarket: roll.action.args.blueMarket,
+          config,
+          enabled: true,
+        },
+      ],
+    });
+  });
+
+  it('default: roll derives its input-form operation', () => {
+    const limits = toMidnightRollSimulationLimits(roll.action, { owner: OWNER });
+    expect(limits).toEqual({
+      operations: [
+        {
+          type: 'midnightBlueFallbackRollingRoll',
+          account: OWNER,
+          marketId: roll.action.args.midnightMarket,
+          blueMarketId: roll.action.args.blueMarket,
+          collateralIndex: 0n,
+          assets: 1_000n,
+          config,
+        },
+      ],
+    });
+    expect(Object.isFrozen(limits.operations[0])).toBe(true);
+    const params: SimulateInputParams = {
+      transactions: [{ from: OWNER, to: roll.to, data: roll.data, value: 0n }],
+      limits,
+    };
+    expect(() => parseRequest(params, chainId)).not.toThrow();
+  });
+
+  it('error: setConfig for another user throws LimitAccountMismatchError', () => {
+    expect(() => toSimulationLimits(setConfig.action, { owner: OTHER })).toThrow(
+      expect.objectContaining({ field: 'args.user', expected: OTHER, actual: OWNER }),
+    );
+  });
+
+  it('error: roll for another user throws LimitAccountMismatchError', () => {
+    expect(() => toMidnightRollSimulationLimits(roll.action, { owner: OTHER })).toThrow(
+      expect.objectContaining({ field: 'args.user', expected: OTHER, actual: OWNER }),
+    );
+  });
+
+  it('error: toSimulationLimits rejects a roll action and names toMidnightRollSimulationLimits', () => {
+    const action: TransactionAction = roll.action;
+    expect(() => toSimulationLimits(action, { owner: OWNER })).toThrow(UnsupportedLimitActionError);
+    expect(() => toSimulationLimits(action, { owner: OWNER })).toThrow(
+      expect.objectContaining({
+        actionType: 'midnightBlueFallbackRollingRoll',
+        use: 'toMidnightRollSimulationLimits',
+      }),
+    );
+    expectTypeOf<ReturnType<typeof toSimulationLimits>>().toExtend<SimulationLimits>();
   });
 });

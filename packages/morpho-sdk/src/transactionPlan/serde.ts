@@ -23,6 +23,10 @@ import { validateZeroExLeverageAuthorizationAction } from './blue/zeroExLeverage
 import { validateDepositPlanAction } from './deposit.js';
 import { InvalidTransactionPlanError, TransactionPlanSignatureMismatchError } from './error.js';
 import { validateSignaturelessMidnightAction } from './midnight/authorization.js';
+import {
+  validateMidnightBlueFallbackRollingRollPlanAction,
+  validateMidnightBlueFallbackRollingSetConfigPlanAction,
+} from './midnight/blueFallbackRolling.js';
 import { validateMidnightCancelOffersPlanAction } from './midnight/cancelOffers.js';
 import { validateMidnightMakerPublicationPlanAction } from './midnight/makerPublication.js';
 import { validateMidnightRedeemPlanAction } from './midnight/redeem.js';
@@ -94,6 +98,10 @@ const actionValidators = {
   midnightWithdrawCollateral: validateMidnightWithdrawCollateralPlanAction,
   midnightWithdrawCollateralBatch: validateMidnightWithdrawCollateralBatchPlanAction,
   midnightRedeem: validateMidnightRedeemPlanAction,
+  midnightBlueFallbackRollingAuthorization: validateSignaturelessMidnightAction,
+  midnightBlueFallbackRollingMorphoAuthorization: validateSignaturelessMidnightAction,
+  midnightBlueFallbackRollingSetConfig: validateMidnightBlueFallbackRollingSetConfigPlanAction,
+  midnightBlueFallbackRollingRoll: validateMidnightBlueFallbackRollingRollPlanAction,
   midnightTakeRepayWithdrawCollateral: validateMidnightTakeRepayWithdrawCollateralPlanAction,
   midnightTakeWithdraw: validateMidnightSellPlanAction,
   midnightRepayWithdrawCollateral: validateMidnightRepayWithdrawCollateralPlanAction,

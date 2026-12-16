@@ -1,4 +1,4 @@
-import { blueAbi } from '@morpho-org/morpho-sdk/abis';
+import { blueAbi, midnightBlueFallbackRollingAbi } from '@morpho-org/morpho-sdk/abis';
 import { midnightEventsAbi } from '@morpho-org/morpho-sdk/midnight/abis';
 import {
   type Address,
@@ -408,5 +408,94 @@ describe('transaction-bound control effects', () => {
         transactionCount: 2,
       }),
     ).toEqual([]);
+  });
+});
+
+describe('BlueFallbackRolling setConfig effects', () => {
+  const rolling: Address = '0x0000000000000000000000000000000000000004';
+  const midnightMarket = `0x${'ab'.repeat(32)}` as const;
+  const blueMarket = `0x${'cd'.repeat(32)}` as const;
+  const config = {
+    start: 1n,
+    end: 2n,
+    incentiveAtStart: 0n,
+    incentiveAtEnd: 0n,
+    minRollableAssets: 2n ** 256n - 1n,
+  };
+  const effect: SimulationEffect = {
+    type: 'midnightBlueFallbackRollingSetConfig',
+    user: owner,
+    midnightMarket,
+    blueMarket,
+    config,
+    enabled: true,
+  };
+  const setConfigLog = (
+    fields: { caller?: Address; enabled?: boolean; end?: bigint; address?: Address } = {},
+  ): RawLog => ({
+    address: fields.address ?? rolling,
+    topics: encodeEventTopics({
+      abi: midnightBlueFallbackRollingAbi,
+      eventName: 'SetConfig',
+      args: { user: owner, midnightId: midnightMarket, blueId: blueMarket },
+    }) as RawLog['topics'],
+    data: encodeAbiParameters(
+      [
+        { type: 'address' },
+        { type: 'uint256' },
+        { type: 'uint256' },
+        { type: 'uint256' },
+        { type: 'uint256' },
+        { type: 'uint256' },
+        { type: 'bool' },
+      ],
+      [
+        fields.caller ?? owner,
+        config.start,
+        fields.end ?? config.end,
+        config.incentiveAtStart,
+        config.incentiveAtEnd,
+        config.minRollableAssets,
+        fields.enabled ?? true,
+      ],
+    ),
+  });
+  const verifySetConfig = (logs: readonly RawLog[], registry: Address | null = rolling) =>
+    verifyEffects({
+      effects: [effect],
+      transactions: [{ from: owner, to: rolling, value: 0n }],
+      calls: [call(logs)],
+      addresses: { ...addresses, ...(registry === null ? {} : { blueFallbackRolling: registry }) },
+      transferOptions: { chainId: 8453 },
+    }).map(({ effectType }) => effectType);
+
+  it('default: grants no permission', () => {
+    expect(effectApprovals([effect], { txIdx: 0, transactionCount: 1 })).toEqual([]);
+  });
+
+  it('default: accepts the SetConfig event of the registered contract for the sender', () => {
+    expect(verifySetConfig([setConfigLog()])).toEqual([]);
+  });
+
+  it('default: ignores a SetConfig event for another configuration of the same markets', () => {
+    expect(verifySetConfig([setConfigLog(), setConfigLog({ end: 3n, enabled: false })])).toEqual(
+      [],
+    );
+  });
+
+  it.each([
+    ['no event', []],
+    ['a disabling event', [setConfigLog({ enabled: false })]],
+    ['a later disabling event', [setConfigLog(), setConfigLog({ enabled: false })]],
+    ['another caller', [setConfigLog({ caller: other })]],
+    ['another emitter', [setConfigLog({ address: other })]],
+  ] as const)('error: fails with %s', (_label, logs) => {
+    expect(verifySetConfig(logs)).toEqual(['midnightBlueFallbackRollingSetConfig']);
+  });
+
+  it('error: fails closed without a registered BlueFallbackRolling', () => {
+    expect(verifySetConfig([setConfigLog()], null)).toEqual([
+      'midnightBlueFallbackRollingSetConfig',
+    ]);
   });
 });

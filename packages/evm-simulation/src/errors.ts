@@ -39,6 +39,8 @@ export const SIMULATION_ERROR_CODES = [
   'LEVERAGE_OPERATION_MISMATCH',
   'LEVERAGE_LIMIT_VIOLATION',
   'ADAPTER_VAULT_MISMATCH',
+  'MIDNIGHT_ROLL_MISMATCH',
+  'UNEXPECTED_MIDNIGHT_ROLL_CONFIG',
 ] as const;
 
 /** Stable string discriminator for log aggregation and external mapping. */
@@ -543,6 +545,152 @@ export class LeverageOperationMismatchError extends SimulationSafetyError {
     this.reason = details.reason;
     this.transactionIndex = details.transactionIndex;
     this.field = details.field;
+  }
+}
+
+/** Why a {@link MidnightRollMismatchError} was raised. */
+export const MIDNIGHT_ROLL_MISMATCH_REASONS = [
+  'account',
+  'missingCall',
+  'ambiguousCall',
+  'wrongTarget',
+  'calldata',
+  'blueMarket',
+  'noDebt',
+  'debtEvidence',
+  'position',
+] as const;
+
+/**
+ * Reason of a {@link MidnightRollMismatchError}:
+ * - `account`: the limit's `account`, the borrower it was built for, is not the transaction sender.
+ * - `missingCall`: no sender call runs BlueFallbackRolling `roll` for the account on the limit's markets.
+ * - `ambiguousCall`: several sender calls do.
+ * - `wrongTarget`: the call targets another contract than the chain's registered BlueFallbackRolling.
+ * - `calldata`: the call's collateral index, amount, configuration or `msg.value` differs from the limit.
+ * - `blueMarket`: the call's Blue market is not the limit's, or does not lend the Midnight loan token against the
+ *   rolled collateral's token, oracle and LLTV.
+ * - `noDebt`: the account has no Midnight debt on the market at the pinned block.
+ * - `debtEvidence`: a Morpho Blue `Borrow` or `Repay` log in the bundle does not decode, or the `Borrow` and
+ *   `Repay` shares on the account's behalf do not add up to its measured borrow-share change.
+ * - `position`: after execution, the Midnight debt or collateral, or the Blue collateral, borrow or supply shares
+ *   moved by another amount than the roll implies; `field`, `expected` and `observed` name the side.
+ */
+export type MidnightRollMismatchReason = (typeof MIDNIGHT_ROLL_MISMATCH_REASONS)[number];
+
+/**
+ * A BlueFallbackRolling roll does not match its `midnightBlueFallbackRollingRoll` limit: it was built for another
+ * account than the sender, its call is missing, ambiguous or sent to another contract, its calldata or Blue market
+ * disagrees with the limit, or its execution moved the positions by other amounts than the roll implies.
+ * Not bypassable. Extends {@link SimulationSafetyError}.
+ *
+ * @example
+ * ```ts
+ * import { MidnightRollMismatchError } from "@morpho-org/evm-simulation";
+ *
+ * declare const failure: unknown;
+ * if (failure instanceof MidnightRollMismatchError && failure.reason === "position") {
+ *   console.log(failure.field, failure.expected, failure.observed);
+ * }
+ * ```
+ */
+export class MidnightRollMismatchError extends SimulationSafetyError {
+  override readonly name = 'MidnightRollMismatchError';
+  readonly code = 'MIDNIGHT_ROLL_MISMATCH';
+  /** Why the roll does not match. */
+  readonly reason: MidnightRollMismatchReason;
+  /**
+   * Zero-based index of the matched call in the caller's transactions, set only on call-bound mismatches
+   * (`wrongTarget`, `calldata`, `blueMarket`). `noDebt`, `debtEvidence` and `position` measure the whole bundle and
+   * omit it.
+   */
+  readonly transactionIndex?: number;
+  /** Calldata argument, position side or log that differs, when one does. */
+  readonly field?: string;
+  /** The value or bound the limit implies, for a numeric mismatch. */
+  readonly expected?: bigint;
+  /** The observed value or change, for a numeric mismatch. */
+  readonly observed?: bigint;
+
+  /**
+   * @param message - Human-readable failure naming the mismatch.
+   * @param details - The reason and, when known, the call, field and values.
+   * @param details.reason - Why the roll does not match.
+   * @param details.transactionIndex - Index of the matched call, when one was matched.
+   * @param details.field - Calldata argument, position side or log that differs.
+   * @param details.expected - The value or bound the limit implies.
+   * @param details.observed - The observed value or change.
+   */
+  constructor(
+    message: string,
+    details: {
+      readonly reason: MidnightRollMismatchReason;
+      readonly transactionIndex?: number;
+      readonly field?: string;
+      readonly expected?: bigint;
+      readonly observed?: bigint;
+    },
+  ) {
+    super(message);
+    this.reason = details.reason;
+    this.transactionIndex = details.transactionIndex;
+    this.field = details.field;
+    this.expected = details.expected;
+    this.observed = details.observed;
+  }
+}
+
+/**
+ * A simulated call enables a BlueFallbackRolling configuration for the sender that the request does not declare.
+ * An enabled configuration lets anyone roll the sender's Midnight debt and collateral into Morpho Blue during its
+ * window, paying its incentive from the sender's position, so it is authority like an authorization. Only a
+ * `midnightBlueFallbackRollingRoll` limit with the same markets and configuration, or a
+ * `midnightBlueFallbackRollingSetConfig` effect enabling it, declares one. The check runs only when the request
+ * declares limits; `limits: "none"` checks execution only and never reports it. Disabling events are not checked.
+ * Extends {@link SimulationSafetyError}.
+ *
+ * @example
+ * ```ts
+ * import { UnexpectedMidnightRollConfigError } from "@morpho-org/evm-simulation";
+ *
+ * declare const failure: unknown;
+ * if (failure instanceof UnexpectedMidnightRollConfigError) {
+ *   console.log(failure.user, failure.midnightMarket, failure.blueMarket);
+ * }
+ * ```
+ */
+export class UnexpectedMidnightRollConfigError extends SimulationSafetyError {
+  override readonly name = 'UnexpectedMidnightRollConfigError';
+  readonly code = 'UNEXPECTED_MIDNIGHT_ROLL_CONFIG';
+  /** Borrower whose position the configuration lets others roll. */
+  readonly user: Address;
+  /** Midnight market id of the configuration. */
+  readonly midnightMarket: Hex;
+  /** Morpho Blue market id of the configuration. */
+  readonly blueMarket: Hex;
+  /** Zero-based index of the caller transaction that emitted it; omitted for a preview preparation. */
+  readonly transactionIndex?: number;
+
+  /**
+   * @param params - The configuration's account, markets and, for a caller transaction, its index.
+   * @param params.user - Borrower whose position the configuration lets others roll.
+   * @param params.midnightMarket - Midnight market id of the configuration.
+   * @param params.blueMarket - Morpho Blue market id of the configuration.
+   * @param params.transactionIndex - Index of the caller transaction that emitted it.
+   */
+  constructor(params: {
+    readonly user: Address;
+    readonly midnightMarket: Hex;
+    readonly blueMarket: Hex;
+    readonly transactionIndex?: number;
+  }) {
+    super(
+      `BlueFallbackRolling configuration for "${params.user}" from Midnight market "${params.midnightMarket}" to Blue market "${params.blueMarket}" is not part of the request. Do not sign this request; if the configuration is intended, declare it as a midnightBlueFallbackRollingSetConfig effect.`,
+    );
+    this.user = params.user;
+    this.midnightMarket = params.midnightMarket;
+    this.blueMarket = params.blueMarket;
+    this.transactionIndex = params.transactionIndex;
   }
 }
 
@@ -1188,6 +1336,8 @@ export class UnexpectedSimulationError extends SimulationInfrastructureError {
  * `args.collateralReceiver` on `midnightRepayWithdrawCollateral` or
  * `midnightTakeRepayWithdrawCollateral` is not
  * `receiver ?? owner` (`field: "args.collateralReceiver"`),
+ * `args.user` on `midnightBlueFallbackRollingSetConfig` or `midnightBlueFallbackRollingRoll` is not
+ * `owner` (`field: "args.user"`),
  * or `onBehalf` other than `owner` is passed for an action other than
  * `midnightSupplyCollateral` or `midnightRedeem` (`field: "options.onBehalf"`).
  * Extends {@link SimulationInvalidRequestError}.
@@ -1204,7 +1354,8 @@ export class LimitAccountMismatchError extends SimulationInvalidRequestError {
     | 'options.onBehalf'
     | 'args.accountAddress'
     | 'args.receiver'
-    | 'args.collateralReceiver';
+    | 'args.collateralReceiver'
+    | 'args.user';
   /**
    * The address the limit would measure: `options.onBehalf ?? owner` for
    * `onBehalf` on `midnightSupplyCollateral` and `midnightRedeem`,
@@ -1225,7 +1376,8 @@ export class LimitAccountMismatchError extends SimulationInvalidRequestError {
       | 'options.onBehalf'
       | 'args.accountAddress'
       | 'args.receiver'
-      | 'args.collateralReceiver';
+      | 'args.collateralReceiver'
+      | 'args.user';
     /**
      * The address the limit would measure: `options.onBehalf ?? owner` for
      * `onBehalf` on `midnightSupplyCollateral` and `midnightRedeem`,
@@ -1344,14 +1496,26 @@ export class UnsupportedLimitActionError extends SimulationInvalidRequestError {
   override readonly name = 'UnsupportedLimitActionError';
   readonly code = 'UNSUPPORTED_LIMIT_ACTION';
 
+  /** The exported helper that builds this action type's limits instead, when one exists. */
+  readonly use?: string;
+
+  /**
+   * @param actionType - The action type passed in.
+   * @param options - Where to build this action type's limits instead.
+   * @param options.use - Name of the exported helper that builds them, when one exists.
+   */
   constructor(
     /** The action type passed in. */
     public readonly actionType: string,
+    options?: { readonly use?: string },
   ) {
     super(
-      `"${actionType}": no simulation limit exists for this action type. ` +
-        `Pass limits built by hand, or "none" for transactions no operation type covers`,
+      options?.use === undefined
+        ? `"${actionType}": no simulation limit exists for this action type. ` +
+            `Pass limits built by hand, or "none" for transactions no operation type covers`
+        : `"${actionType}": toSimulationLimits does not build this action type's limits. Call ${options.use} instead.`,
     );
+    this.use = options?.use;
   }
 }
 
@@ -1386,6 +1550,8 @@ const ERROR_NAME_BY_CODE: Readonly<Record<SimulationErrorCode, readonly string[]
   LEVERAGE_OPERATION_MISMATCH: ['LeverageOperationMismatchError'],
   LEVERAGE_LIMIT_VIOLATION: ['LeverageLimitViolationError'],
   ADAPTER_VAULT_MISMATCH: ['AdapterVaultMismatchError'],
+  MIDNIGHT_ROLL_MISMATCH: ['MidnightRollMismatchError'],
+  UNEXPECTED_MIDNIGHT_ROLL_CONFIG: ['UnexpectedMidnightRollConfigError'],
 });
 
 /**

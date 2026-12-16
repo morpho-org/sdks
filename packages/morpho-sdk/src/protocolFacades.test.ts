@@ -62,6 +62,7 @@ import {
   midnightAdapterPriceRatifierV1Abi,
   midnightAdapterRateRatifierV1Abi,
   midnightBlueBuyCallbackFactoryAbi,
+  midnightBlueFallbackRollingAbi,
   midnightEcrecoverAuthorizerAbi,
   midnightEcrecoverRatifierAbi,
   midnightEventsAbi,
@@ -200,6 +201,7 @@ import {
 import { fetchBluePosition, fetchMidnightPosition } from '@morpho-org/morpho-sdk/fetch';
 import {
   blueBuyCallbackFactoryAbi as rawMidnightBlueBuyCallbackFactoryAbi,
+  blueFallbackRollingAbi as rawMidnightBlueFallbackRollingAbi,
   ecrecoverAuthorizerAbi as rawMidnightEcrecoverAuthorizerAbi,
   ecrecoverRatifierAbi as rawMidnightEcrecoverRatifierAbi,
   midnightEventsAbi as rawMidnightEventsAbi,
@@ -348,6 +350,7 @@ describe('protocol facades', () => {
     [midnightAdapterPriceRatifierV1Abi, rawMidnightAdapterPriceRatifierV1Abi],
     [midnightAdapterRateRatifierV1Abi, rawMidnightAdapterRateRatifierV1Abi],
     [midnightBlueBuyCallbackFactoryAbi, rawMidnightBlueBuyCallbackFactoryAbi],
+    [midnightBlueFallbackRollingAbi, rawMidnightBlueFallbackRollingAbi],
     [midnightEcrecoverAuthorizerAbi, rawMidnightEcrecoverAuthorizerAbi],
     [midnightEcrecoverRatifierAbi, rawMidnightEcrecoverRatifierAbi],
     [midnightEventsAbi, rawMidnightEventsAbi],

@@ -2935,3 +2935,67 @@ export class MidnightCalldataEncodingError extends Error {
     this.name = 'MidnightCalldataEncodingError';
   }
 }
+
+/** Thrown when a `BlueFallbackRolling` configuration would revert in `setConfig` or breaks an SDK bound on it. */
+export class InvalidBlueFallbackRollingConfigError extends Error {
+  /** Configuration field that is out of bounds. */
+  public readonly field:
+    | 'start'
+    | 'end'
+    | 'incentiveAtStart'
+    | 'incentiveAtEnd'
+    | 'minRollableAssets';
+  /** Supplied value. */
+  public readonly value: bigint;
+  /** Bound the value breaks. */
+  public readonly limit: bigint;
+
+  /**
+   * @param params - Field, supplied value and the bound it breaks.
+   * @param params.field - Configuration field that is out of bounds.
+   * @param params.value - Supplied value.
+   * @param params.limit - Bound the value breaks.
+   * @param params.instruction - What to change.
+   */
+  public constructor(params: {
+    readonly field: 'start' | 'end' | 'incentiveAtStart' | 'incentiveAtEnd' | 'minRollableAssets';
+    readonly value: bigint;
+    readonly limit: bigint;
+    readonly instruction: string;
+  }) {
+    super(
+      `BlueFallbackRolling config "${params.field}" "${params.value}" is out of bounds (limit "${params.limit}"). ${params.instruction}`,
+    );
+    this.field = params.field;
+    this.value = params.value;
+    this.limit = params.limit;
+    this.name = 'InvalidBlueFallbackRollingConfigError';
+  }
+}
+
+/**
+ * Thrown when a Morpho Blue market cannot be a roll target of a Midnight market: its loan token must be the Midnight
+ * loan token, and its collateral token, oracle and LLTV those of one Midnight collateral. Any IRM is accepted.
+ */
+export class MidnightRollBlueMarketMismatchError extends Error {
+  /** Midnight market id. */
+  public readonly midnightMarket: Hex;
+  /** Supplied Morpho Blue market id, or `null` when a collateral index is not configured on the market. */
+  public readonly blueMarket: Hex | null;
+
+  /**
+   * @param params - Midnight market and supplied Blue market ids.
+   * @param params.midnightMarket - Midnight market id.
+   * @param params.blueMarket - Supplied Morpho Blue market id, or `null`.
+   */
+  public constructor(params: { readonly midnightMarket: Hex; readonly blueMarket: Hex | null }) {
+    super(
+      params.blueMarket === null
+        ? `The collateral index is not configured on Midnight market "${params.midnightMarket}". Pass the index of one of its collaterals.`
+        : `Morpho Blue market "${params.blueMarket}" cannot be a roll target of Midnight market "${params.midnightMarket}". Use a Blue market with the Midnight loan token and the token, oracle and LLTV of one Midnight collateral.`,
+    );
+    this.midnightMarket = params.midnightMarket;
+    this.blueMarket = params.blueMarket;
+    this.name = 'MidnightRollBlueMarketMismatchError';
+  }
+}

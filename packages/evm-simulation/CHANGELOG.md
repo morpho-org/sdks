@@ -1,5 +1,23 @@
 # @morpho-org/evm-simulation
 
+## 9.8.0
+
+### Minor Changes
+
+- Support Midnight BlueFallbackRolling, whose two calls `setConfig` and `roll` move a borrower's Midnight debt and one collateral into a Morpho Blue market.
+
+  - A `midnightBlueFallbackRollingSetConfig` control effect checks the `SetConfig` event that registers or removes a roll configuration; `toSimulationLimits` builds it from the morpho-sdk action.
+  - A `midnightBlueFallbackRollingRoll` input operation checks a borrower's own `roll`: the call must match the limit and target a Blue market that lends the Midnight loan token against the rolled collateral's token, oracle and LLTV. After execution, the Midnight debt and the pro-rata collateral must move into the Blue position by exactly the rolled amounts, with the Blue debt bounded by the configured incentive. Build it with the new `toMidnightRollSimulationLimits`; `toSimulationLimits` throws `UnsupportedLimitActionError`, whose new optional `use` field names that function, for a roll action.
+  - Mismatches fail with the new `MidnightRollMismatchError` (`MIDNIGHT_ROLL_MISMATCH`). Only call-bound mismatches (`wrongTarget`, `calldata`, `blueMarket`) carry the roll call's `transactionIndex`; failures measured across the bundle (`noDebt`, `debtEvidence`, `position`) carry none.
+  - When the request declares limits, an enabling roll configuration for the sender that neither a roll limit (up to and including the roll transaction) nor a setConfig effect (in its own transaction) declares fails with the new `UnexpectedMidnightRollConfigError` (`UNEXPECTED_MIDNIGHT_ROLL_CONFIG`). Like the approval and outflow checks, it does not run under `limits: "none"`, which checks execution only.
+  - Chains without a registered BlueFallbackRolling report `UnsupportedChainError` for roll limits and setConfig effects.
+
+### Patch Changes
+
+- Updated dependencies
+  - @morpho-org/morpho-ts@4.10.0
+  - @morpho-org/morpho-sdk@10.14.0
+
 ## 9.7.0
 
 ### Minor Changes

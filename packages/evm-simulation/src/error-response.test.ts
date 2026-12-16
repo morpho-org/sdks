@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { toSimulationErrorResponse } from './error-response.js';
 import {
   BlacklistViolationError,
+  MidnightRollMismatchError,
   RpcTransportError,
   SimulationAssertError,
   SimulationEffectError,
@@ -23,6 +24,20 @@ describe('toSimulationErrorResponse', () => {
       code: 'SIMULATION_EFFECT_FAILED',
       message: error.message,
       transactionIndex: 2,
+    });
+  });
+  test('behavior: retains the caller transaction index for a roll mismatch', () => {
+    const error = new MidnightRollMismatchError('mismatch', {
+      reason: 'position',
+      transactionIndex: 1,
+      field: 'debt',
+      expected: 2n,
+      observed: 1n,
+    });
+    expect(toSimulationErrorResponse(error)).toEqual({
+      code: 'MIDNIGHT_ROLL_MISMATCH',
+      message: 'mismatch',
+      transactionIndex: 1,
     });
   });
   test('behavior: serializes undeclared transfer failures without diagnostics', () => {

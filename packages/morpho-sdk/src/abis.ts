@@ -62,6 +62,7 @@ export {
 export {
   blueBuyCallbackAbi as midnightBlueBuyCallbackAbi,
   blueBuyCallbackFactoryAbi as midnightBlueBuyCallbackFactoryAbi,
+  blueFallbackRollingAbi as midnightBlueFallbackRollingAbi,
   ecrecoverAuthorizerAbi as midnightEcrecoverAuthorizerAbi,
   ecrecoverRatifierAbi as midnightEcrecoverRatifierAbi,
   midnightAbi,

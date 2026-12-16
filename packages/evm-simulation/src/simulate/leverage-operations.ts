@@ -508,8 +508,12 @@ const DEBT_EVENT_TOPICS = new Map(
  * Net change of the sender's debt on the market in assets: Blue `Borrow` minus `Repay` on its behalf. It is unknown,
  * returned as the missing evidence instead, when a Morpho `Borrow` or `Repay` log does not decode or when those
  * events' shares do not add up to the measured change of the sender's borrow shares.
+ *
+ * @internal
+ * @param params - The bundle's logs, Morpho Blue, the account, the market and its measured borrow-share change.
+ * @returns The debt change in assets, or the field and message of the missing evidence.
  */
-function debtChange(params: {
+export function debtChange(params: {
   readonly logs: readonly RawLog[];
   readonly morpho: Address;
   readonly owner: Address;

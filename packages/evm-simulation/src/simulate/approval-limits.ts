@@ -190,6 +190,9 @@ export function resolveApprovalLimits(params: {
       ...(registry.ecrecoverAuthorizer === undefined
         ? {}
         : { ecrecoverAuthorizer: registry.ecrecoverAuthorizer }),
+      ...(registry.blueFallbackRolling === undefined
+        ? {}
+        : { blueFallbackRolling: registry.blueFallbackRolling }),
     },
   };
 }

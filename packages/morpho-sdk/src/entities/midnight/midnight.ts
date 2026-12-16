@@ -20,9 +20,13 @@ import type {
   MakeOffersParams,
   MidnightActionOutput,
   MidnightRequirementsParams,
+  MidnightRollOutput,
+  MidnightSetBlueFallbackRollingOutput,
   OffersData,
   RedeemParams,
   RepayWithdrawCollateralParams,
+  RollParams,
+  SetBlueFallbackRollingParams,
   SupplyBlueMakeLendParams,
   SupplyCollateralBatchParams,
   SupplyCollateralMakeBorrowParams,
@@ -119,6 +123,7 @@ import {
   parseSupplyBlueMakeLendParams,
   parseSupplyCollateralMakeBorrowParams,
 } from './prepare.js';
+import { prepareMidnightRoll, prepareMidnightSetBlueFallbackRolling } from './rolling.js';
 
 /**
  * Entity methods exposed by `client.morpho.midnight(chainId)`.
@@ -182,6 +187,8 @@ export type MidnightActions = Pick<
   | 'redeem'
   | 'repayWithdrawCollateral'
   | 'cancelOffers'
+  | 'setBlueFallbackRolling'
+  | 'roll'
 >;
 
 /**
@@ -2817,5 +2824,148 @@ export class MorphoMidnight {
       chainCheck,
     );
     return authorization ? [authorization] : [];
+  }
+
+  /**
+   * Encodes `BlueFallbackRolling.setConfig(user, midnightMarket, blueMarket, start, end, incentiveAtStart,
+   * incentiveAtEnd, minRollableAssets, enabled)` for `accountAddress`, exactly as given: no default window or
+   * incentive, and no position checks.
+   *
+   * A registered configuration lets anyone call `roll` for the borrower with the same values while its window is
+   * open, paying the caller the configured incentive as extra Blue debt. Each distinct tuple is its own configuration:
+   * setting a new one leaves earlier ones active until they are set with `enabled: false`. To roll a position now,
+   * register a short window with no incentive, then call `roll` yourself.
+   *
+   * With `enabled: true`, `getRequirements()` returns the missing Midnight and Morpho Blue authorizations of
+   * `BlueFallbackRolling`, which every roll needs; send them, then `buildTx()`, from `accountAddress`. The Blue
+   * authorization covers every Blue market. With `enabled: false` it returns none and the authorizations stay; revoke
+   * them separately when no configuration remains.
+   *
+   * `BlueFallbackRolling` was audited by Blackthorn and Trust Security (reports in morpho-org/midnight `audits/`,
+   * dated 2026-09-02).
+   *
+   * @param params - Borrower, both market ids, configuration and `enabled` flag.
+   * @param params.accountAddress - Borrower. Must send every requirement and the transaction.
+   * @param params.midnightMarket - Midnight market id (bytes32).
+   * @param params.blueMarket - Morpho Blue market id (bytes32); `getMidnightRollBlueMarketParams` derives the market
+   * that matches a Midnight collateral.
+   * @param params.config - Window, incentive ramp and minimum roll size.
+   * @param params.enabled - `true` registers the configuration, `false` removes it.
+   * @param params.now - Optional reference timestamp in Unix seconds, used for timestamped metadata.
+   * @returns Lazy handles: the missing authorizations when enabling, and the `setConfig` transaction.
+   * @throws {ChainIdMismatchError} when the client targets another chain.
+   * @throws {MidnightCalldataEncodingError} when accountAddress is malformed.
+   * @throws {MidnightZeroAccountError} when accountAddress is zero.
+   * @throws {InvalidMidnightHexInputError} when a market id is not 32-byte hex.
+   * @throws {InvalidBlueFallbackRollingConfigError} when the configuration would revert in `setConfig`.
+   * @throws {UnknownAddressError} when the chain has no `blueFallbackRolling`.
+   * @example
+   * ```ts
+   * import { getMidnightRollBlueMarketParams, morphoViemExtension } from "@morpho-org/morpho-sdk";
+   * import { MarketUtils as BlueMarketUtils } from "@morpho-org/morpho-sdk/blue/utils";
+   * import type { AccrualPosition } from "@morpho-org/morpho-sdk/midnight/entities";
+   * import { createPublicClient, http, maxUint256, type Address } from "viem";
+   * import { base } from "viem/chains";
+   *
+   * declare const positionData: AccrualPosition;
+   * declare const user: Address;
+   * const client = createPublicClient({ chain: base, transport: http() }).extend(morphoViemExtension());
+   * const marketData = positionData.market;
+   * // The single activated collateral is the bitmap's only set bit.
+   * const collateralIndex = BigInt(positionData.collateralBitmap.toString(2).length - 1);
+   * const blueMarketParams = getMidnightRollBlueMarketParams({
+   *   chainId: base.id,
+   *   market: marketData.params,
+   *   collateralIndex,
+   * });
+   * const output = client.morpho.midnight(base.id).setBlueFallbackRolling({
+   *   accountAddress: user,
+   *   midnightMarket: marketData.id,
+   *   blueMarket: BlueMarketUtils.getMarketId(blueMarketParams),
+   *   config: {
+   *     start: marketData.params.maturity - 43_200n,
+   *     end: marketData.params.maturity,
+   *     incentiveAtStart: 0n,
+   *     incentiveAtEnd: 10n ** 16n,
+   *     minRollableAssets: maxUint256,
+   *   },
+   *   enabled: true,
+   * });
+   * const requirements = await output.getRequirements(); // missing authorizations
+   * const tx = output.buildTx(); // setConfig(..., enabled = true)
+   * ```
+   */
+  setBlueFallbackRolling(
+    params: SetBlueFallbackRollingParams,
+  ): MidnightSetBlueFallbackRollingOutput {
+    return prepareMidnightSetBlueFallbackRolling(
+      { client: this.client, chainId: this.chainId },
+      params,
+    );
+  }
+
+  /**
+   * Encodes `BlueFallbackRolling.roll(midnightMarket, blueMarketParams, user, start, end, incentiveAtStart,
+   * incentiveAtEnd, minRollableAssets, assets)`, which moves `assets` of the borrower's Midnight debt, and its
+   * activated collateral pro rata, into the Morpho Blue market, and pays the sender the incentive the configuration
+   * gives at that time. Anyone may send it while the window is open; it reads no state and returns no requirements.
+   *
+   * It reverts unless `user` registered `config` with `setBlueFallbackRolling` for this market pair, authorized
+   * `BlueFallbackRolling` on Midnight and Blue, has exactly one activated collateral, is not locked for liquidation,
+   * ends healthy on Blue, and Blue can lend the borrow. With `minRollableAssets = maxUint256`, `assets` must equal the
+   * Midnight debt when the roll executes. Simulate it before sending.
+   *
+   * @param params - Midnight market, Blue market, borrower, configuration and amount.
+   * @param params.midnightMarket - Midnight market the debt is rolled from.
+   * @param params.blueMarketParams - Morpho Blue market the debt is rolled into.
+   * @param params.user - Borrower whose position is rolled.
+   * @param params.config - Configuration `user` registered, repeated exactly.
+   * @param params.assets - Midnight debt to roll, in loan-token base units.
+   * @param params.now - Optional reference timestamp in Unix seconds, used for timestamped metadata.
+   * @returns Lazy handles: no requirements, and the `roll` transaction.
+   * @throws {ChainIdMismatchError} when the client or market targets another chain.
+   * @throws {MidnightCalldataEncodingError} when `user` is malformed or an input cannot be ABI-encoded.
+   * @throws {MidnightZeroOnBehalfError} when `user` is the zero address.
+   * @throws {NonPositiveInputError} when `assets <= 0n`.
+   * @throws {InputExceedsMaxError} when `assets` exceeds `uint128`.
+   * @throws {MidnightMarketAddressMismatchError} when the market targets another Midnight deployment.
+   * @throws {MidnightRollBlueMarketMismatchError} when the Blue market does not match the Midnight loan token and one
+   * of its collaterals.
+   * @throws {InvalidBlueFallbackRollingConfigError} when the configuration could never have been registered.
+   * @throws {UnknownAddressError} when the chain has no `blueFallbackRolling`.
+   * @example
+   * ```ts
+   * import {
+   *   getMidnightRollBlueMarketParams,
+   *   morphoViemExtension,
+   *   type BlueFallbackRollingConfig,
+   * } from "@morpho-org/morpho-sdk";
+   * import type { AccrualPosition } from "@morpho-org/morpho-sdk/midnight/entities";
+   * import { createPublicClient, http } from "viem";
+   * import { base } from "viem/chains";
+   *
+   * declare const positionData: AccrualPosition;
+   * declare const config: BlueFallbackRollingConfig;
+   * const client = createPublicClient({ chain: base, transport: http() }).extend(morphoViemExtension());
+   * // The single activated collateral is the bitmap's only set bit.
+   * const collateralIndex = BigInt(positionData.collateralBitmap.toString(2).length - 1);
+   * const tx = client.morpho
+   *   .midnight(base.id)
+   *   .roll({
+   *     midnightMarket: positionData.market.params,
+   *     blueMarketParams: getMidnightRollBlueMarketParams({
+   *       chainId: base.id,
+   *       market: positionData.market.params,
+   *       collateralIndex,
+   *     }),
+   *     user: positionData.user,
+   *     config,
+   *     assets: positionData.debt,
+   *   })
+   *   .buildTx();
+   * ```
+   */
+  roll(params: RollParams): MidnightRollOutput {
+    return prepareMidnightRoll({ client: this.client, chainId: this.chainId }, params);
   }
 }

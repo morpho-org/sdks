@@ -73,6 +73,7 @@ async function fetchRecorded(params: {
     slippage,
     deadline: readZeroExPermitDeadline(params.response.transaction.data),
     apiKey: 'test-key',
+    unsafeSkipSignatureVerification: true, // the fixture response is unsigned
     fetch: async (input) => {
       urls.push(new URL(String(input)));
       return new Response(JSON.stringify(params.response), { status: 200 });
@@ -285,6 +286,7 @@ describe('fetchZeroExQuote on live quotes requested with their own deadline', ()
         slippage,
         deadline,
         apiKey: 'test-key',
+        unsafeSkipSignatureVerification: true, // the fixture response is unsigned
         fetch: async (input) => {
           urls.push(new URL(String(input)));
           return new Response(JSON.stringify(response), { status: 200 });

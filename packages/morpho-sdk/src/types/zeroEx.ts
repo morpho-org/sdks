@@ -162,6 +162,151 @@ export interface ZeroExQuoteFees {
   readonly gasFee: ZeroExQuoteFee | null;
 }
 
+/**
+ * Ed25519 public key 0x signs API responses with: the JWK 0x publishes (`kty: "OKP"`, `crv: "Ed25519"`, `x` the
+ * base64url public key, and optionally `kid`, which must then equal the key id it is trusted under), or the same 32
+ * bytes as hex.
+ *
+ * @see https://docs.0x.org/docs/developer-resources/response-signatures#public-keys
+ * @example
+ * ```ts
+ * import type { ZeroExSigningKey } from "@morpho-org/morpho-sdk";
+ *
+ * // The key 0x published on 2026-12-11, which `ZERO_EX_SIGNING_KEYS` ships.
+ * const key: ZeroExSigningKey = {
+ *   kty: "OKP",
+ *   crv: "Ed25519",
+ *   kid: "0x-signing-key-prod-24092026",
+ *   x: "19P3C981JsyQsqwVho8Tlabx51rslvdruSH59mGuWn0",
+ * };
+ * ```
+ */
+export type ZeroExSigningKey =
+  | Hex
+  | {
+      readonly kty: 'OKP';
+      readonly crv: 'Ed25519';
+      /** Public key, base64url without padding. */
+      readonly x: string;
+      /** Key id; when present it must equal the id the key is trusted under. */
+      readonly kid?: string;
+    };
+
+/**
+ * 0x signing keys a caller trusts, by the key id a signature names (`keyid`). The SDK trusts `ZERO_EX_SIGNING_KEYS` by
+ * default. 0x rotates its signing keys, publishes the next one beside the current one before a rotation, and removes a
+ * retired one; a set passed as `trustedSigningKeys` replaces the default, so a caller can trust a new key before an SDK
+ * release ships it. Trust several keys at once to cross a rotation without downtime. An empty set trusts no key and
+ * refuses every response.
+ *
+ * @see https://docs.0x.org/docs/developer-resources/response-signatures#key-rotation
+ * @example
+ * ```ts
+ * import { ZERO_EX_SIGNING_KEYS, type ZeroExTrustedSigningKeys } from "@morpho-org/morpho-sdk";
+ *
+ * // The next key 0x publishes before a rotation, here as 32 bytes of hex; its key id is the one 0x gives it.
+ * declare const nextPublicKey: `0x${string}`;
+ *
+ * // The keys the SDK ships, plus the announced one, until an SDK release ships it.
+ * const trustedSigningKeys: ZeroExTrustedSigningKeys = {
+ *   ...ZERO_EX_SIGNING_KEYS,
+ *   "0x-signing-key-prod-next": nextPublicKey,
+ * };
+ * ```
+ */
+export type ZeroExTrustedSigningKeys = Readonly<Record<string, ZeroExSigningKey>>;
+
+/**
+ * Signature options of `fetchZeroExQuote`. With neither option, the response is verified against
+ * `ZERO_EX_SIGNING_KEYS`; `trustedSigningKeys` replaces that set; `unsafeSkipSignatureVerification: true` accepts the
+ * response without proof of origin or request binding. When JavaScript passes both, keys win.
+ *
+ * @example
+ * ```ts
+ * import type { ZeroExSignatureVerification, ZeroExTrustedSigningKeys } from "@morpho-org/morpho-sdk";
+ *
+ * declare const trustedSigningKeys: ZeroExTrustedSigningKeys;
+ * const verifiedByDefault: ZeroExSignatureVerification = {};
+ * const verified: ZeroExSignatureVerification = { trustedSigningKeys };
+ * const unverified: ZeroExSignatureVerification = { unsafeSkipSignatureVerification: true };
+ * ```
+ */
+export type ZeroExSignatureVerification =
+  | {
+      /** 0x signing keys to trust, by key id, instead of `ZERO_EX_SIGNING_KEYS`. */
+      readonly trustedSigningKeys?: ZeroExTrustedSigningKeys;
+      readonly unsafeSkipSignatureVerification?: false;
+    }
+  | {
+      readonly trustedSigningKeys?: undefined;
+      /** Security downgrade: accept the response without requesting or checking its signature. */
+      readonly unsafeSkipSignatureVerification: true;
+    };
+
+/**
+ * What `verifyZeroExResponseSignature` read from a signature it accepted.
+ *
+ * @example
+ * ```ts
+ * import type { ZeroExVerifiedSignature } from "@morpho-org/morpho-sdk";
+ *
+ * declare const verified: ZeroExVerifiedSignature;
+ * console.log(verified.keyId, verified.created, verified.components);
+ * ```
+ */
+export interface ZeroExVerifiedSignature {
+  /** Key id of the trusted key that signed the response. */
+  readonly keyId: string;
+  /** Time 0x signed the response, in Unix seconds. */
+  readonly created: number;
+  /** Components the signature covers, in signing order, each with its `;req` flag when it comes from the request. */
+  readonly components: readonly string[];
+}
+
+/**
+ * Signed 0x response a quote was parsed from, kept so another verifier can check the same signature: the request URL
+ * the SDK sent, and the status, signature headers and exact body bytes 0x answered. It holds no API key. A second
+ * verification must run within 60 seconds of `created`. The proof shows only that `body` is what 0x answered for
+ * `url`: a verifier that receives it from another party must not trust a quote forwarded beside it. It either
+ * replays the proof through `fetchZeroExQuote`, as below, which rebuilds the URL from the action's parameters and parses
+ * the quote from the verified bytes, or calls `verifyZeroExResponseSignature` and itself checks that `url` is the request
+ * its action needs and parses the quote from `body`.
+ *
+ * @example
+ * ```ts
+ * import { fetchZeroExQuote, ZERO_EX_SIGNING_KEYS, type ZeroExSignedResponse } from "@morpho-org/morpho-sdk";
+ * import { hexToBytes } from "viem";
+ *
+ * declare const proof: ZeroExSignedResponse; // received from another service
+ * // The parameters of the action the verifier is asked to act on, never ones read from the proof.
+ * declare const action: Omit<Parameters<typeof fetchZeroExQuote>[0], "apiKey" | "trustedSigningKeys" | "unsafeSkipSignatureVerification" | "fetch">;
+ *
+ * // No request is sent: the recorded response is verified against the URL these parameters build, then parsed.
+ * const quote = await fetchZeroExQuote({
+ *   ...action,
+ *   apiKey: "",
+ *   // Set after the spread, so fields slipped into the received data cannot change the signature policy.
+ *   trustedSigningKeys: ZERO_EX_SIGNING_KEYS, // or the verifier's own key set
+ *   unsafeSkipSignatureVerification: false,
+ *   fetch: async () =>
+ *     new Response(Uint8Array.from(hexToBytes(proof.body)), { status: proof.status, headers: proof.headers }),
+ * });
+ * ```
+ */
+export interface ZeroExSignedResponse extends ZeroExVerifiedSignature {
+  /** URL of the request, as sent: the signature covers its host, path and query. */
+  readonly url: string;
+  /** HTTP status of the response. */
+  readonly status: number;
+  /**
+   * Response headers the verification reads, by lowercase name: `signature-input`, `signature`, and every response
+   * header the signature covers (`content-digest`, `content-type`).
+   */
+  readonly headers: Readonly<Record<string, string>>;
+  /** Exact bytes of the response body, as hex. */
+  readonly body: Hex;
+}
+
 interface ZeroExQuoteBase {
   /** Chain the quote was requested for, copied from the request rather than read from the calldata. */
   readonly chainId: number;
@@ -188,6 +333,11 @@ interface ZeroExQuoteBase {
   readonly swapFee?: ZeroExSwapFee;
   /** Fees the 0x response reports. Set by `fetchZeroExQuote`; absent on a quote built another way. */
   readonly fees?: ZeroExQuoteFees;
+  /**
+   * Signed response the quote was parsed from. Set by `fetchZeroExQuote` when it verified the signature; absent on a
+   * quote fetched with `unsafeSkipSignatureVerification` or built another way, which nothing proves to come from 0x.
+   */
+  readonly signedResponse?: ZeroExSignedResponse;
 }
 
 /**

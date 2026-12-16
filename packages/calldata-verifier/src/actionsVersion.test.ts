@@ -4,7 +4,7 @@ import { ACTIONS_API_VERSION, actionsRequestHeaders, readActionsDeprecation } fr
 import { version } from './version.js';
 
 const notice = {
-  version: '2026-12-02',
+  version: '2026-12-16',
   replacement: '2027-02-01',
   sunset_at: '2027-03-15T00:00:00Z',
   min_verifier: { ts: '2.0.0', go: 'v2.0.0' },
@@ -12,7 +12,7 @@ const notice = {
 
 describe('ACTIONS_API_VERSION', () => {
   test('default', () => {
-    expect(ACTIONS_API_VERSION).toBe('2026-12-02');
+    expect(ACTIONS_API_VERSION).toBe('2026-12-16');
   });
 });
 

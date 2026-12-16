@@ -420,6 +420,39 @@ describe('addressesRegistry', () => {
   });
 
   test.each([
+    [ChainId.EthMainnet, '0x6910E21c20a09BB3a2026a24585aF1E63d769fe6', 25_897_717n],
+    [ChainId.BaseMainnet, '0x7bfA8207B818cc0e23a7aBdCBe56572fAbCa831F', 50_830_304n],
+    [ChainId.PolygonMainnet, '0x6F69a9e69b3c047BCbBBe212c98643e7815B5C5D', 97_833_750n],
+    [ChainId.ArbitrumMainnet, '0xc7635D06A472c8833913e2E1471d5435Bb8e5981', 523_873_703n],
+    [ChainId.OptimismMainnet, '0xb75397EBf57449b2792267b45487C9f184b9af2e', 159_929_379n],
+    [ChainId.WorldChainMainnet, '0x937322385cdeB21D3308e8F2565AB72bd2E6c1F4', 38_061_609n],
+    [ChainId.TempoMainnet, '0x9b28416022e883BCaf8DFb967e0DE345F444658c', 42_413_263n],
+    [ChainId.ArcMainnet, '0x405711971ef6Be74114778CEfba9a2F2e4648f3d', 20_322_491n],
+    [ChainId.RobinhoodMainnet, '0x1D0A555d4fd62BbBEeA9A441aa3D8FD7D4B42878', 65_397_441n],
+    [ChainId.Unichain, '0xE0D4fb1215874dCD94102CcFCC9FFE7E204fe094', 64_710_484n],
+    [ChainId.KatanaMainnet, '0x7E49B209e6259591550D96734f13f665860bb36a', 48_715_552n],
+    [ChainId.MonadMainnet, '0xba310c5A7a53Ba003157c259B38EB47697e4217f', 124_782_073n],
+    [ChainId.StableMainnet, '0x6981b16d2582dd85B36169EeBD15eE5Fa07E679f', 47_973_029n],
+    [ChainId.AlpenMainnet, '0x4f0df630DB402A49F5e4411B243f4A34C064059D', 1_649_888n],
+  ] as const)(
+    'behavior: exposes BlueFallbackRolling and its creation block on chain %s',
+    (...[chainId, address, block]) => {
+      expect(getChainAddress(chainId, 'blueFallbackRolling')).toBe(address);
+      expect(deployments[chainId].blueFallbackRolling).toBe(block);
+    },
+  );
+
+  test('behavior: registers BlueFallbackRolling only on chains with a Midnight deployment', () => {
+    for (const [chainId, chainAddresses] of Object.entries(addressesRegistry) as [
+      string,
+      ChainAddresses,
+    ][]) {
+      if (chainAddresses.blueFallbackRolling === undefined) continue;
+      expect(chainAddresses, `chain ${chainId}`).toHaveProperty('midnight');
+    }
+  });
+
+  test.each([
     [ChainId.EthMainnet, 'midnight', '0x471686c42792F93528B000beF54bC10E3aa2045f', 25_798_183n],
     [
       ChainId.EthMainnet,

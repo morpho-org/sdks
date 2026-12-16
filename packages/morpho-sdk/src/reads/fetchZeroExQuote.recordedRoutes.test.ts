@@ -83,6 +83,7 @@ const fetchRecorded = (recorded: RecordedZeroExRoute) =>
     slippage,
     deadline: readZeroExPermitDeadline(recorded.response.transaction.data as Hex),
     apiKey: 'test-key',
+    unsafeSkipSignatureVerification: true, // the fixture response is unsigned
     fetch: async () => new Response(JSON.stringify(recorded.response), { status: 200 }),
   });
 

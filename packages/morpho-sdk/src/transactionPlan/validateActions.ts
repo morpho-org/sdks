@@ -56,6 +56,10 @@ export function validateTransactionPlanActions(steps: readonly Step[]): void {
       actionType !== 'midnightWithdrawCollateral' &&
       actionType !== 'midnightWithdrawCollateralBatch' &&
       actionType !== 'midnightCancelOffers' &&
+      actionType !== 'midnightBlueFallbackRollingAuthorization' &&
+      actionType !== 'midnightBlueFallbackRollingMorphoAuthorization' &&
+      actionType !== 'midnightBlueFallbackRollingSetConfig' &&
+      actionType !== 'midnightBlueFallbackRollingRoll' &&
       actionType !== 'vaultV2Deposit' &&
       actionType !== 'vaultV2Withdraw' &&
       actionType !== 'vaultV2Redeem' &&

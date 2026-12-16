@@ -1,14 +1,25 @@
 import type { MarketParams } from '@morpho-org/blue-sdk';
 
 import { _try } from '@morpho-org/morpho-ts';
-import { type Address, type Hex, isAddress, isAddressEqual, isHex, maxUint256 } from 'viem';
+import {
+  type Address,
+  bytesToHex,
+  type Hex,
+  isAddress,
+  isAddressEqual,
+  isHex,
+  maxUint256,
+} from 'viem';
 
 import type {
   ZeroExLeverageSwapKind,
   ZeroExQuote,
   ZeroExQuoteFee,
   ZeroExQuoteFees,
+  ZeroExSignatureVerification,
+  ZeroExSignedResponse,
   ZeroExSwapFee,
+  ZeroExTrustedSigningKeys,
 } from '../types/zeroEx.js';
 
 import {
@@ -26,6 +37,11 @@ import {
   validateZeroExExactOutputPair,
   validateZeroExSwapFee,
 } from '../helpers/zeroExQuote.js';
+import {
+  validateZeroExSigningKeys,
+  verifyZeroExResponseSignature,
+  ZERO_EX_SIGNING_KEYS,
+} from '../helpers/zeroExResponseSignature.js';
 import {
   InvalidBigIntInputError,
   NonPositiveInputError,
@@ -257,6 +273,88 @@ async function readBody(response: Response): Promise<string> {
   }
 }
 
+async function requestQuote(
+  { url, requestSignature }: { readonly url: URL; readonly requestSignature: boolean },
+  params: {
+    readonly apiKey: string;
+    readonly fetch?: typeof fetch;
+    readonly signal?: AbortSignal;
+  },
+): Promise<Response> {
+  let response: Response;
+  try {
+    response = await (params.fetch ?? fetch)(url, {
+      headers: {
+        '0x-api-key': params.apiKey,
+        '0x-version': ZERO_EX_API_VERSION,
+        // 0x signs a response only on request; the value is not read.
+        ...(requestSignature && { 'Accept-Signature': 'sig=()' }),
+      },
+      redirect: 'error',
+      signal: params.signal,
+    });
+  } catch (error) {
+    throw new ZeroExQuoteRequestError({ status: null, code: null }, { cause: error });
+  }
+  if (!response.ok) {
+    const text = await readBody(response);
+    const body = _try(() => parseJson(text), ZeroExQuoteMalformedResponseError);
+    throw new ZeroExQuoteRequestError({
+      status: response.status,
+      code: isObject(body) && typeof body.name === 'string' ? body.name : null,
+    });
+  }
+  return response;
+}
+
+// Reads a 2xx response. With trusted signing keys, the signature is verified on the bytes received, against the URL
+// that was requested, before anything is decoded: an unverified body is never parsed.
+async function readQuoteBody(
+  response: Response,
+  {
+    url,
+    trustedSigningKeys,
+  }: { readonly url: URL; readonly trustedSigningKeys: ZeroExTrustedSigningKeys | undefined },
+): Promise<{ readonly text: string; readonly signedResponse?: ZeroExSignedResponse }> {
+  if (trustedSigningKeys === undefined) {
+    return { text: await readBody(response) };
+  }
+  let body: Uint8Array;
+  try {
+    body = new Uint8Array(await response.arrayBuffer());
+  } catch (error) {
+    throw new ZeroExQuoteRequestError({ status: null, code: null }, { cause: error });
+  }
+  const verified = verifyZeroExResponseSignature({
+    url,
+    status: response.status,
+    headers: response.headers,
+    body,
+    trustedSigningKeys,
+    now: Math.floor(Date.now() / 1000),
+  });
+  const headers: Record<string, string> = {};
+  const coveredResponseHeaders = verified.components.filter(
+    (name) => !name.startsWith('@') && !name.includes(';'),
+  );
+  for (const name of ['signature-input', 'signature', ...coveredResponseHeaders]) {
+    const value = response.headers.get(name);
+    if (value !== null) {
+      headers[name] = value;
+    }
+  }
+  return {
+    text: new TextDecoder().decode(body),
+    signedResponse: {
+      ...verified,
+      url: url.href,
+      status: response.status,
+      headers,
+      body: bytesToHex(body),
+    },
+  };
+}
+
 function parseJson(text: string): unknown {
   try {
     return JSON.parse(text);
@@ -264,6 +362,22 @@ function parseJson(text: string): unknown {
     throw new ZeroExQuoteMalformedResponseError({ reason: 'body is not JSON' }, { cause: error });
   }
 }
+
+type ZeroExQuoteRequest = {
+  readonly chainId: number;
+  readonly kind: ZeroExLeverageSwapKind;
+  readonly marketParams: Pick<MarketParams, 'loanToken' | 'collateralToken'>;
+  readonly userAddress: Address;
+  readonly txOrigin?: Address;
+  readonly amount: bigint;
+  readonly slippage: bigint;
+  readonly deadline: bigint;
+  readonly swapFeePct?: bigint;
+  readonly swapFeeRecipient?: Address;
+  readonly apiKey: string;
+  readonly fetch?: typeof fetch;
+  readonly signal?: AbortSignal;
+};
 
 /**
  * Fetches the 0x allowance-holder quote for the swap of a ZeroExLeverageBundlesV1 action.
@@ -292,6 +406,13 @@ function parseJson(text: string): unknown {
  * builders sign (the leverage data block plus one hour). This is the one network boundary of the
  * leverage flow; the API key is only sent in the request header and never stored.
  *
+ * By default, a 2xx response is accepted only if 0x signed it, with a key of {@link ZERO_EX_SIGNING_KEYS} or of the
+ * caller's `trustedSigningKeys`, for the exact URL that was requested, checked on the bytes received before they are
+ * parsed. The signature proves where the quote comes from, not that its content is safe, which stays
+ * `validateZeroExQuote`'s job. Verification reads the system clock: the signature's `created` time must be within
+ * `ZERO_EX_SIGNATURE_MAX_AGE_SECONDS` (60) of it, so the host clock must be synchronized, or every quote is refused
+ * as stale.
+ *
  * @param params - Request parameters.
  * @param params.chainId - Chain of the action.
  * @param params.kind - Swap the action needs.
@@ -314,11 +435,27 @@ function parseJson(text: string): unknown {
  *   above it. Build the action with the same fee so the builder checks the calldata separately.
  * @param params.swapFeeRecipient - Account 0x pays the fee to; required with a positive `swapFeePct`.
  * @param params.apiKey - 0x API key, sent as the `0x-api-key` header.
- * @param params.fetch - Fetch implementation. Defaults to the global `fetch`.
+ * @param params.trustedSigningKeys - 0x response-signing keys to trust, by key id, instead of
+ *   {@link ZERO_EX_SIGNING_KEYS}, the default. The request asks 0x to sign its response, and a 2xx response is verified
+ *   with `verifyZeroExResponseSignature` on the bytes received, against the URL that was requested, before it is
+ *   parsed; a response that fails any check is refused and nothing of it is returned. The set replaces the default
+ *   rather than extending it: to trust a key 0x announced before an SDK release ships it, pass
+ *   `{ ...ZERO_EX_SIGNING_KEYS, [nextKeyId]: nextKey }`. An empty set trusts no key and refuses every response. A
+ *   non-2xx response is reported as `ZeroExQuoteRequestError` without verification either way: 0x does not sign the
+ *   refusals of its gateway, so its `status` and `code` are never proven to come from 0x.
+ * @param params.unsafeSkipSignatureVerification - Security downgrade. Pass `true`, without `trustedSigningKeys`, to
+ *   send no `Accept-Signature` and accept the response unverified: nothing then proves that the quote comes from 0x
+ *   or answers this request, so anyone on the path to 0x can substitute it. When `trustedSigningKeys` is also given,
+ *   the keys win and the response is verified.
+ * @param params.fetch - Fetch implementation. Defaults to the global `fetch`. For signed quotes, preserve the
+ *   body bytes, `signature`, `signature-input`, and every response header named in `Signature-Input`
+ *   (currently `content-digest` and `content-type`).
  * @param params.signal - Optional abort signal for the request. The fetch sets no timeout of its own, so pass one,
  *   e.g. `signal: AbortSignal.timeout(10_000)`.
  * @returns The parsed quote with its request context, and in `fees` the integrator, 0x and gas fees the response
- *   reports, each `null` when it reports none.
+ *   reports, each `null` when it reports none. Unless verification was skipped, also `signedResponse`: the request URL
+ *   and the verified status, signature headers and body bytes, which another verifier can check again within 60
+ *   seconds of the signature's `created` time.
  * @throws {LeverageUnsupportedChainError} when the chain has no AllowanceHolder at its Cancun address or no
  *   registered leverage bundle.
  * @throws {InvalidBigIntInputError} when `amount`, `slippage` or `deadline` is missing or not a bigint.
@@ -332,6 +469,15 @@ function parseJson(text: string): unknown {
  * @throws {ZeroExQuoteRequestError} when the request fails, or 0x answers with a non-2xx status. A body that
  *   fails to download, with the failure (such as the caller's abort) as `cause`, reports `status: null` on a 2xx
  *   response and keeps the status, with `code: null`, on a non-2xx one.
+ * @throws {ZeroExInvalidSigningKeyError} when a trusted signing key is not an Ed25519 public key; thrown before any
+ *   request.
+ * @throws {ZeroExResponseSignatureStaleError} unless verification was skipped, when the signature's `created` time is
+ *   more than 60 seconds from the system clock. Every quote fails this way on a host whose clock is off by more than
+ *   a minute: fix the clock rather than requoting.
+ * @throws {ZeroExResponseSignatureError} unless verification was skipped, when a 2xx response fails a signature check,
+ *   including one signed with a key the trusted set does not hold (`ZeroExResponseSignatureUnknownKeyError`, after
+ *   a 0x rotation the installed SDK does not know yet): one of its subclasses, as `verifyZeroExResponseSignature`
+ *   documents.
  * @throws {ZeroExQuoteNoLiquidityError} when 0x reports no liquidity.
  * @throws {ZeroExQuoteMalformedResponseError} when the response does not have the documented shape, does not
  *   echo the requested amount, reports a 0x or gas fee that is not an object with an `amount`, a `token` and a
@@ -375,21 +521,9 @@ function parseJson(text: string): unknown {
  * });
  * ```
  */
-export async function fetchZeroExQuote(params: {
-  readonly chainId: number;
-  readonly kind: ZeroExLeverageSwapKind;
-  readonly marketParams: Pick<MarketParams, 'loanToken' | 'collateralToken'>;
-  readonly userAddress: Address;
-  readonly txOrigin?: Address;
-  readonly amount: bigint;
-  readonly slippage: bigint;
-  readonly deadline: bigint;
-  readonly swapFeePct?: bigint;
-  readonly swapFeeRecipient?: Address;
-  readonly apiKey: string;
-  readonly fetch?: typeof fetch;
-  readonly signal?: AbortSignal;
-}): Promise<ZeroExQuote> {
+export async function fetchZeroExQuote(
+  params: ZeroExQuoteRequest & ZeroExSignatureVerification,
+): Promise<ZeroExQuote> {
   const { chainId, userAddress, amount, slippage, deadline } = params;
   const taker = getZeroExLeverageBundle(chainId);
   const txOrigin = resolveZeroExTxOrigin(params.txOrigin, userAddress);
@@ -409,6 +543,16 @@ export async function fetchZeroExQuote(params: {
   }
   validateDeadline(deadline);
   const swapFee = validateZeroExSwapFee(params, taker);
+  // Only the literal `true` opts out, and keys given beside it still win. Any value but `undefined`, `null`
+  // included, is taken as the caller's keys and validated, never replaced by the default.
+  let trustedSigningKeys = params.trustedSigningKeys;
+  if (trustedSigningKeys === undefined && params.unsafeSkipSignatureVerification !== true) {
+    trustedSigningKeys = ZERO_EX_SIGNING_KEYS;
+  }
+  if (trustedSigningKeys !== undefined) {
+    // Called for its throw: a key that cannot verify anything is refused before a quote is spent.
+    validateZeroExSigningKeys(trustedSigningKeys);
+  }
   const route = getZeroExSwapRoute(params.kind, params.marketParams);
   validateZeroExExactOutputPair({ chainId, ...route });
 
@@ -432,29 +576,12 @@ export async function fetchZeroExQuote(params: {
     }),
   }).toString();
 
-  let response: Response;
-  try {
-    response = await (params.fetch ?? fetch)(url, {
-      headers: {
-        '0x-api-key': params.apiKey,
-        '0x-version': ZERO_EX_API_VERSION,
-      },
-      redirect: 'error',
-      signal: params.signal,
-    });
-  } catch (error) {
-    throw new ZeroExQuoteRequestError({ status: null, code: null }, { cause: error });
-  }
-  if (!response.ok) {
-    const text = await readBody(response);
-    const body = _try(() => parseJson(text), ZeroExQuoteMalformedResponseError);
-    throw new ZeroExQuoteRequestError({
-      status: response.status,
-      code: isObject(body) && typeof body.name === 'string' ? body.name : null,
-    });
-  }
-
-  const body = parseJson(await readBody(response));
+  const response = await requestQuote(
+    { url, requestSignature: trustedSigningKeys !== undefined },
+    params,
+  );
+  const { text, signedResponse } = await readQuoteBody(response, { url, trustedSigningKeys });
+  const body = parseJson(text);
   if (!isObject(body)) {
     throw new ZeroExQuoteMalformedResponseError({
       reason: 'body is not an object',
@@ -542,5 +669,9 @@ export async function fetchZeroExQuote(params: {
     sellToken: route.sellToken,
     swapInput: quote.mode === 'exactOutput' ? quote.maxSellAmount : quote.sellAmount,
   });
-  return { ...quote, fees: readQuoteFees(body) };
+  return {
+    ...quote,
+    fees: readQuoteFees(body),
+    ...(signedResponse !== undefined && { signedResponse }),
+  };
 }

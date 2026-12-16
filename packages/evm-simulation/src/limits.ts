@@ -247,8 +247,25 @@ export type SimulationOperationSubject =
     }
   | MidnightRepayWithdrawCollateralSubject;
 
-/** Operation subject in an input-based result; adds leverage operations, which only `SimulateInputParams` accepts. */
-export type SimulationInputOperationSubject = SimulationOperationSubject | LeverageOperationSubject;
+/** Subject of a BlueFallbackRolling roll: the Midnight position it closes and the Blue market it opens. */
+export interface MidnightRollOperationSubject {
+  readonly operation: 'midnightBlueFallbackRollingRoll';
+  /** Midnight market id (`MidnightMarketUtils.toId(marketParams)`) the debt is rolled from. */
+  readonly marketId: Hex;
+  /** Blue market the debt is rolled into. */
+  readonly blueMarketId: MarketId;
+  /** Index of the rolled collateral in the Midnight market's `collateralParams`. */
+  readonly collateralIndex: bigint;
+}
+
+/**
+ * Operation subject in an input-based result; adds leverage and roll operations, which only `SimulateInputParams`
+ * accepts.
+ */
+export type SimulationInputOperationSubject =
+  | SimulationOperationSubject
+  | LeverageOperationSubject
+  | MidnightRollOperationSubject;
 
 /** Caller-quoted net amounts in raw units over the whole bundle.
  * Every operation requires its applicable position side. Midnight Blue parking
@@ -555,6 +572,13 @@ export type CheckedLeverageOperationLimit = LeverageOperationLimit &
     readonly transactionIndex: number;
   };
 
+/** A BlueFallbackRolling roll as checked, with the caller transaction that ran it. */
+export type CheckedMidnightRollOperationLimit = MidnightRollOperationLimit &
+  CheckedSlippageLimits & {
+    /** Zero-based index of the caller transaction that ran the operation. */
+    readonly transactionIndex: number;
+  };
+
 /** An input-based operation with its derived quote and per-side checks resolved. */
 export type CheckedInputOperationLimit = InputOperationLimit & CheckedSlippageLimits;
 
@@ -570,6 +594,7 @@ export interface CheckedSimulationInputLimits {
     | CheckedOperationLimit
     | CheckedInputOperationLimit
     | CheckedLeverageOperationLimit
+    | CheckedMidnightRollOperationLimit
   )[];
 }
 
@@ -1062,6 +1087,56 @@ export type LeverageOperationLimit = {
     }
 );
 
+/**
+ * Window, caller incentive and minimum roll size of one BlueFallbackRolling configuration, all uint256. The contract
+ * keys a configuration by `keccak256(abi.encode(midnightId, blueId, start, end, incentiveAtStart, incentiveAtEnd,
+ * minRollableAssets))`.
+ */
+export interface MidnightRollConfig {
+  /** First Unix timestamp, in seconds, at which `roll` is accepted. */
+  readonly start: bigint;
+  /** Last Unix timestamp, in seconds, at which `roll` is accepted. */
+  readonly end: bigint;
+  /** WAD-scaled share of the rolled debt paid to the roll caller at `start`. */
+  readonly incentiveAtStart: bigint;
+  /** WAD-scaled share of the rolled debt paid to the roll caller at `end`. */
+  readonly incentiveAtEnd: bigint;
+  /** Smallest debt one roll may move, unless it moves the whole debt. */
+  readonly minRollableAssets: bigint;
+}
+
+/**
+ * A BlueFallbackRolling `roll` of the sender's own Midnight position into Morpho Blue, checked from its typed inputs
+ * and the positions at the pinned block, never from the calldata. It must be the request's only operation.
+ *
+ * Before execution, exactly one sender call to the chain's registered BlueFallbackRolling must run `roll` with these
+ * values, for `account`, with no native value, into the Blue market `blueMarketId`, which must lend the Midnight
+ * loan token against the rolled collateral's token, oracle and LLTV (any IRM). After execution, the account's
+ * Midnight debt must fall by exactly `assets`, its Midnight collateral at `collateralIndex` by exactly the
+ * contract's pro-rata amount (`collateral * assets / debt`, rounded down, at the pinned block), its Blue collateral
+ * must rise by that amount, its Blue borrow (from `Borrow` logs that account for its borrow-share change) by at
+ * least `assets` and at most `assets` plus the configuration's largest incentive, and its Blue supply shares must
+ * not fall. The roll pulls no token from the sender, so any sender outflow is reported as a sender-outflow warning.
+ */
+export interface MidnightRollOperationLimit {
+  readonly type: 'midnightBlueFallbackRollingRoll';
+  /**
+   * Borrower whose position is rolled. It must be the simulated sender (`MidnightRollMismatchError` with
+   * `reason: "account"` otherwise).
+   */
+  readonly account: Address;
+  /** Midnight market id (`MidnightMarketUtils.toId(marketParams)`) the debt is rolled from. */
+  readonly marketId: Hex;
+  /** Blue market id the debt is rolled into. */
+  readonly blueMarketId: MarketId;
+  /** Index of the borrower's single activated Midnight collateral. */
+  readonly collateralIndex: bigint;
+  /** Midnight debt to roll, in loan-token base units; positive. */
+  readonly assets: bigint;
+  /** Configuration the borrower registered with `setConfig`, repeated exactly. */
+  readonly config: MidnightRollConfig;
+}
+
 /** Input operation types that may declare a reallocation penalty. */
 export type ReallocationPenaltyInputType =
   | 'blueBorrow'
@@ -1162,7 +1237,12 @@ export interface SimulationLimits {
 
 /** Caller-selected quoted or input-based operations; input sides derive at the pinned block. */
 export interface SimulationInputLimits {
-  readonly operations: readonly (OperationLimit | InputOperationLimit | LeverageOperationLimit)[];
+  readonly operations: readonly (
+    | OperationLimit
+    | InputOperationLimit
+    | LeverageOperationLimit
+    | MidnightRollOperationLimit
+  )[];
   /** Exact transaction effects. Empty operations require at least one validated effect. */
   readonly effects?: readonly SimulationEffect[];
   /**
@@ -1200,5 +1280,22 @@ export type SimulationEffect = {
       readonly type: 'midnightCancelOffers';
       readonly onBehalf: Address;
       readonly groups: readonly Hex[];
+    }
+  | {
+      /**
+       * `BlueFallbackRolling.setConfig` on the chain's registered contract: the transaction's last `SetConfig`
+       * event for this user, market pair and configuration must carry `enabled` and name the transaction sender as
+       * caller, so `isConfig(user, configId)` equals `enabled` after it.
+       */
+      readonly type: 'midnightBlueFallbackRollingSetConfig';
+      /** Borrower whose configuration changes. */
+      readonly user: Address;
+      /** Midnight market id the configuration rolls from. */
+      readonly midnightMarket: Hex;
+      /** Blue market id the configuration rolls into. */
+      readonly blueMarket: Hex;
+      readonly config: MidnightRollConfig;
+      /** `true` registers the configuration, `false` removes it. */
+      readonly enabled: boolean;
     }
 );

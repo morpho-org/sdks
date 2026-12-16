@@ -71,7 +71,7 @@ function approvedProof(): ActionProofInput {
   return exchange(vector);
 }
 
-const signingKey = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+const signingKey = generateKeyPairSync('ml-dsa-65');
 
 function reissue(
   proof: ActionProofInput,
@@ -106,10 +106,7 @@ function reissue(
   const compact = (part: unknown) => Buffer.from(JSON.stringify(part)).toString('base64url');
   const payloadPart = Buffer.from(serializeClaims(nextClaims)).toString('base64url');
   const message = `${compact(nextHeader)}.${payloadPart}`;
-  const signature = sign('sha256', Buffer.from(message), {
-    key: signingKey.privateKey,
-    dsaEncoding: 'ieee-p1363',
-  });
+  const signature = sign(null, Buffer.from(message), signingKey.privateKey);
   return {
     ...proof,
     header: `${message}.${signature.toString('base64url')}`,
@@ -151,9 +148,12 @@ test.each([false, null, 'true'])('rejects b64=%j without crit', (b64) => {
 
 test.each([
   { field: 'kty', value: 'RSA' },
-  { field: 'crv', value: 'P-384' },
-  { field: 'x', value: '' },
-  { field: 'y', value: '' },
+  { field: 'alg', value: undefined },
+  { field: 'pub', value: '' },
+  { field: 'short pub', key: 'pub', value: 'A'.repeat(2602) },
+  { field: 'long pub', key: 'pub', value: 'A'.repeat(2604) },
+  { field: 'noncanonical pub', key: 'pub', value: 'A'.repeat(2602) + 'B' },
+  { field: 'string-coercible pub', key: 'pub', value: [jwks.keys[0]?.pub] },
   { field: 'key_ops shape', value: 'verify', key: 'key_ops' },
   {
     field: 'array-like key_ops',
@@ -174,18 +174,8 @@ test.each([
   );
 });
 
-test.each(['x', 'y'] as const)('rejects a string-coercible JWK %s', (field) => {
-  const proof = reissue(approvedProof());
-  const [key] = proof.jwks.keys;
-  if (!key || typeof key !== 'object' || !(field in key))
-    throw new Error('Expected JWK coordinates');
-  expectProofError(
-    { ...proof, jwks: { keys: [{ ...key, [field]: [key[field]] }] } },
-    { calls: responseCalls(proof), field: 'proof.jwks' },
-  );
-});
-
 test.each([
+  { field: 'algorithm', change: { alg: 'ES256' } },
   { field: 'kid type', change: { kid: 1 } },
   { field: 'empty kid', change: { kid: '' } },
   { field: 'crit shape', change: { crit: 'b64' } },
@@ -718,39 +708,9 @@ describe('binding an approved proof to static calldata verification', () => {
     };
     delete response.data.chain_id;
     const body = Buffer.from(JSON.stringify(response));
-    const [header, encodedClaims] = proof.header.split('.');
-    if (!header || !encodedClaims) {
-      throw new Error('Malformed approved Actions API vector');
-    }
-    const claims = JSON.parse(Buffer.from(encodedClaims, 'base64url').toString('utf8')) as {
-      response: { body_sha256: string };
-    };
-    claims.response.body_sha256 = createHash('sha256').update(body).digest('base64url');
-    const message = `${header}.${Buffer.from(JSON.stringify(claims)).toString('base64url')}`;
-    const { privateKey, publicKey } = generateKeyPairSync('ec', {
-      namedCurve: 'prime256v1',
+    expectProofError(reissue(proof, { responseBody: body }), {
+      calls: responseCalls(proof),
+      field: 'proof.chain_id',
     });
-    const signature = sign('sha256', Buffer.from(message), {
-      key: privateKey,
-      dsaEncoding: 'ieee-p1363',
-    });
-    const { kid } = JSON.parse(Buffer.from(header, 'base64url').toString('utf8')) as {
-      kid: string;
-    };
-    expect(() =>
-      verifyCalldata(intent, responseCalls(proof), {
-        proof: {
-          ...proof,
-          header: `${message}.${signature.toString('base64url')}`,
-          jwks: { keys: [{ ...publicKey.export({ format: 'jwk' }), kid }] },
-          response: { ...proof.response, body },
-        },
-      }),
-    ).toThrow(
-      expect.objectContaining({
-        name: 'CalldataProofError',
-        field: 'proof.chain_id',
-      }),
-    );
   });
 });

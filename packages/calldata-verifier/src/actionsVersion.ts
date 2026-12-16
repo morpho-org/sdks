@@ -11,10 +11,10 @@ import { version } from './version.js';
  * ```ts
  * import { ACTIONS_API_VERSION } from "@morpho-org/calldata-verifier";
  *
- * console.info(`Verifying Actions API ${ACTIONS_API_VERSION}`); // "2026-12-02"
+ * console.info(`Verifying Actions API ${ACTIONS_API_VERSION}`); // "2026-12-16"
  * ```
  */
-export const ACTIONS_API_VERSION = '2026-12-02';
+export const ACTIONS_API_VERSION = '2026-12-16';
 
 /** Request headers that select the Actions API version this release verifies. */
 export type ActionsRequestHeaders = {

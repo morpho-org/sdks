@@ -1,4 +1,4 @@
-import { blueAbi, midnightAbi } from '@morpho-org/morpho-sdk/abis';
+import { blueAbi, midnightAbi, midnightBlueFallbackRollingAbi } from '@morpho-org/morpho-sdk/abis';
 import {
   BaseError,
   type DecodeFunctionDataReturnType,
@@ -76,6 +76,42 @@ function onlyDeclaredControlCalls({
       );
     }
     return effects.some((effect) => {
+      if (
+        effect.type === 'midnightBlueFallbackRollingSetConfig' &&
+        addresses.blueFallbackRolling !== undefined &&
+        isAddressEqual(transaction.to, addresses.blueFallbackRolling)
+      ) {
+        const call = decodeFunctionData({
+          abi: midnightBlueFallbackRollingAbi,
+          data: transaction.data.toLowerCase() as Hex,
+        });
+        if (call.functionName !== 'setConfig') {
+          return false;
+        }
+        const [
+          user,
+          midnightId,
+          blueId,
+          start,
+          end,
+          incentiveAtStart,
+          incentiveAtEnd,
+          min,
+          enabled,
+        ] = call.args;
+        const { config } = effect;
+        return (
+          isAddressEqual(user, effect.user) &&
+          midnightId.toLowerCase() === effect.midnightMarket.toLowerCase() &&
+          blueId.toLowerCase() === effect.blueMarket.toLowerCase() &&
+          start === config.start &&
+          end === config.end &&
+          incentiveAtStart === config.incentiveAtStart &&
+          incentiveAtEnd === config.incentiveAtEnd &&
+          min === config.minRollableAssets &&
+          enabled === effect.enabled
+        );
+      }
       if (effect.type === 'erc20Approval' && isAddressEqual(transaction.to, effect.token)) {
         const call = decodeFunctionData({
           abi: erc20Abi,

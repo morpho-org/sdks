@@ -174,6 +174,8 @@ describe('buildTransaction', () => {
     ).toEqual([
       'erc20Approval',
       'midnightAuthorization',
+      'midnightBlueFallbackRollingAuthorization',
+      'midnightBlueFallbackRollingMorphoAuthorization',
       'morphoAuthorization',
       'zeroExLeverageAuthorization',
       'zeroExLeverageRevocation',

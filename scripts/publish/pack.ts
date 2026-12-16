@@ -116,14 +116,15 @@ export function releaseCommit(root: string, pkg: PublicPackage): string {
   const git = (...args: string[]) =>
     execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' });
   const identityAt = (commit: string, manifestPath: string): TarballIdentity | undefined | null => {
-    if (!git('ls-tree', '--name-only', commit, '--', manifestPath).trim()) return null;
+    if (!git('ls-tree', '--full-tree', '--name-only', commit, '--', manifestPath).trim())
+      return null;
     const manifest: unknown = JSON.parse(git('show', `${commit}:${manifestPath}`));
     return publicIdentity(manifest, `"${manifestPath}" at ${commit}`);
   };
   const isCurrent = (identity: TarballIdentity | undefined | null) =>
     identity?.name === pkg.name && identity?.version === pkg.version;
   for (;;) {
-    const history = git('log', '--first-parent', '--format=%H %P', tip, '--', path)
+    const history = git('log', '--first-parent', '--format=%H %P', tip, '--', `:(top)${path}`)
       .split('\n')
       .filter(Boolean)
       .map((line) => line.split(' '));
@@ -143,7 +144,7 @@ export function releaseCommit(root: string, pkg: PublicPackage): string {
         parent,
         commit,
         '--',
-        'packages/*/package.json',
+        ':(top)packages/*/package.json',
       )
         .split('\n')
         .filter(Boolean)

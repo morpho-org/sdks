@@ -360,6 +360,7 @@ const recordedDeleverQuote = (deadline: bigint) =>
     slippage,
     deadline,
     apiKey: 'recorded',
+    unsafeSkipSignatureVerification: true, // the fixture response is unsigned
     fetch: recordedZeroExFetch(deleverRoute.response),
   });
 
@@ -1175,6 +1176,7 @@ describe.sequential('MorphoBlue.delever round trip through 0x on Base and Ethere
             slippage,
             deadline,
             apiKey: 'recorded',
+            unsafeSkipSignatureVerification: true, // the fixture response is unsigned
             fetch: recordedZeroExFetch(wbtcDeleverRoute.response),
           }),
       });
@@ -1208,6 +1210,7 @@ describe.sequential('MorphoBlue.delever round trip through 0x on Base and Ethere
             slippage,
             deadline,
             apiKey: 'recorded',
+            unsafeSkipSignatureVerification: true, // the fixture response is unsigned
             fetch: recordedZeroExFetch(userQuote),
           }),
       });

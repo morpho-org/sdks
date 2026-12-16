@@ -2,7 +2,7 @@
 
 - Production source imports morpho-sdk ABIs from `@morpho-org/morpho-sdk/abis`; never import builders, actions, entities or plans there. There are two exceptions. The first is the 0x leverage swap check, imported from the package root: the pure `validateZeroExSwapData`, `computeLeveragePenaltyAssets`, `LEVERAGE_MAX_REALLOCATION_PENALTY`, the `ZeroExLeverageSwapKind` type and the typed errors they throw, so the verifier and the SDK decode one Settler grammar. The second is the MidnightAdapterBundlesV1 ABI, imported from `@morpho-org/morpho-sdk/unaudited`; the rule defines its own intent types (see [this exception](../../docs/EXCEPTIONS.md#unaudited-abi-and-type-imports-in-evm-simulation-and-calldata-verifier)). Test files may use morpho-sdk builders to generate fixtures.
 - Import ABIs and addresses from the packages that own them; never copy, redefine or move them.
-- Allowed dependencies: `morpho-ts`, `blue-sdk-viem`, `midnight-sdk`, `morpho-sdk` (ABIs, the 0x leverage swap check, and the `/unaudited` MidnightAdapterBundlesV1 ABI above), `viem` (peer), `@noble/curves` (P-256 proof verification), and `fflate` (synchronous gunzip of Midnight maker payloads). No Effect, no API client, no new dependency without review.
+- Allowed dependencies: `morpho-ts`, `blue-sdk-viem`, `midnight-sdk`, `morpho-sdk` (ABIs, the 0x leverage swap check, and the `/unaudited` MidnightAdapterBundlesV1 ABI above), `viem` (peer), `@noble/post-quantum` (synchronous ML-DSA-65 proof verification in browsers and Node.js), and `fflate` (synchronous gunzip of Midnight maker payloads). No Effect, no API client, no new dependency without review.
 - Pure and synchronous: no network, RPC, file or clock access.
 - Check only what calldata and intent can prove with local ABIs and registries. Document checks that need onchain state as out of scope and leave them to EVM simulation; never substitute an assumption for a state check.
 - Fail closed: unknown contract, unknown selector, extra call or undecodable nested call throws. Never skip a call. Accept dynamic addresses only where a rule authorizes their role.
@@ -12,3 +12,9 @@
 - Every rule has a passing test and a tampered test; every action has an e2e fixture.
 - See the scoped [drained Blue callback reuse exception](../../docs/EXCEPTIONS.md#drained-blue-callback-reuse-in-midnight-lend-publications) to the same-PR rule.
 - Public API changes ship a changeset; breaking changes need a major and an explicit reason.
+
+## Regenerating proof fixtures
+
+Use the checked-in exchanges in `src/test/action-proof-vectors.json`. Keep their raw request and response bytes, signed hashes and timing claims, including deliberate mismatches. For the ML-DSA vectors, derive the test key with `ml_dsa65.keygen(sha256(utf8(kid)))` using the default JWKS key ID. Write the unpadded base64url public key to `src/test/action-proof-jwks.json` and the matching inline keys, preserving each metadata mutation. This deterministic key is public test material.
+
+Encode the header and claims separately with `JSON.stringify` and unpadded base64url. Sign the ASCII bytes of `header.payload` with `ml_dsa65.sign(bytes, secretKey, { extraEntropy: false })`. For `wrong_key`, append `-other` to the seed label only. Flip bit 0 of signature byte 100 for `tampered_signature` and add `test: true` to the protected header after signing for `tampered_protected_header`. Keep the previous-version ES256 proof and its EC key as a negative control.

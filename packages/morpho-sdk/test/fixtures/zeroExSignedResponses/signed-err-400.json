@@ -1,0 +1,19 @@
+{
+  "name": "signed-err-400",
+  "purpose": "Invalid request rejected by the API (buyToken is not an address)",
+  "requestedAt": "2026-12-11T13:41:06.403Z",
+  "receivedAtUnix": 1796996466,
+  "method": "GET",
+  "url": "https://api.0x.org/swap/allowance-holder/quote?chainId=8453&sellToken=0x4200000000000000000000000000000000000006&buyToken=notAnAddress&sellAmount=1000&taker=0x1111111111111111111111111111111111111111",
+  "sdk": null,
+  "status": 400,
+  "headers": {
+    "content-type": "application/json",
+    "content-digest": "sha-256=:01w9WCfdr+Vu1EnwIUheJ6xThNhtQzBTabwKZRyh6RU=:",
+    "signature-input": "sig=(\"@status\" \"content-type\" \"content-digest\" \"@method\";req \"@authority\";req \"@path\";req \"@query\";req);created=1796996466;keyid=\"0x-signing-key-prod-24092026\";alg=\"ed25519\";tag=\"0x-swap-api\"",
+    "signature": "sig=:noIYcv7jFB+p56jqaEGWA0DNxB3PF29Y+AFhnCm2amSHVgTVkUDxEA2U0ypo1yaVAp8aXLBxLJ65Tyc1ESsgAg==:",
+    "date": "Fri, 11 Dec 2026 13:41:06 GMT"
+  },
+  "bodyBase64": "eyJuYW1lIjoiSU5QVVRfSU5WQUxJRCIsIm1lc3NhZ2UiOiJUaGUgaW5wdXQgaXMgaW52YWxpZCIsImRhdGEiOnsiemlkIjoiMHg5MTg2ZmY4MzNiYWRiYjlhYmUzMmM1MzAiLCJkZXRhaWxzIjpbeyJmaWVsZCI6ImJ1eVRva2VuIiwicmVhc29uIjoiSW52YWxpZCBldGhlcmV1bSBhZGRyZXNzIn1dfX0=",
+  "localCheck": "valid"
+}

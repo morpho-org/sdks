@@ -230,6 +230,7 @@ All symbols below are re-exported from the package root.
 - `toSimulationAuthorizations({ owner, requirements })` — map morpho-sdk `ActionRequirement[]` onto `SimulationAuthorization[]` straight from `action.args` — nothing is decoded or validated; validation happens in `simulate()`'s request parser.
 - Authorizations and limits: `SimulationAuthorization` and its members (`Erc20ApprovalAuthorization`, `Erc2612PermitAuthorization`, `Permit2TransferAuthorization`, `BlueAuthorization`, `BlueAuthorizationSignature`, `MidnightAuthorizationSignature`) with their EIP-712 payloads (`Eip712Domain`, `Eip712Field`, `Erc2612PermitTypedData`, `Permit2TransferTypedData`, `BlueAuthorizationTypedData`); `SimulationLimits`, `ApprovalLimit`, `OperationLimit`, and the shared `SlippageLimits`, `CheckedSlippageLimits` (the checked result carrying the applied `slippageTolerance`), `CheckedOperationLimit` and `CheckedSimulationLimits` (the type of `verification.limits` on a checked run), `SlippageQuote`, `SharePriceLimit`, `InKindPositionQuote`, `ForceExitDeallocationQuote`, `BluePositionBounds`, `MidnightPositionBounds`, `MidnightDebtPositionBounds`, `MidnightMarketStruct`, and `MidnightCollateralAmount`.
 - `toSimulationLimits(action, { owner, onBehalf?, receiver?, slippageTolerance?, market?, expected? })` — build the `SimulationLimits` of a morpho-sdk action transaction (`tx.action`), deriving quote sides the encoded args fix and merging the caller's `expected` quote over them.
+- `toMidnightRollSimulationLimits(action, { owner })` — build the `SimulationInputLimits` of a morpho-sdk `midnightBlueFallbackRollingRoll` transaction (see [Midnight BlueFallbackRolling](#midnight-bluefallbackrolling)).
   `market` is forwarded for `midnightSupplyCollateral`, `midnightTakeLend`,
   `midnightTakeBorrow`, and `midnightSupplyCollateralTakeBorrow`; it is also
   forwarded for `midnightCancelAndMake` with collateral supplies and no
@@ -256,7 +257,7 @@ All symbols below are re-exported from the package root.
 - Input-based limits: `InputOperationLimit`, `OperationInputs`, `AssetsOrShares`, `RepayInputs`, `SimulationInputLimits` and `SimulateInputParams`; checked input outputs use `CheckedInputOperationLimit`, `CheckedSimulationInputLimits`, `SimulationInputVerification` and `VerifiedSimulationInputResult`. `ScalarQuoteField` names the keys of `fieldChecks`; `FeelessInputType` names the input operation types that reject `referralFee`, and `ReallocationPenaltyInputType` names those that accept `reallocationPenalty`. Existing `SimulateParams`, `SimulationLimits`, `CheckedOperationLimit` and quote-only result types remain unchanged; `simulate()` accepts both forms and preserves its quote-only return overload, including wrappers typed with `SimulateParams`.
 - Report types: `SimulationReport` (quote-only `simulate`), `SimulationInputReport` (typed-input `simulate`) and their shared `ok: false` branch `SimulationFailure`, whose `severity` and every error's `severity` are a `SimulationErrorSeverity`.
 - Result types: `SimulationResult`, `SimulationCall`, `Transfer`, `AccountAssetChanges`, `AssetChange`, `RawLog`.
-- Errors: `SimulationPackageError` (abstract base — `instanceof` it to catch any package error), `SimulationSafetyError`, `SimulationExecutionError`, `SimulationInvalidRequestError`, `SimulationInfrastructureError`, `SimulationRevertedError`, `SimulationAssertError`, `SimulationLogAssertError`, `BlacklistViolationError`, `LeverageLimitViolationError`, `LeverageOperationMismatchError`, `AdapterVaultMismatchError`, `LeverageOracleDeviationError`, `MidnightTakeBoundTooLooseSimulationError`, `LeverageOraclePriceUnavailableError`, `RpcTransportError`, `SimulationValidationError`, `UnsupportedChainError`, and the verification errors `UnsupportedOperationError`, `InvalidSimulationResponseError`, `SlippageCheckUnavailableError`, `ApprovalCheckUnavailableError`, `UnexpectedPositionChangeError`, `UnexpectedTokenApprovalError`, `UnexpectedMorphoAuthorizationError`, `UnexpectedMidnightAuthorizationError`, `SimulationEffectError`, `AuthorizationRequestMismatchError`, `UnusedAuthorizationError`, `ConsumerLimitViolationError`, `UnexpectedSimulationError`, and the limit-building errors `LimitAccountMismatchError`, `MissingExpectedQuoteError`, `AmbiguousExpectedQuoteError`, `UnsupportedLimitActionError`.
+- Errors: `SimulationPackageError` (abstract base — `instanceof` it to catch any package error), `SimulationSafetyError`, `SimulationExecutionError`, `SimulationInvalidRequestError`, `SimulationInfrastructureError`, `SimulationRevertedError`, `SimulationAssertError`, `SimulationLogAssertError`, `BlacklistViolationError`, `LeverageLimitViolationError`, `LeverageOperationMismatchError`, `MidnightRollMismatchError`, `UnexpectedMidnightRollConfigError`, `AdapterVaultMismatchError`, `LeverageOracleDeviationError`, `MidnightTakeBoundTooLooseSimulationError`, `LeverageOraclePriceUnavailableError`, `RpcTransportError`, `SimulationValidationError`, `UnsupportedChainError`, and the verification errors `UnsupportedOperationError`, `InvalidSimulationResponseError`, `SlippageCheckUnavailableError`, `ApprovalCheckUnavailableError`, `UnexpectedPositionChangeError`, `UnexpectedTokenApprovalError`, `UnexpectedMorphoAuthorizationError`, `UnexpectedMidnightAuthorizationError`, `SimulationEffectError`, `AuthorizationRequestMismatchError`, `UnusedAuthorizationError`, `ConsumerLimitViolationError`, `UnexpectedSimulationError`, and the limit-building errors `LimitAccountMismatchError`, `MissingExpectedQuoteError`, `AmbiguousExpectedQuoteError`, `UnsupportedLimitActionError`.
 - Error helpers: `SIMULATION_ERROR_CODES` / `SimulationErrorCode` (every `error.code`), `isSimulationPackageError` (structural guard for one package error, including its `severity`), `toSimulationErrorResponse(error)` / `SimulationErrorResponse` (JSON-safe fields of one failure for API responses; map it over `report.failures`), `RetainedAsset`. Errors use standard `message` and optional `cause`; `SimulationRevertedError` carries `revertData?: Hex` and `transactionIndex?: number`; `SimulationAssertError` carries `transactionIndex`, `phase`, `assertionIndex`, a copy of the caller's `assertion` (`to`, `data`, and `check`), and raw `returnData`; `SimulationLogAssertError` carries `transactionIndex`, `assertionIndex`, a copy of the caller's assertion, and the lowercase log values passed to its check, which receives them in a frozen copy. `ConsumerLimitViolationError` names what failed: `operationIndex`, `operationType`, `field` (`ConsumerLimitField`), `check` (one of `CONSUMER_LIMIT_CHECKS` / `ConsumerLimitCheck`), `expected` and `observed`, plus `tolerance` or `bound` when the check applies one, and `entry` (`ConsumerLimitEntry`: `{ marketId }` for `positions` and `deallocations`, `{ collateralIndex }` for `collateralSupplies`, `collateralWithdrawals` and `position.maxCollateral`, `{ token, account }` for `walletBalance`) naming the failing entry when the quote or bound has several; single-value checks leave it undefined except for `callbackAlreadyFunded`, which includes `{ marketId }`; `ConsumerLimitViolation` is that field set. The fields are optional in the type because the constructor accepts a message alone; `simulate` always sets them.
 - Slippage-unavailable diagnostics: `SlippageCheckUnavailableError` carries `field` and `reason`, plus `operationIndex` and `operationType` for operation-scoped failures. `SLIPPAGE_CHECK_UNAVAILABLE_REASONS` / `SlippageCheckUnavailableReason` list the documented reasons. The seven reasons describe unavailable evidence. Caller-input conflicts and combined flows that cannot be measured separately are reported as `SimulationValidationError` with operation-scoped `fieldErrors` instead. These fields are optional in the type because the constructor accepts a message alone; the SDK always sets `field` and `reason`.
 - Verification vocabulary: `SIMULATION_MODES` / `SimulationMode`, `OPERATION_TYPES` / `OperationType`, `BLUE_MARKET_OPERATION_TYPES` / `BlueMarketOperationType`, `VAULT_OPERATION_TYPES` / `VaultOperationType`, `SimulationOperationSubject` and its members `BlueMarketOperationSubject`, `BlueRefinanceSubject`, `VaultOperationSubject`, `VaultV1MigrateToV2Subject`, `MidnightBuySubject`, `MidnightBlueParkingSubject`, `MidnightCollateralOperationSubject`, `MidnightRedeemSubject`, `MidnightSellSubject`, and `MidnightRepayWithdrawCollateralSubject` (operation groups and the operation-keyed subject union used by verification results).
@@ -428,12 +429,13 @@ caller transaction, after SDK requirements. Out-of-range indices are rejected.
 Successful reports include the frozen checked effects in `verification.limits.effects`,
 with every `txIdx` resolved to its caller transaction index.
 
-| Effect `type`           | Required fields                               | Evidence required in the bound transaction                                        |
-| ----------------------- | --------------------------------------------- | --------------------------------------------------------------------------------- |
-| `erc20Approval`         | `token`, `owner`, `spender`, `amount`         | Exact `Approval` from `token`, including amount `0n`                              |
-| `blueAuthorization`     | `authorizer`, `authorized`, `isAuthorized`    | Exact `SetAuthorization` from registered Blue, including revocation               |
-| `midnightAuthorization` | `onBehalf`, `authorized`, `isAuthorized`      | Exact `SetIsAuthorized` from registered Midnight, including revocation            |
-| `midnightCancelOffers`  | `onBehalf`, non-empty unique bytes32 `groups` | Matching `SetConsumed` from registered Midnight with `maxUint128` for every group |
+| Effect `type`                          | Required fields                                                        | Evidence required in the bound transaction                                                                                                        |
+| -------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `erc20Approval`                        | `token`, `owner`, `spender`, `amount`                                  | Exact `Approval` from `token`, including amount `0n`                                                                                              |
+| `blueAuthorization`                    | `authorizer`, `authorized`, `isAuthorized`                             | Exact `SetAuthorization` from registered Blue, including revocation                                                                               |
+| `midnightAuthorization`                | `onBehalf`, `authorized`, `isAuthorized`                               | Exact `SetIsAuthorized` from registered Midnight, including revocation                                                                            |
+| `midnightCancelOffers`                 | `onBehalf`, non-empty unique bytes32 `groups`                          | Matching `SetConsumed` from registered Midnight with `maxUint128` for every group                                                                 |
+| `midnightBlueFallbackRollingSetConfig` | `user`, bytes32 `midnightMarket` and `blueMarket`, `config`, `enabled` | Matching `SetConfig` from the registered BlueFallbackRolling: the last event for that configuration must carry `enabled` and the sender as caller |
 
 The last event for each permission pair or cancellation group in the bound
 transaction must match; an earlier matching event cannot mask a later change.
@@ -461,7 +463,8 @@ last caller transaction, not earlier requirement calls: declare their own indexe
 effects or simulate them separately. Each caller transaction must target its declared
 token or registered protocol and contain only declared control calls: ERC-20
 `approve`, Blue `setAuthorization`/`setAuthorizationWithSig`, or Midnight
-`setIsAuthorized`/`setConsumed`. Midnight's SDK cancellation `multicall` is accepted
+`setIsAuthorized`/`setConsumed`, or the registered BlueFallbackRolling `setConfig` with
+exactly the declared arguments. Midnight's SDK cancellation `multicall` is accepted
 only when every subcall matches a declared effect; nested multicalls and economic
 calls such as collateral withdrawals are rejected with `SimulationEffectError`.
 Arguments must match the declared effects; SDK analytics metadata may trail calldata.
@@ -1523,8 +1526,12 @@ what to compute. Supported Midnight actions are `midnightSupplyCollateral`,
 `midnightCancelAndMake` with either non-empty `collateralSupplies` and no
 `blueSupply`, or a `blueSupply` and no collateral supplies (which emits
 `midnightSupplyBlueMakeLend`). `erc20Approval`, `blueAuthorization`,
-`midnightAuthorization` and `midnightCancelOffers` derive exact control `effects`
-instead of operations. Other action types without a supported operation or effect
+`midnightAuthorization`, `midnightCancelOffers` and
+`midnightBlueFallbackRollingSetConfig` derive exact control `effects`
+instead of operations. `midnightBlueFallbackRollingRoll` throws
+`UnsupportedLimitActionError` with `use: "toMidnightRollSimulationLimits"`: build its
+input-form limits with that function instead (see [Midnight BlueFallbackRolling](#midnight-bluefallbackrolling)).
+Other action types without a supported operation or effect
 throw `UnsupportedLimitActionError`. Cancel-only `midnightCancelAndMake` remains unsupported.
 
 A full repay does not require `expected.debtRepaid`; when supplied, it acts as a
@@ -1938,6 +1945,101 @@ reason to sign. The check has the Lever check's
 limits: a nested call is not found, the price comes from the simulation's own
 endpoint, and a price that moves after the simulation block is not rechecked.
 
+### Midnight BlueFallbackRolling
+
+`midnightBlueFallbackRollingRoll` checks a BlueFallbackRolling `roll`, which moves
+part or all of a borrower's Midnight debt and the pro-rata share of one collateral
+into a Morpho Blue market that lends the Midnight loan token against that
+collateral's token, oracle and LLTV, with any IRM. It is an input-only operation in `SimulationInputLimits.operations` and must
+be the request's only operation. Build it with
+`toMidnightRollSimulationLimits(rollTx.action, { owner })`, which throws
+`LimitAccountMismatchError` when the action's `user` is not `owner`, or pass it directly:
+
+```ts
+const limits: SimulationInputLimits = {
+  operations: [
+    {
+      type: "midnightBlueFallbackRollingRoll",
+      account: user,
+      marketId: midnightMarketId,
+      blueMarketId,
+      collateralIndex, // the borrower's single activated collateral, as in the roll calldata
+      assets, // Midnight debt to roll, in loan-token base units
+      config, // start, end, incentiveAtStart, incentiveAtEnd, minRollableAssets
+    },
+  ],
+};
+```
+
+A chain without a registered `blueFallbackRolling` address fails with
+`UnsupportedChainError`, as does a `midnightBlueFallbackRollingSetConfig` effect.
+Before execution `simulate()` finds the one sender call to the registered
+BlueFallbackRolling's `roll` and fails with `MidnightRollMismatchError`
+(`MIDNIGHT_ROLL_MISMATCH`) and a `reason`:
+
+| `reason`                        | Cause                                                                                                                                       |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `account`                       | The limit's `account` is not the transaction sender.                                                                                        |
+| `missingCall` / `ambiguousCall` | No sender call, or more than one, runs `roll` for the account on the limit's markets.                                                       |
+| `wrongTarget`                   | The call is not sent to the chain's registered BlueFallbackRolling.                                                                         |
+| `calldata`                      | The collateral index, amount, configuration or `msg.value` (which must be zero) differs from the limit.                                     |
+| `blueMarket`                    | The call's Blue market is not the limit's, or does not lend the Midnight loan token against the rolled collateral's token, oracle and LLTV. |
+| `noDebt`                        | The account has no Midnight debt on the market at the pinned block.                                                                         |
+| `debtEvidence`                  | A Morpho Blue `Borrow` or `Repay` log does not decode, or their shares on the account's behalf do not add up to its borrow-share change.    |
+| `position`                      | A measured side moved by another amount than the roll implies; `field`, `expected` and `observed` name it.                                  |
+
+`wrongTarget`, `calldata` and `blueMarket` failures carry the matched call's
+`transactionIndex`. `noDebt`, `debtEvidence` and `position` measure the whole
+bundle and carry none.
+
+After execution the sender's Midnight debt must fall by exactly `assets`, its rolled
+Midnight collateral by exactly `collateral × assets / debt` (rounded down, at the
+pinned block), its Blue collateral must rise by that same amount, its Blue debt by
+at least `assets` and at most `assets` plus the configuration's largest incentive,
+and its Blue supply shares must not fall. The operation allows the sender's
+Midnight and Morpho Blue authorizations of BlueFallbackRolling; the roll's own
+Blue `Borrow` and Midnight `WithdrawCollateral` logs report no
+`UNEXPECTED_POSITION_CHANGE`. No slippage quote applies: a roll under a nonzero
+incentive pays that incentive to the caller, including a borrower rolling their own
+position, and wallet transfers are not checked; the Blue debt bound above is the
+only limit on the incentive; `verification.operations[0]` carries an empty `quote` and a zero
+`slippageTolerance`. Blue market health after the roll is enforced by Morpho Blue
+itself and is not rechecked.
+
+An enabled BlueFallbackRolling configuration lets anyone roll the borrower's
+position during its window and collect its incentive, so it is checked like an
+authorization whenever the request declares limits: every enabling
+`SetConfig` event the registered BlueFallbackRolling emits with the sender as
+`user` or `caller`, in a preparation or caller transaction, must match a
+`midnightBlueFallbackRollingRoll` limit (same account, markets and configuration,
+emitted in a caller transaction up to and including the matched roll, so a bundled
+`setConfig` before the roll passes) or an enabling
+`midnightBlueFallbackRollingSetConfig` effect (same user, markets and configuration,
+emitted in the effect's `txIdx`, or the last caller transaction when it is
+omitted). Preparation calls declare nothing. Any other fails with `UnexpectedMidnightRollConfigError`
+(`UNEXPECTED_MIDNIGHT_ROLL_CONFIG`, with `user`, `midnightMarket`, `blueMarket` and
+the caller `transactionIndex`). Disabling events are not checked. A `SetConfig`
+event that does not decode fails with `ApprovalCheckUnavailableError`. Like the
+approval allowlist and sender-outflow checks, this check does not run under
+`limits: "none"`, which checks execution only; pass a roll limit or a setConfig
+effect to check roll configurations.
+
+Registering and removing a configuration (morpho-sdk's `setBlueFallbackRolling` with
+`enabled: true` or `false`) produce the same `midnightBlueFallbackRollingSetConfig`
+action, so `toSimulationLimits(tx.action, { owner, txIdx })` derives the setConfig
+effect for each, and the optional Midnight and Morpho Blue authorization
+requirements of BlueFallbackRolling derive `midnightAuthorization` and
+`blueAuthorization` effects. Pass those effects, each bound to its transaction, as
+an effects-only request (`operations: []`). An enabling configuration with any
+incentive ramp passes when its event matches the declared effect; a disabling
+effect fails on an enabling event, and any extra enabling configuration fails with
+`UnexpectedMidnightRollConfigError`.
+
+The roll limit measures the sender's own position, so it covers a borrower rolling
+its own debt. BlueFallbackRolling also lets any account send `roll` for a borrower
+inside a registered window and collect the configured incentive; that caller's
+bundle has no roll operation type and is simulated with `limits: "none"`.
+
 ## Midnight take bound check
 
 Every transaction whose top-level `to` is the chain's registered MidnightBundlesV2
@@ -1994,12 +2096,12 @@ Every concrete error extends exactly one of these exported parent classes:
 | `SimulationInvalidRequestError` | The integrator fixes the request or configuration.                    |
 | `SimulationInfrastructureError` | The operator investigates the RPC/node or a check that could not run. |
 
-| Group                           | Classes                                                                                                                                                                                                                                                                                                                                    |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `SimulationSafetyError`         | `BlacklistViolationError`, `LeverageOperationMismatchError`, `LeverageOracleDeviationError`, `LeverageOraclePriceUnavailableError`, `UnexpectedPositionChangeError`, `UnexpectedTokenApprovalError`, `UnexpectedMorphoAuthorizationError`, `UnexpectedMidnightAuthorizationError`, `SimulationEffectError`, `UnexpectedTokenTransferError` |
-| `SimulationExecutionError`      | `ConsumerLimitViolationError`, `LeverageLimitViolationError`, `SimulationAssertError`, `SimulationLogAssertError`, `UnusedAuthorizationError`, `SimulationRevertedError`                                                                                                                                                                   |
-| `SimulationInvalidRequestError` | `SimulationValidationError`, `UnsupportedChainError`, `UnsupportedOperationError`, `AuthorizationRequestMismatchError`, `LimitAccountMismatchError`, `MissingExpectedQuoteError`, `AmbiguousExpectedQuoteError`, `UnsupportedLimitActionError`                                                                                             |
-| `SimulationInfrastructureError` | `SlippageCheckUnavailableError`, `ApprovalCheckUnavailableError`, `RpcTransportError`, `InvalidSimulationResponseError`, `UnexpectedSimulationError`                                                                                                                                                                                       |
+| Group                           | Classes                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `SimulationSafetyError`         | `BlacklistViolationError`, `LeverageOperationMismatchError`, `MidnightRollMismatchError`, `UnexpectedMidnightRollConfigError`, `LeverageOracleDeviationError`, `LeverageOraclePriceUnavailableError`, `UnexpectedPositionChangeError`, `UnexpectedTokenApprovalError`, `UnexpectedMorphoAuthorizationError`, `UnexpectedMidnightAuthorizationError`, `SimulationEffectError`, `UnexpectedTokenTransferError` |
+| `SimulationExecutionError`      | `ConsumerLimitViolationError`, `LeverageLimitViolationError`, `SimulationAssertError`, `SimulationLogAssertError`, `UnusedAuthorizationError`, `SimulationRevertedError`                                                                                                                                                                                                                                     |
+| `SimulationInvalidRequestError` | `SimulationValidationError`, `UnsupportedChainError`, `UnsupportedOperationError`, `AuthorizationRequestMismatchError`, `LimitAccountMismatchError`, `MissingExpectedQuoteError`, `AmbiguousExpectedQuoteError`, `UnsupportedLimitActionError`                                                                                                                                                               |
+| `SimulationInfrastructureError` | `SlippageCheckUnavailableError`, `ApprovalCheckUnavailableError`, `RpcTransportError`, `InvalidSimulationResponseError`, `UnexpectedSimulationError`                                                                                                                                                                                                                                                         |
 
 All four groups block the bundle except for the controlled sender-outflow reporting
 case: `UnexpectedTokenTransferError` findings are converted to plain

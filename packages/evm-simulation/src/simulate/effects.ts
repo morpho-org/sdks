@@ -1,7 +1,8 @@
-import { blueAbi } from '@morpho-org/morpho-sdk/abis';
+import { blueAbi, midnightBlueFallbackRollingAbi } from '@morpho-org/morpho-sdk/abis';
 import { midnightEventsAbi } from '@morpho-org/morpho-sdk/midnight/abis';
 import {
   type Address,
+  concat,
   encodeAbiParameters,
   encodeEventTopics,
   erc20Abi,
@@ -62,6 +63,7 @@ export function effectApprovals(
             },
           ];
         case 'midnightCancelOffers':
+        case 'midnightBlueFallbackRollingSetConfig':
           return [];
       }
     });
@@ -71,11 +73,15 @@ type ExpectedEvent = {
   address: Address | undefined;
   topics: readonly (Hex | null | readonly Hex[])[];
   data: Hex;
+  /** Data words that, with the topics, identify the event's subject; the last such event must carry `data`. */
+  key?: { readonly offset: number; readonly data: Hex };
 };
+
+const ROLL_CONFIG_WORDS = 5;
 
 function expectedEvents(
   effect: SimulationEffect,
-  addresses: ApprovalEventAddresses,
+  { addresses, sender }: { readonly addresses: ApprovalEventAddresses; readonly sender: Address },
 ): readonly ExpectedEvent[] {
   switch (effect.type) {
     case 'erc20Approval':
@@ -117,6 +123,33 @@ function expectedEvents(
           data: encodeAbiParameters([{ type: 'bool' }], [effect.isAuthorized]),
         },
       ];
+    case 'midnightBlueFallbackRollingSetConfig': {
+      const { start, end, incentiveAtStart, incentiveAtEnd, minRollableAssets } = effect.config;
+      const config = encodeAbiParameters(
+        Array.from({ length: ROLL_CONFIG_WORDS }, () => ({ type: 'uint256' })),
+        [start, end, incentiveAtStart, incentiveAtEnd, minRollableAssets],
+      );
+      return [
+        {
+          address: addresses.blueFallbackRolling,
+          topics: encodeEventTopics({
+            abi: midnightBlueFallbackRollingAbi,
+            eventName: 'SetConfig',
+            args: {
+              user: effect.user,
+              midnightId: effect.midnightMarket,
+              blueId: effect.blueMarket,
+            },
+          }),
+          data: concat([
+            encodeAbiParameters([{ type: 'address' }], [sender]),
+            config,
+            encodeAbiParameters([{ type: 'bool' }], [effect.enabled]),
+          ]),
+          key: { offset: 32, data: config },
+        },
+      ];
+    }
     case 'midnightCancelOffers':
       return effect.groups.map((group) => ({
         address: addresses.midnight,
@@ -133,6 +166,7 @@ function expectedEvents(
 function matchesPair(log: RawLog, event: ExpectedEvent): boolean {
   return (
     event.address !== undefined &&
+    (event.key === undefined || sliceKey(log.data, event.key) === event.key.data.toLowerCase()) &&
     isAddressEqual(log.address, event.address) &&
     log.topics.length === event.topics.length &&
     event.topics.every(
@@ -141,6 +175,12 @@ function matchesPair(log: RawLog, event: ExpectedEvent): boolean {
         (typeof topic === 'string' && topic.toLowerCase() === log.topics[index]?.toLowerCase()),
     )
   );
+}
+
+function sliceKey(data: Hex, key: NonNullable<ExpectedEvent['key']>): Hex | undefined {
+  const start = 2 + key.offset * 2;
+  const end = start + key.data.length - 2;
+  return data.length < end ? undefined : (`0x${data.slice(start, end).toLowerCase()}` as Hex);
 }
 
 /** Verify exact events and fail closed on sender outflows, untraced native value or malformed transfer evidence. @internal */
@@ -159,10 +199,12 @@ export function verifyEffects(params: {
     if (
       call === undefined ||
       transaction === undefined ||
-      !expectedEvents(effect, params.addresses).every((event) => {
-        const last = call.logs.findLast((log) => matchesPair(log, event));
-        return last?.data.toLowerCase() === event.data.toLowerCase();
-      })
+      !expectedEvents(effect, { addresses: params.addresses, sender: transaction.from }).every(
+        (event) => {
+          const last = call.logs.findLast((log) => matchesPair(log, event));
+          return last?.data.toLowerCase() === event.data.toLowerCase();
+        },
+      )
     ) {
       failures.push(
         new SimulationEffectError(txIdx, {

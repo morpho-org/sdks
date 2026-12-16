@@ -331,6 +331,21 @@ describe('releaseCommit', () => {
     ).toBe(introduced);
   });
 
+  test('follows a moved package from a nested directory of the repository', () => {
+    const { root, git, commit } = historyRepo();
+    const introduced = commit('1.0.0');
+    git('mv', 'packages/a', 'packages/b');
+    commit('1.0.0', { dir: 'b', extra: 'moved' });
+
+    expect(
+      releaseCommit(join(root, 'packages/b'), {
+        dir: 'packages/b',
+        name: 'a',
+        version: '1.0.0',
+      }),
+    ).toBe(introduced);
+  });
+
   test('ignores a matching nested manifest deleted alongside the move', () => {
     const { root, git, commit } = historyRepo();
     const introduced = commit('1.0.0');

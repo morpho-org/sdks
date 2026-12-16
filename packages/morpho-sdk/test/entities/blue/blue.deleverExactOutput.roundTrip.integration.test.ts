@@ -199,6 +199,7 @@ describe.sequential('MorphoBlue.delever with an exact-output quote on a Base for
         slippage,
         deadline: leverageDeadline(leverageData),
         apiKey: 'recorded',
+        unsafeSkipSignatureVerification: true, // the fixture response is unsigned
         fetch: recordedZeroExFetch(repayResponse),
       });
       assert(quote.mode === 'exactOutput');
@@ -304,6 +305,7 @@ const buildRecordedDelever = async (client: AnvilTestClient, response: typeof re
     slippage,
     deadline: leverageDeadline(leverageData),
     apiKey: 'recorded',
+    unsafeSkipSignatureVerification: true, // the fixture response is unsigned
     fetch: recordedZeroExFetch(response),
   });
   assert(quote.mode === 'exactOutput');
@@ -447,6 +449,7 @@ const prepareMovedPoolDelever = async (client: AnvilTestClient) => {
     slippage,
     deadline: leverageDeadline(leverageData),
     apiKey: 'recorded',
+    unsafeSkipSignatureVerification: true, // the fixture response is unsigned
     fetch: recordedZeroExFetch(movedPoolQuotes.user),
   });
   assert(quote.mode === 'exactOutput');

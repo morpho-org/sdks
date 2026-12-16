@@ -45,25 +45,26 @@ export const parseMidnightAuthorizationRequirement = (
 };
 
 /**
- * Resolves the Midnight authorization transaction for a Midnight bundle operator.
+ * Resolves the Midnight authorization transaction for a supported Midnight operator.
  *
  * Call before actions that rely on `Midnight.isAuthorized(owner, authorized)`.
  * MidnightBundlesV2 taker and cancel-and-make flows, including
- * `repayWithdrawCollateral`, authorize `MidnightBundlesV2`. Entity flows call
+ * `repayWithdrawCollateral`, authorize `MidnightBundlesV2`; rolling flows authorize
+ * `BlueFallbackRolling`. Entity flows call
  * this from `getRequirements()` and omit the transaction when authorization is
  * already set.
  *
  * @param params.viemClient - Viem client used to read `Midnight.isAuthorized`.
  * @param params.chainId - Chain id expected by the viem client.
  * @param params.owner - Account granting authorization.
- * @param params.authorized - MidnightBundlesV2.
+ * @param params.authorized - MidnightBundlesV2, or BlueFallbackRolling for rolling flows.
  * @returns Authorization transaction, or `null` when already authorized.
  * @throws {ChainIdMismatchError} when the client declares, or its RPC reports via `eth_chainId`,
  *   another chain than `params.chainId`.
  * @throws {MidnightCalldataEncodingError} when `owner` or `authorized` is not a well-formed address.
  * @throws {MidnightZeroAccountError} when `owner` is the zero address.
  * @throws {viem.BaseError} when the `eth_chainId` request or authorization read fails.
- * @throws {UnsupportedMidnightAuthorizationTargetError} when `authorized` is not MidnightBundlesV2.
+ * @throws {UnsupportedMidnightAuthorizationTargetError} when `authorized` is neither MidnightBundlesV2 nor BlueFallbackRolling.
  * @example
  * ```ts
  * import { getChainAddress } from "@morpho-org/morpho-sdk/addresses";

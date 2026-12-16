@@ -26,6 +26,7 @@ export type {
   ConsumerLimitViolation,
   LeverageLimitViolation,
   LeverageOperationMismatchReason,
+  MidnightRollMismatchReason,
   RetainedAsset,
   SimulationErrorCode,
   SimulationErrorSeverity,
@@ -49,6 +50,8 @@ export {
   LeverageOracleDeviationError,
   LeverageOraclePriceUnavailableError,
   LimitAccountMismatchError,
+  MIDNIGHT_ROLL_MISMATCH_REASONS,
+  MidnightRollMismatchError,
   MidnightTakeBoundTooLooseSimulationError,
   MissingExpectedQuoteError,
   RpcTransportError,
@@ -66,6 +69,7 @@ export {
   SLIPPAGE_CHECK_UNAVAILABLE_REASONS,
   SlippageCheckUnavailableError,
   UnexpectedMidnightAuthorizationError,
+  UnexpectedMidnightRollConfigError,
   UnexpectedMorphoAuthorizationError,
   UnexpectedPositionChangeError,
   UnexpectedSimulationError,
@@ -85,6 +89,7 @@ export type {
   BlueRefinanceSubject,
   CheckedInputOperationLimit,
   CheckedLeverageOperationLimit,
+  CheckedMidnightRollOperationLimit,
   CheckedOperationLimit,
   CheckedSimulationInputLimits,
   CheckedSimulationLimits,
@@ -106,6 +111,9 @@ export type {
   MidnightPositionBounds,
   MidnightRedeemSubject,
   MidnightRepayWithdrawCollateralSubject,
+  MidnightRollConfig,
+  MidnightRollOperationLimit,
+  MidnightRollOperationSubject,
   MidnightSellSubject,
   OperationInputs,
   OperationLimit,
@@ -141,7 +149,11 @@ export type {
   StateBlock,
 } from './params.js';
 export { SIMULATION_MODES } from './params.js';
-export { toSimulationAuthorizations, toSimulationLimits } from './requirements/index.js';
+export {
+  toMidnightRollSimulationLimits,
+  toSimulationAuthorizations,
+  toSimulationLimits,
+} from './requirements/index.js';
 export type {
   AuthorizationPreparation,
   SimulatedInputOperation,

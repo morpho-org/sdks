@@ -12,6 +12,8 @@ import {
   isSimulationPackageError,
   LeverageLimitViolationError,
   LeverageOperationMismatchError,
+  MidnightRollMismatchError,
+  UnexpectedMidnightRollConfigError,
   LeverageOracleDeviationError,
   LeverageOraclePriceUnavailableError,
   LimitAccountMismatchError,
@@ -68,6 +70,8 @@ const ERROR_GROUP_BY_CODE = {
   LEVERAGE_OPERATION_MISMATCH: SimulationSafetyError,
   LEVERAGE_LIMIT_VIOLATION: SimulationExecutionError,
   ADAPTER_VAULT_MISMATCH: SimulationSafetyError,
+  MIDNIGHT_ROLL_MISMATCH: SimulationSafetyError,
+  UNEXPECTED_MIDNIGHT_ROLL_CONFIG: SimulationSafetyError,
   SIMULATION_EFFECT_FAILED: SimulationSafetyError,
   UNEXPECTED_TOKEN_APPROVAL: SimulationSafetyError,
   UNEXPECTED_TOKEN_TRANSFER: SimulationSafetyError,
@@ -100,6 +104,8 @@ const SEVERITY_BY_CLASS = {
   MidnightTakeBoundTooLooseSimulationError: 'fatal',
   LeverageOperationMismatchError: 'fatal',
   AdapterVaultMismatchError: 'fatal',
+  MidnightRollMismatchError: 'fatal',
+  UnexpectedMidnightRollConfigError: 'fatal',
   SimulationEffectError: 'fatal',
   UnexpectedTokenApprovalError: 'fatal',
   UnexpectedTokenTransferError: 'fatal',
@@ -185,6 +191,18 @@ const errors = [
   new LeverageOperationMismatchError('mismatch', {
     operationType: 'blueLever',
     reason: 'calldata',
+  }),
+  new MidnightRollMismatchError('mismatch', {
+    reason: 'position',
+    field: 'debt',
+    expected: 2n,
+    observed: 1n,
+  }),
+  new UnexpectedMidnightRollConfigError({
+    user: '0x0000000000000000000000000000000000000001',
+    midnightMarket: '0x01',
+    blueMarket: '0x02',
+    transactionIndex: 0,
   }),
   new SimulationEffectError(0, {
     effectType: 'erc20Approval',
@@ -380,6 +398,8 @@ describe('SimulationPackageError', () => {
         "LEVERAGE_OPERATION_MISMATCH",
         "LEVERAGE_LIMIT_VIOLATION",
         "ADAPTER_VAULT_MISMATCH",
+        "MIDNIGHT_ROLL_MISMATCH",
+        "UNEXPECTED_MIDNIGHT_ROLL_CONFIG",
       ]
     `);
     expectTypeOf<keyof typeof ERROR_GROUP_BY_CODE>().toEqualTypeOf<SimulationErrorCode>();
@@ -439,9 +459,11 @@ describe('SimulationPackageError', () => {
           "LEVERAGE_OPERATION_MISMATCH",
           "LEVERAGE_ORACLE_DEVIATION",
           "LEVERAGE_ORACLE_PRICE_UNAVAILABLE",
+          "MIDNIGHT_ROLL_MISMATCH",
           "MIDNIGHT_TAKE_BOUND_TOO_LOOSE",
           "SIMULATION_EFFECT_FAILED",
           "UNEXPECTED_MIDNIGHT_AUTHORIZATION",
+          "UNEXPECTED_MIDNIGHT_ROLL_CONFIG",
           "UNEXPECTED_MORPHO_AUTHORIZATION",
           "UNEXPECTED_POSITION_CHANGE",
           "UNEXPECTED_TOKEN_APPROVAL",
@@ -629,7 +651,7 @@ describe('severity', () => {
     const severities: SimulationErrorSeverity[] = Object.values(SEVERITY_BY_CLASS);
     const count = (level: SimulationErrorSeverity) =>
       severities.filter((severity) => severity === level).length;
-    expect([count('fatal'), count('error'), count('warn')]).toEqual([12, 14, 5]);
+    expect([count('fatal'), count('error'), count('warn')]).toEqual([14, 14, 5]);
   });
 
   test('behavior: groups set the default and only UnusedAuthorizationError overrides it', () => {

@@ -57,6 +57,13 @@ import {
   leverageExitOracleWarnings,
   leverOracleFailures,
 } from './leverage-oracle.js';
+import {
+  matchMidnightRollCall,
+  type MidnightRollCall,
+  midnightRollApprovals,
+  planMidnightRollReads,
+  verifyMidnightRoll,
+} from './midnight-roll.js';
 import { midnightTakeBoundFailures } from './midnight-take-bound.js';
 import { parseTransfers } from './parsing/index.js';
 import { checkBundlesRetention, planBundlesRetentionReads } from './pipeline/bundles-retention.js';
@@ -65,6 +72,7 @@ import { planExecution } from './plan/plan-execution.js';
 import { findUnexpectedPositionChanges } from './position-changes.js';
 import { findPreparationTransferFailures, prepareAuthorizations } from './prepare.js';
 import { assembleResult } from './result.js';
+import { declaredRollConfigs, findUnexpectedRollConfigs } from './roll-configs.js';
 import { findUnexpectedSenderTransfers, resolveSenderSpendTokens } from './sender-transfers.js';
 import { findSignedAuthorizationUseFailures } from './signed-authorizations.js';
 import { decodeMarketParamsRead, decodeStateRead, planStateReads } from './state/read-state.js';
@@ -273,7 +281,18 @@ export async function runSimulation(params: {
   // Until the oracle reads resolve, only the exits no price can bound are known.
   let exitWarnings: readonly SimulationWarning[] = unpricedExitWarnings;
   let leverageCall: LeverageCall | undefined;
+  let rollCall: MidnightRollCall | undefined;
   try {
+    // A roll must run as one sender call to the registered BlueFallbackRolling that signs the limit's values.
+    rollCall =
+      environment.roll === undefined
+        ? undefined
+        : matchMidnightRollCall({
+            limit: environment.roll,
+            transactions: request.transactions,
+            owner: environment.owner,
+            rolling: getChainAddress(request.chainId, 'blueFallbackRolling'),
+          });
     // A leverage operation must run as one call to the registered bundle that signs its inputs and quote.
     leverageCall =
       environment.leverage === undefined
@@ -356,6 +375,7 @@ export async function runSimulation(params: {
       assets,
       leverageRetention,
       leverageCall,
+      rollCall,
     });
     return verifyExecution({
       ...params,
@@ -423,6 +443,7 @@ function resolveEnvironment(request: ParsedRequest) {
   const requiresMorpho =
     limits.operations.length > 0 ||
     (request.limits !== 'none' && request.limits.leverage !== undefined) ||
+    (request.limits !== 'none' && request.limits.roll !== undefined) ||
     (request.limits !== 'none' &&
       request.limits.effects?.some(
         (effect) => effect.type === 'blueAuthorization' || effect.type === 'erc20Approval',
@@ -442,7 +463,18 @@ function resolveEnvironment(request: ParsedRequest) {
   const requiresBlueBuyCallback = limits.operations.some(
     (operation) => operation.type === 'midnightSupplyBlueMakeLend',
   );
+  const roll = request.limits === 'none' ? undefined : request.limits.roll;
+  const requiresBlueFallbackRolling =
+    roll !== undefined ||
+    (request.limits !== 'none' &&
+      request.limits.effects?.some(
+        (effect) => effect.type === 'midnightBlueFallbackRollingSetConfig',
+      ));
+  if (requiresBlueFallbackRolling && addresses?.blueFallbackRolling == null) {
+    throw new UnsupportedChainError(request.chainId);
+  }
   const requiresMidnight =
+    roll !== undefined ||
     (request.limits !== 'none' &&
       request.limits.effects?.some(
         (effect) =>
@@ -486,6 +518,7 @@ function resolveEnvironment(request: ParsedRequest) {
   return {
     limits,
     leverage,
+    roll,
     preview,
     owner,
     addresses,
@@ -551,12 +584,14 @@ async function planAndExecute(
     assets,
     leverageRetention,
     leverageCall,
+    rollCall,
   }: {
     readonly pinnedBlock: StateBlock;
     readonly monad: boolean;
     readonly assets: ReturnType<typeof resolveAssets>;
     readonly leverageRetention: LeverageRetention | undefined;
     readonly leverageCall: LeverageCall | undefined;
+    readonly rollCall: MidnightRollCall | undefined;
   },
 ) {
   const { client, options, request, withinDeadline, environment } = context;
@@ -566,7 +601,7 @@ async function planAndExecute(
   // checks come straight from the limit list.
   const resolved = await withinDeadline(assets);
   const { approvalLimits, observations, retentionReads, plan } = planResolvedExecution(
-    { ...context, leverageRetention, leverageCall },
+    { ...context, leverageRetention, leverageCall, rollCall },
     resolved,
   );
   const senderSpendTokens =
@@ -639,6 +674,7 @@ async function planAndExecute(
     senderSpendTokens,
     senderNativeValueBudget,
     leverageCall,
+    rollCall,
   };
 }
 
@@ -742,6 +778,18 @@ function verifyExecution(context: VerificationContext): SimulationInputReport {
   }
   const measured = { before, after, userCalls, transfers, warnings };
   failures.push(...leverageFailures(context, measured));
+  if (context.rollCall !== undefined) {
+    failures.push(
+      ...verifyMidnightRoll({
+        call: context.rollCall,
+        owner,
+        morpho,
+        before,
+        after,
+        logs: userCalls.map((call) => call.logs),
+      }),
+    );
+  }
 
   // Retention reads only user-transaction transfers.
   const retention = checkBundlesRetention({
@@ -774,6 +822,7 @@ function verifyExecution(context: VerificationContext): SimulationInputReport {
     derivedOperations,
     checked,
     leverageCall: context.leverageCall,
+    rollCall: context.rollCall,
     authorizations,
     userCalls,
     transfers,
@@ -832,10 +881,11 @@ function planResolvedExecution(
   context: PipelineContext & {
     readonly leverageRetention: LeverageRetention | undefined;
     readonly leverageCall: LeverageCall | undefined;
+    readonly rollCall: MidnightRollCall | undefined;
   },
   resolved: Awaited<ReturnType<typeof resolveAssets>>,
 ) {
-  const { request, leverageCall } = context;
+  const { request, leverageCall, rollCall } = context;
   const { preview, owner, morpho, midnight, wNative, nativeValue, nativeValueSent } =
     context.environment;
   const approvalLimits =
@@ -848,6 +898,7 @@ function planResolvedExecution(
           explicit: [
             ...(request.limits.approvals ?? []),
             ...(leverageCall === undefined ? [] : leverageApprovals(leverageCall, owner)),
+            ...(rollCall === undefined ? [] : midnightRollApprovals(rollCall, owner)),
           ],
         });
   if (preview && approvalLimits !== undefined) {
@@ -913,6 +964,9 @@ function planResolvedExecution(
       ...(leverageCall === undefined
         ? []
         : planLeverageReads({ call: leverageCall, owner, morpho, wNative })),
+      ...(rollCall === undefined
+        ? []
+        : planMidnightRollReads({ call: rollCall, owner, morpho, midnight })),
     ],
     afterOnlyReadIds: new Set(
       observations.refinanceMarketParamReads?.flatMap(({ sourceReadId, targetReadId }) => [
@@ -985,7 +1039,8 @@ function checkEventEvidence({
     if (
       request.limits !== 'none' &&
       request.limits.operations.length === 0 &&
-      request.limits.leverage === undefined
+      request.limits.leverage === undefined &&
+      request.limits.roll === undefined
     ) {
       failures.push(
         ...verifyControlCalls({
@@ -995,6 +1050,28 @@ function checkEventEvidence({
         }),
       );
     }
+  }
+
+  // An enabled roll configuration is authority over the sender's position. Like the approval allowlist and
+  // outflow checks, it applies only when the request declares limits; "none" checks execution only.
+  if (request.limits !== 'none') {
+    failures.push(
+      ...findUnexpectedRollConfigs({
+        calls: execution.calls.flatMap((call) => {
+          if (call.planned.type === 'transaction') {
+            return [{ logs: call.result.logs, transactionIndex: call.planned.transactionIndex }];
+          }
+          return call.planned.type === 'preparation' ? [{ logs: call.result.logs }] : [];
+        }),
+        owner,
+        rolling: context.environment.addresses?.blueFallbackRolling ?? undefined,
+        declared: declaredRollConfigs({
+          limits: request.limits,
+          transactionCount: request.transactions.length,
+          rollTransactionIndex: context.rollCall?.transactionIndex,
+        }),
+      }),
+    );
   }
 
   failures.push(...findPreparationTransferFailures(execution.calls));
@@ -1152,7 +1229,7 @@ function resolveMeasurements({
         ];
       },
     );
-    const { leverageCall } = context;
+    const { leverageCall, rollCall } = context;
     for (const finding of findUnexpectedPositionChanges({
       owner: context.environment.owner,
       logs: userCalls.flatMap((call) => call.logs),
@@ -1167,6 +1244,14 @@ function resolveMeasurements({
           : {
               marketId: leverageCall.limit.marketId,
               logs: new Set(userCalls[leverageCall.transactionIndex]?.logs),
+            },
+      roll:
+        rollCall === undefined
+          ? undefined
+          : {
+              marketId: rollCall.limit.marketId,
+              blueMarketId: rollCall.limit.blueMarketId,
+              logs: new Set(userCalls[rollCall.transactionIndex]?.logs),
             },
     })) {
       warnings.push(
@@ -1263,6 +1348,7 @@ function assembleSuccess({
   derivedOperations,
   checked,
   leverageCall,
+  rollCall,
   authorizations,
   userCalls,
   transfers,
@@ -1275,6 +1361,7 @@ function assembleSuccess({
   derivedOperations: ReturnType<typeof resolveMeasurements>['derivedOperations'];
   checked: ReturnType<typeof findOperationSlippageFailures>['checked'];
   leverageCall: LeverageCall | undefined;
+  rollCall: MidnightRollCall | undefined;
   authorizations: Parameters<typeof assembleResult>[0]['authorizations'];
   userCalls: Parameters<typeof assembleResult>[0]['userCalls'];
   transfers: ReturnType<typeof parseTransfers>['transfers'];
@@ -1302,10 +1389,35 @@ function assembleSuccess({
       },
     ],
   };
+  // A roll is the request's only operation, checked by its own verifier.
+  const roll = rollCall && {
+    limits: {
+      operations: [
+        {
+          ...rollCall.limit,
+          quote: {},
+          slippageTolerance: 0n,
+          transactionIndex: rollCall.transactionIndex,
+        },
+      ],
+    },
+    operations: [
+      {
+        checkedLimits: { quote: {}, slippageTolerance: 0n },
+        operation: rollCall.limit.type,
+        marketId: rollCall.limit.marketId,
+        blueMarketId: rollCall.limit.blueMarketId,
+        collateralIndex: rollCall.limit.collateralIndex,
+        account: rollCall.limit.account,
+        receiver: rollCall.limit.account,
+      },
+    ],
+  };
+  const special = leverage ?? roll;
   const assembled = assembleResult({
     ctx: {
       ...ctx,
-      limits: leverage?.limits ?? {
+      limits: special?.limits ?? {
         operations: derivedOperations.map(
           ({ limit }, index): CheckedInputOperationLimit | CheckedOperationLimit => {
             const publicLimit = { ...limit };
@@ -1330,7 +1442,7 @@ function assembleSuccess({
       },
     },
     request,
-    operations: leverage?.operations ?? checked,
+    operations: special?.operations ?? checked,
     authorizations,
     userCalls,
     transfers,

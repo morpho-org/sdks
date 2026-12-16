@@ -336,6 +336,7 @@ const recordedQuote = (
     slippage,
     deadline,
     apiKey: 'recorded',
+    unsafeSkipSignatureVerification: true, // the fixture response is unsigned
     fetch: recordedZeroExFetch(recorded.response),
     ...declaredFee(recorded.ppm),
   });

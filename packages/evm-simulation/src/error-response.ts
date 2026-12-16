@@ -60,7 +60,9 @@ export function toSimulationErrorResponse(error: unknown): SimulationErrorRespon
       error.code === 'LEVERAGE_ORACLE_DEVIATION' ||
       error.code === 'MIDNIGHT_TAKE_BOUND_TOO_LOOSE' ||
       error.code === 'LEVERAGE_ORACLE_PRICE_UNAVAILABLE' ||
-      error.code === 'LEVERAGE_OPERATION_MISMATCH') &&
+      error.code === 'LEVERAGE_OPERATION_MISMATCH' ||
+      error.code === 'MIDNIGHT_ROLL_MISMATCH' ||
+      error.code === 'UNEXPECTED_MIDNIGHT_ROLL_CONFIG') &&
     'transactionIndex' in error &&
     typeof error.transactionIndex === 'number' &&
     Number.isSafeInteger(error.transactionIndex) &&

@@ -553,6 +553,42 @@ type MidnightAdapterBuyTarget =
     };
 
 /**
+ * A BlueFallbackRolling call, checked by exact match against these trusted values. Every amount is a decimal string
+ * in base units.
+ *
+ * - `midnight.set_blue_fallback_rolling` registers (`enabled: true`) or removes (`enabled: false`) one rolling configuration for
+ *   `account`. Enabling may first authorize BlueFallbackRolling on Midnight and Morpho Blue.
+ * - `midnight.roll` rolls `user`'s Midnight debt and collateral into the Blue market under a configuration `user`
+ *   registered. Anyone may send it, so `account` is only the sender.
+ *
+ * @internal
+ */
+export type MidnightRollingIntent = CommonIntent & {
+  /** Midnight market id the debt is rolled from. */
+  readonly market: Hex;
+  /** Trusted Morpho Blue market id the debt is rolled into; the verifier does not derive it. */
+  readonly blue_market: Hex;
+  /** Configuration the signer approved: the window in Unix seconds, WAD-scaled caller incentives and the minimum roll size. */
+  readonly config: {
+    readonly start: string;
+    readonly end: string;
+    readonly incentive_at_start: string;
+    readonly incentive_at_end: string;
+    readonly min_rollable_assets: string;
+  };
+  readonly expires_at?: number;
+} & (
+    | { readonly action: 'midnight.set_blue_fallback_rolling'; readonly enabled: boolean }
+    | {
+        readonly action: 'midnight.roll';
+        /** Borrower whose position is rolled. */
+        readonly user: Address;
+        /** Midnight debt repaid and borrowed on Blue, before the caller incentive. */
+        readonly assets: string;
+      }
+  );
+
+/**
  * Original action request, with its chain, target and caller-approved fee ceiling.
  *
  * **Unaudited:** the `vault_v2.midnight_adapter_buy` and `vault_v2.midnight_adapter_sell` members target
@@ -565,6 +601,7 @@ export type CalldataIntent =
   | MidnightMarketIntent
   | MidnightTakeIntent
   | MidnightOfferManagementIntent
+  | MidnightRollingIntent
   | MidnightAdapterSellIntent
   | MidnightAdapterBuyIntent;
 

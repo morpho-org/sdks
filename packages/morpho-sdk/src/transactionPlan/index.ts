@@ -40,6 +40,14 @@ export {
   ZeroAccountError,
 } from './error.js';
 export type { Funding, IntentParams, ReferralFee } from './intent.js';
+export type {
+  MidnightRollPlanParams,
+  MidnightSetBlueFallbackRollingPlanParams,
+} from './midnight/blueFallbackRolling.js';
+export {
+  prepareMidnightRoll,
+  prepareMidnightSetBlueFallbackRolling,
+} from './midnight/blueFallbackRolling.js';
 export type { MidnightCancelOffersPlanParams } from './midnight/cancelOffers.js';
 export { prepareMidnightCancelOffers } from './midnight/cancelOffers.js';
 export type { MidnightMakeBorrowPlanParams } from './midnight/makeBorrow.js';

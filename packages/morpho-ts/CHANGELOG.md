@@ -1,5 +1,13 @@
 # @morpho-org/morpho-ts
 
+## 4.10.0
+
+### Minor Changes
+
+- Register the deployed `BlueFallbackRolling` periphery, which rolls a borrower's Midnight debt and single activated collateral into a Morpho Blue market. `morpho-ts` adds the `blueFallbackRolling` address and its creation block on every chain with a Midnight deployment: Ethereum, Base, Arbitrum, Optimism, Polygon, World Chain, Unichain, Katana, Monad, Stable, Tempo, Robinhood, Arc and Alpen. The addresses come from the morpho-org/deployments address book at commit `a2921f15b4b4d0241d7b5fd462cf99656af06a81`. Each deployment's creation code matches `BlueFallbackRolling` built from morpho-org/midnight commit `06de6396563b98cabd710cc5ad6da9a8138e4996`, and each points `MIDNIGHT()` and `BLUE()` at the chain's registered Midnight and Morpho Blue. `midnight-sdk` exports `blueFallbackRollingAbi`, whose `roll` market tuples reuse the shared `midnightMarketAbi` and `marketParamsAbi` components, and `morpho-sdk` re-exports it as `midnightBlueFallbackRollingAbi` from `/abis` and as `blueFallbackRollingAbi` from `/midnight/abis`.
+
+  Upgrade note: if you already pass `blueFallbackRolling` to `registerCustomAddresses` on one of these chains with a different address or block, the call now throws `RegistryValueAlreadyRegisteredError` and rejects all its entries. Remove those custom `blueFallbackRolling` entries before upgrading.
+
 ## 4.9.0
 
 ### Minor Changes

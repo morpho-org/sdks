@@ -1,5 +1,9 @@
-import { midnightCancelOffers, midnightSetIsAuthorized } from '@morpho-org/morpho-sdk';
-import { blueAbi, midnightAbi } from '@morpho-org/morpho-sdk/abis';
+import {
+  midnightBlueFallbackRollingSetConfig,
+  midnightCancelOffers,
+  midnightSetIsAuthorized,
+} from '@morpho-org/morpho-sdk';
+import { blueAbi, midnightAbi, midnightBlueFallbackRollingAbi } from '@morpho-org/morpho-sdk/abis';
 import { getChainAddress } from '@morpho-org/morpho-ts';
 import {
   type Address,
@@ -9,6 +13,7 @@ import {
   type Hex,
   maxUint128,
   zeroHash,
+  maxUint256,
 } from 'viem';
 import { describe, expect, it } from 'vitest';
 
@@ -252,5 +257,75 @@ describe('verifyControlCalls', () => {
         addresses,
       })[0],
     ).toBeInstanceOf(SimulationEffectError);
+  });
+});
+
+describe('verifyControlCalls: BlueFallbackRolling setConfig', () => {
+  const rolling = getChainAddress(1, 'blueFallbackRolling');
+  const midnightMarket = `0x${'ab'.repeat(32)}` as Hex;
+  const blueMarket = `0x${'cd'.repeat(32)}` as Hex;
+  const config = {
+    start: 1_799_999_880n,
+    end: 1_800_000_780n,
+    incentiveAtStart: 0n,
+    incentiveAtEnd: 0n,
+    minRollableAssets: maxUint256,
+  };
+  const tx = midnightBlueFallbackRollingSetConfig({
+    chainId: 1,
+    user: owner,
+    midnightMarket,
+    blueMarket,
+    config,
+    enabled: true,
+    metadata: { origin: '0x12345678' },
+  });
+  const effect: SimulationEffect = {
+    type: 'midnightBlueFallbackRollingSetConfig',
+    user: owner,
+    midnightMarket,
+    blueMarket,
+    config,
+    enabled: true,
+  };
+  const run = (
+    transaction: SimulationTransaction,
+    effects: readonly SimulationEffect[] = [effect],
+    registry: { readonly blueFallbackRolling?: Address } = { blueFallbackRolling: rolling },
+  ) =>
+    verifyControlCalls({
+      transactions: [transaction],
+      effects,
+      addresses: { ...addresses, ...registry },
+    });
+  const sent: SimulationTransaction = { from: owner, to: tx.to, data: tx.data };
+
+  it('default: accepts the SDK setConfig encoding, in any hex case', () => {
+    expect(run(sent)).toEqual([]);
+    expect(run({ ...sent, data: uppercase(sent.data) })).toEqual([]);
+  });
+
+  it.each([
+    ['another enabled flag', [{ ...effect, enabled: false }] as const],
+    ['another window', [{ ...effect, config: { ...config, end: config.end + 1n } }] as const],
+    ['another Blue market', [{ ...effect, blueMarket: midnightMarket }] as const],
+    ['another user', [{ ...effect, user: other }] as const],
+  ])('error: rejects %s', (_label, effects) => {
+    expect(run(sent, effects)[0]).toBeInstanceOf(SimulationEffectError);
+  });
+
+  it('error: rejects another target, native value or an unregistered contract', () => {
+    expect(run({ ...sent, to: other })[0]).toBeInstanceOf(SimulationEffectError);
+    expect(run({ ...sent, value: 1n })[0]).toBeInstanceOf(SimulationEffectError);
+    expect(run(sent, [effect], {})[0]).toBeInstanceOf(SimulationEffectError);
+  });
+
+  it('error: rejects a roll call declared as a setConfig effect', () => {
+    const roll = encodeFunctionData({
+      abi: midnightBlueFallbackRollingAbi,
+      functionName: 'onMorphoSupplyCollateral',
+      args: [1n, '0x'],
+    });
+    expect(run({ ...sent, data: roll })[0]).toBeInstanceOf(SimulationEffectError);
   });
 });

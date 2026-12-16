@@ -100,3 +100,9 @@ export {
   validateZeroExSwapData,
   type ZeroExSwapRoute,
 } from './zeroExQuote.js';
+export {
+  validateZeroExSigningKeys,
+  verifyZeroExResponseSignature,
+  ZERO_EX_SIGNATURE_MAX_AGE_SECONDS,
+  ZERO_EX_SIGNING_KEYS,
+} from './zeroExResponseSignature.js';

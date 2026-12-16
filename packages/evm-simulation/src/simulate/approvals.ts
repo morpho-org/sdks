@@ -41,6 +41,8 @@ export interface ApprovalEventAddresses {
   readonly morpho: Address;
   readonly midnight?: Address;
   readonly ecrecoverAuthorizer?: Address;
+  /** The chain's registered BlueFallbackRolling, emitter of `SetConfig` effects. */
+  readonly blueFallbackRolling?: Address;
 }
 
 const tokenApprovalAllowed = (params: {

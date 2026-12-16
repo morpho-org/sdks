@@ -1,14 +1,21 @@
 import type { AnvilTestClient } from '@morpho-org/test';
 
 import {
+  MarketUtils as BlueMarketUtils,
+  MarketParams as BlueMarketParams,
+} from '@morpho-org/blue-sdk';
+import {
   getMidnightAuthorizationRequirement,
   getMidnightBlueBuyCallbackAddress,
   getMidnightBlueBuyCallbackData,
+  getMidnightRollBlueMarketParams,
   isRequirementSignature,
+  midnightBlueFallbackRollingSetConfig,
   midnightCancelAndMake,
+  midnightSetIsAuthorized,
   morphoViemExtension,
 } from '@morpho-org/morpho-sdk';
-import { blueAbi } from '@morpho-org/morpho-sdk/abis';
+import { blueAbi, midnightBlueFallbackRollingAbi } from '@morpho-org/morpho-sdk/abis';
 import {
   midnightAbi,
   midnightEventsAbi,
@@ -57,6 +64,9 @@ import {
   toFunctionSelector,
   zeroAddress,
   zeroHash,
+  encodeAbiParameters,
+  keccak256,
+  parseAbiParameters,
 } from 'viem';
 import { describe, expect } from 'vitest';
 
@@ -64,6 +74,7 @@ import {
   ConsumerLimitViolationError,
   LimitAccountMismatchError,
   SimulationRevertedError,
+  toMidnightRollSimulationLimits,
   toSimulationAuthorizations,
   toSimulationLimits,
   UnsupportedLimitActionError,
@@ -221,6 +232,113 @@ const fixture = async (client: Client, params: { chainId: number; asset: E2eAsse
     postOffers,
   };
 };
+
+const prepareRolling = async (client: Client, params: { chainId: number; asset: E2eAsset }) => {
+  const fx = await fixture(client, params);
+  const { chainId, asset } = params;
+  const { owner, maker, units, market, midnight, send, snapshot, seedCollateral, postOffers } = fx;
+  await seedCollateral(owner);
+  const offers = await postOffers(maker, { buy: true, group: 23n });
+  await send(owner, {
+    output: midnight.takeBorrow({
+      ...(await snapshot(owner)),
+      target: { type: 'units', units, minSellerAssets: (units * 9n) / 10n },
+      takeableOffers: offers,
+    }),
+    limits: { slippageTolerance: 0n },
+  });
+  expect((await snapshot(owner)).positionData.debt).toBe(units);
+  const { blue } = getChainAddresses(chainId);
+  const rolling = getChainAddress(chainId, 'blueFallbackRolling');
+  const blueMarketParams = getMidnightRollBlueMarketParams({
+    chainId,
+    market,
+    collateralIndex: 0n,
+  });
+  await client.writeContract({
+    address: blue,
+    abi: blueAbi,
+    functionName: 'createMarket',
+    args: [blueMarketParams],
+  });
+  await client.approve({ address: asset.address, account: maker, args: [blue, maxUint256] });
+  await client.writeContract({
+    account: maker,
+    address: blue,
+    abi: blueAbi,
+    functionName: 'supply',
+    args: [blueMarketParams, 2n * units, 0n, maker, '0x'],
+  });
+  const midnightMarket = MarketUtils.toId(market);
+  const blueMarket = BlueMarketUtils.getMarketId(blueMarketParams);
+  const sendTx = (account: Address, tx: ReturnType<MidnightOutput['buildTx']>) =>
+    send(account, {
+      output: { getRequirements: async () => [], buildTx: () => tx },
+      limits: {},
+    });
+  // Sends each requirement on its own, then the setConfig, as an effects-only request per transaction.
+  const setBlueFallbackRolling = async (config: RollingConfig, enabled: boolean) => {
+    const output = midnight.setBlueFallbackRolling({
+      accountAddress: owner,
+      midnightMarket,
+      blueMarket,
+      config,
+      enabled,
+    });
+    for (const requirement of await output.getRequirements()) {
+      if (isRequirementSignature(requirement)) throw new Error('Expected a transaction');
+      await sendTx(owner, requirement as ReturnType<MidnightOutput['buildTx']>);
+    }
+    expect(await output.getRequirements()).toEqual([]);
+    return sendTx(owner, output.buildTx());
+  };
+  const isConfig = (config: RollingConfig) =>
+    client.readContract({
+      address: rolling,
+      abi: midnightBlueFallbackRollingAbi,
+      functionName: 'isConfig',
+      args: [
+        owner,
+        keccak256(
+          encodeAbiParameters(
+            parseAbiParameters('bytes32, bytes32, uint256, uint256, uint256, uint256, uint256'),
+            [
+              midnightMarket,
+              blueMarket,
+              config.start,
+              config.end,
+              config.incentiveAtStart,
+              config.incentiveAtEnd,
+              config.minRollableAssets,
+            ],
+          ),
+        ),
+      ],
+    });
+  const bluePosition = async () => {
+    const [, borrowShares, collateral] = await client.readContract({
+      address: blue,
+      abi: blueAbi,
+      functionName: 'position',
+      args: [blueMarket, owner],
+    });
+    return { borrowShares, collateral };
+  };
+  return {
+    ...fx,
+    blue,
+    rolling,
+    blueMarketParams,
+    midnightMarket,
+    blueMarket,
+    sendTx,
+    setBlueFallbackRolling,
+    isConfig,
+    bluePosition,
+  };
+};
+
+type RollingConfig = Parameters<typeof midnightBlueFallbackRollingSetConfig>[0]['config'];
 
 const quote = (sent: Sent, { operation, expected }: { operation: string; expected: object }) => {
   expect(sent.result.verification.operations).toMatchObject([
@@ -735,6 +853,214 @@ for (const family of ['collateral', 'takes'] as const) {
                 expect((await snapshot(maker)).positionData.credit).toBe(0n);
               },
             );
+
+          if (family === 'takes' && getChainAddresses(chainId).blueFallbackRolling != null)
+            test(
+              'enable then disable fallback rolling with an incentive',
+              {
+                tags,
+              },
+              async ({ client }) => {
+                const { owner, market, send } = await fixture(client, { chainId, asset });
+                const { blue } = getChainAddresses(chainId);
+                const rolling = getChainAddress(chainId, 'blueFallbackRolling');
+                const sendTx = (tx: ReturnType<MidnightOutput['buildTx']>) =>
+                  send(owner, {
+                    output: { getRequirements: async () => [], buildTx: () => tx },
+                    limits: {},
+                  });
+                await sendTx(
+                  midnightSetIsAuthorized({
+                    chainId,
+                    onBehalf: owner,
+                    authorized: rolling,
+                    isAuthorized: true,
+                  }),
+                );
+                await sendTx({
+                  to: blue,
+                  value: 0n,
+                  data: encodeFunctionData({
+                    abi: blueAbi,
+                    functionName: 'setAuthorization',
+                    args: [rolling, true],
+                  }),
+                  action: {
+                    type: 'blueAuthorization',
+                    args: { authorized: rolling, isAuthorized: true },
+                  },
+                });
+                const blueMarket = getMidnightRollBlueMarketParams({
+                  chainId,
+                  market,
+                  collateralIndex: 0n,
+                });
+                const setConfig = (
+                  enabled: boolean,
+                  config: Parameters<typeof midnightBlueFallbackRollingSetConfig>[0]['config'],
+                ) =>
+                  midnightBlueFallbackRollingSetConfig({
+                    chainId,
+                    user: owner,
+                    midnightMarket: MarketUtils.toId(market),
+                    blueMarket: BlueMarketUtils.getMarketId(blueMarket),
+                    config,
+                    enabled,
+                  });
+                const config = {
+                  start: (await client.getBlock()).timestamp,
+                  end: market.maturity,
+                  incentiveAtStart: 0n,
+                  incentiveAtEnd: parseUnits('0.01', 18),
+                  minRollableAssets: maxUint256,
+                };
+                const enabled = await sendTx(setConfig(true, config));
+                expect(enabled.result.verification.limits).toMatchObject({
+                  effects: [{ type: 'midnightBlueFallbackRollingSetConfig', enabled: true }],
+                });
+                const disabled = await sendTx(setConfig(false, config));
+                expect(disabled.result.verification.limits).toMatchObject({
+                  effects: [{ type: 'midnightBlueFallbackRollingSetConfig', enabled: false }],
+                });
+              },
+            );
+
+          if (family === 'takes' && getChainAddresses(chainId).blueFallbackRolling != null) {
+            test(
+              'setBlueFallbackRolling then a self-roll of the whole debt into Blue',
+              {
+                tags,
+              },
+              async ({ client }) => {
+                const r = await prepareRolling(client, { chainId, asset });
+                const now = (await client.getBlock()).timestamp;
+                const config = {
+                  start: now - 60n,
+                  end: now + 900n,
+                  incentiveAtStart: 0n,
+                  incentiveAtEnd: 0n,
+                  minRollableAssets: maxUint256,
+                };
+                const configured = await r.setBlueFallbackRolling(config, true);
+                expect(configured.result.verification.limits).toMatchObject({
+                  effects: [{ type: 'midnightBlueFallbackRollingSetConfig', enabled: true }],
+                });
+                expect(await r.isConfig(config)).toBe(true);
+                const roll = r.midnight.roll({
+                  midnightMarket: r.market,
+                  blueMarketParams: new BlueMarketParams(r.blueMarketParams),
+                  user: r.owner,
+                  config,
+                  assets: r.units,
+                });
+                const rolled = await r.send(r.owner, {
+                  output: roll,
+                  limits: toMidnightRollSimulationLimits(roll.buildTx().action, { owner: r.owner }),
+                });
+                expect(rolled.result.verification.operations).toMatchObject([
+                  {
+                    operation: 'midnightBlueFallbackRollingRoll',
+                    marketId: r.midnightMarket,
+                    blueMarketId: r.blueMarket,
+                    collateralIndex: 0n,
+                  },
+                ]);
+                const after = await r.snapshot(r.owner);
+                expect(after.positionData.debt).toBe(0n);
+                expect(after.positionData.collateral[0]).toBe(0n);
+                const blue = await r.bluePosition();
+                expect(blue.borrowShares).toBeGreaterThan(0n);
+                expect(blue.collateral).toBe(r.collateralAssets);
+              },
+            );
+
+            test(
+              'setBlueFallbackRolling with an incentive, then another account rolls the whole debt',
+              {
+                tags,
+              },
+              async ({ client }) => {
+                const r = await prepareRolling(client, { chainId, asset });
+                const now = (await client.getBlock()).timestamp;
+                const config = {
+                  start: now - 60n,
+                  end: now + 3_600n,
+                  incentiveAtStart: 0n,
+                  incentiveAtEnd: parseUnits('0.01', 18),
+                  minRollableAssets: maxUint256,
+                };
+                await r.setBlueFallbackRolling(config, true);
+                const roll = r.midnight.roll({
+                  midnightMarket: r.market,
+                  blueMarketParams: new BlueMarketParams(r.blueMarketParams),
+                  user: r.owner,
+                  config,
+                  assets: r.units,
+                });
+                const callerBefore = await client.balanceOf({
+                  erc20: r.asset.address,
+                  owner: r.other,
+                });
+                // The roll limit measures its sender's own position, so a third-party caller opts out of limits.
+                const rolled = await r.send(r.other, { output: roll, limits: 'none' });
+                const incentive =
+                  (await client.balanceOf({ erc20: r.asset.address, owner: r.other })) -
+                  callerBefore;
+                expect(incentive).toBeGreaterThan(0n);
+                expect(incentive).toBeLessThanOrEqual(r.units / 100n);
+                const after = await r.snapshot(r.owner);
+                expect(after.positionData.debt).toBe(0n);
+                expect(after.positionData.collateral[0]).toBe(0n);
+                const borrows = rolled.receipts
+                  .at(-1)!
+                  .logs.filter(
+                    (log) =>
+                      isAddressEqual(log.address, r.blue) &&
+                      log.topics[0] ===
+                        toEventSelector(getAbiItem({ abi: blueAbi, name: 'Borrow' })),
+                  )
+                  .map(
+                    ({ data, topics }) =>
+                      decodeEventLog({
+                        abi: blueAbi,
+                        eventName: 'Borrow',
+                        data,
+                        topics: [topics[0]!, ...topics.slice(1)],
+                      }).args,
+                  );
+                expect(borrows).toHaveLength(1);
+                expect(isAddressEqual(borrows[0]!.onBehalf, r.owner)).toBe(true);
+                expect(borrows[0]!.assets).toBe(r.units + incentive);
+                const blue = await r.bluePosition();
+                expect(blue.collateral).toBe(r.collateralAssets);
+              },
+            );
+
+            test(
+              'setBlueFallbackRolling enabled then disabled removes the configuration',
+              {
+                tags,
+              },
+              async ({ client }) => {
+                const r = await prepareRolling(client, { chainId, asset });
+                const now = (await client.getBlock()).timestamp;
+                const config = {
+                  start: now,
+                  end: r.market.maturity,
+                  incentiveAtStart: 0n,
+                  incentiveAtEnd: parseUnits('0.01', 18),
+                  minRollableAssets: maxUint256,
+                };
+                await r.setBlueFallbackRolling(config, true);
+                expect(await r.isConfig(config)).toBe(true);
+                const disabled = await r.setBlueFallbackRolling(config, false);
+                expect(disabled.result.verification.limits).toMatchObject({
+                  effects: [{ type: 'midnightBlueFallbackRollingSetConfig', enabled: false }],
+                });
+                expect(await r.isConfig(config)).toBe(false);
+              },
+            );
+          }
 
           if (family === 'takes')
             test(

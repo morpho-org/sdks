@@ -454,6 +454,7 @@ const recordedLeverQuote = (deadline: bigint) =>
     slippage,
     deadline,
     apiKey: 'recorded',
+    unsafeSkipSignatureVerification: true, // the fixture response is unsigned
     fetch: recordedZeroExFetch(leverRoute.response),
   });
 
@@ -468,6 +469,7 @@ const recordedQuote = (response: RecordedZeroExRoute['response']) => (deadline: 
     slippage,
     deadline,
     apiKey: 'recorded',
+    unsafeSkipSignatureVerification: true, // the fixture response is unsigned
     fetch: recordedZeroExFetch(response),
   });
 
@@ -698,6 +700,7 @@ describe.sequential('MorphoBlue.lever round trip through 0x on Base and Ethereum
               slippage,
               deadline,
               apiKey: 'recorded',
+              unsafeSkipSignatureVerification: true, // the fixture response is unsigned
               fetch: recordedZeroExFetch(ethereumResponse),
             }),
         });
@@ -761,6 +764,7 @@ describe.sequential('MorphoBlue.lever round trip through 0x on Base and Ethereum
           slippage,
           deadline: leverageDeadline(leverageData),
           apiKey: 'recorded',
+          unsafeSkipSignatureVerification: true, // the fixture response is unsigned
           fetch: recordedZeroExFetch(userQuote),
         }),
         slippage,
@@ -864,6 +868,7 @@ describe.sequential('MorphoBlue.lever round trip through 0x on Base and Ethereum
           slippage,
           deadline: leverageDeadline(leverageData),
           apiKey: 'recorded',
+          unsafeSkipSignatureVerification: true, // the fixture response is unsigned
           fetch: recordedZeroExFetch(userQuote),
         }),
         slippage,
@@ -1628,6 +1633,7 @@ describe.sequential('MorphoBlue.lever round trip through 0x on Base and Ethereum
           slippage: aboveCeiling,
           deadline: (await anvilClient.getBlock()).timestamp + LEVERAGE_DEADLINE_WINDOW,
           apiKey: 'recorded',
+          unsafeSkipSignatureVerification: true, // the fixture response is unsigned
           fetch: recordedZeroExFetch(leverRoute.response, () => {
             requests++;
           }),

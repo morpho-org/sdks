@@ -25,6 +25,7 @@ import { midnightRules } from './midnight.js';
 import { midnightAdapterRules } from './midnightAdapter.js';
 import { midnightMakerRules } from './midnightMakers.js';
 import { midnightOfferRules } from './midnightOffers.js';
+import { midnightRollingRules } from './midnightRolling.js';
 import { vaultRules } from './vault.js';
 
 type Rule = (
@@ -39,6 +40,7 @@ const rules: Readonly<Partial<Record<string, Rule>>> = {
   ...midnightAdapterRules,
   ...midnightOfferRules,
   ...midnightMakerRules,
+  ...midnightRollingRules,
 } as Readonly<Partial<Record<string, Rule>>>;
 
 /**

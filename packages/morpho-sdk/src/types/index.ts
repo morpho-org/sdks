@@ -8,3 +8,4 @@ export * from './metadata.js';
 export * from './midnightPublicationError.js';
 export * from './sharedLiquidity.js';
 export * from './zeroEx.js';
+export * from './zeroExResponseSignatureError.js';

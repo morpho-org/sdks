@@ -2,6 +2,7 @@ import type { InputMarketParams as BlueMarketParams } from '@morpho-org/blue-sdk
 import type {
   AccrualPosition,
   Market,
+  MarketInput,
   MidnightFetchParams,
   PriceRatifierV1TreeCreateRequest,
   RateRatifierV1TreeCreateRequest,
@@ -18,6 +19,9 @@ import type {
 import type {
   ActionOutput,
   BaseAction,
+  BlueFallbackRollingConfig,
+  MidnightBlueFallbackRollingRollAction,
+  MidnightBlueFallbackRollingSetConfigAction,
   MidnightBuyTarget,
   MidnightCancelAndMakeAction,
   MidnightCollateralTransfer,
@@ -396,3 +400,44 @@ export interface GetPositionDataParams {
   /** Optional fetch controls. Pass an externally fetched block number to coordinate this snapshot with other reads. */
   readonly parameters?: MidnightFetchParams;
 }
+
+/** Parameters for `setBlueFallbackRolling`: one `BlueFallbackRolling.setConfig` call. */
+export interface SetBlueFallbackRollingParams {
+  /** Borrower whose configuration changes. Must send every requirement and the transaction. */
+  readonly accountAddress: Address;
+  /** Midnight market id (bytes32) the debt is rolled from. */
+  readonly midnightMarket: Hex;
+  /** Morpho Blue market id (bytes32) the debt is rolled into. */
+  readonly blueMarket: Hex;
+  /** Window, incentive ramp and minimum roll size, encoded as given. */
+  readonly config: BlueFallbackRollingConfig;
+  /** `true` registers the configuration, `false` removes it. */
+  readonly enabled: boolean;
+  /** Optional reference timestamp in Unix seconds, used for timestamped metadata. */
+  readonly now?: bigint;
+}
+
+/**
+ * Lazy `setBlueFallbackRolling` result. With `enabled = true`, `getRequirements()` returns the missing Midnight and Morpho Blue
+ * authorizations of `BlueFallbackRolling`; with `enabled = false` it returns none. `buildTx()` returns `setConfig`.
+ */
+export interface MidnightSetBlueFallbackRollingOutput extends MidnightActionOutput<MidnightBlueFallbackRollingSetConfigAction> {}
+
+/** Parameters for `roll`: one `BlueFallbackRolling.roll` call. */
+export interface RollParams {
+  /** Midnight market the debt is rolled from. */
+  readonly midnightMarket: MarketInput;
+  /** Morpho Blue market the debt is rolled into. */
+  readonly blueMarketParams: BlueMarketParams;
+  /** Borrower whose position is rolled. Anyone may send the roll. */
+  readonly user: Address;
+  /** Configuration `user` registered with `setBlueFallbackRolling`, repeated exactly. */
+  readonly config: BlueFallbackRollingConfig;
+  /** Midnight debt to roll, in loan-token base units. */
+  readonly assets: bigint;
+  /** Optional reference timestamp in Unix seconds, used for timestamped metadata. */
+  readonly now?: bigint;
+}
+
+/** Lazy `roll` result: no requirements, then `buildTx()`'s `roll`. */
+export interface MidnightRollOutput extends MidnightActionOutput<MidnightBlueFallbackRollingRollAction> {}

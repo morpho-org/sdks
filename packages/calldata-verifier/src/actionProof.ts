@@ -1,4 +1,4 @@
-import { p256 } from '@noble/curves/p256';
+import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
 import { sha256 } from 'viem';
 
 import type { ActionProofInput, CalldataCall } from './types.js';
@@ -6,11 +6,14 @@ import type { ActionProofInput, CalldataCall } from './types.js';
 import { ACTIONS_API_VERSION } from './actionsVersion.js';
 import { CalldataProofError } from './errors.js';
 
-const algorithm = 'ES256';
+const algorithm = 'ML-DSA-65';
+const signatureLength = 3309;
 const proofType = 'morpho-action-proof+jwt';
 const productionIssuer = 'https://api.morpho.org/v0/actions';
 const audience = 'morpho-actions-client';
-const jwkFields = ['kty', 'crv', 'x', 'y', 'alg', 'kid', 'key_ops', 'use'];
+const jwkFields = ['kty', 'alg', 'pub', 'kid', 'key_ops', 'use'];
+// A 1952-byte ML-DSA-65 public key as unpadded, canonical base64url.
+const publicKeyPattern = /^[A-Za-z0-9_-]{2602}[AEIMQUYcgkosw048]$/;
 const callFields = ['id', 'kind', 'to', 'data', 'value'] as const;
 const clockTolerance = 5;
 const maxTokenAge = 60;
@@ -59,24 +62,17 @@ function publicKey(jwks: unknown, kid: string): Uint8Array {
     keys.length !== 1 ||
     !isObject(key) ||
     Object.keys(key).some((field) => !jwkFields.includes(field)) ||
-    key.kty !== 'EC' ||
-    key.crv !== 'P-256' ||
-    typeof key.x !== 'string' ||
-    !/^[A-Za-z0-9_-]{43}$/.test(key.x) ||
-    typeof key.y !== 'string' ||
-    !/^[A-Za-z0-9_-]{43}$/.test(key.y) ||
-    (key.alg !== undefined && key.alg !== algorithm) ||
+    key.kty !== 'AKP' ||
+    key.alg !== algorithm ||
+    typeof key.pub !== 'string' ||
+    !publicKeyPattern.test(key.pub) ||
     (key.use !== undefined && key.use !== 'sig') ||
     (key.key_ops !== undefined &&
       (!Array.isArray(key.key_ops) || key.key_ops.length !== 1 || key.key_ops[0] !== 'verify'))
   ) {
     throw new CalldataProofError('proof.jwks');
   }
-  const point = new Uint8Array(65);
-  point[0] = 4;
-  point.set(decodeBase64url(key.x), 1);
-  point.set(decodeBase64url(key.y), 33);
-  return point;
+  return decodeBase64url(key.pub);
 }
 
 function verifyClaims(
@@ -152,13 +148,10 @@ function verifyExchange({
   }
   const signature = decodeBase64url(signaturePart);
   const message = new TextEncoder().encode(`${protectedPart}.${payloadPart}`);
+  // Pure ML-DSA-65 (FIPS 204) with an empty context over the JWS signing input.
   if (
-    signature.length !== 64 ||
-    !p256.verify(signature, message, publicKey(jwks, kid), {
-      format: 'compact',
-      lowS: false,
-      prehash: true,
-    })
+    signature.length !== signatureLength ||
+    !ml_dsa65.verify(signature, message, publicKey(jwks, kid))
   ) {
     throw new CalldataProofError('proof.signature');
   }

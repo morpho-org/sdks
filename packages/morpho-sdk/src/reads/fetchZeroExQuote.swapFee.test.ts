@@ -49,6 +49,7 @@ const leverRequest = {
   slippage: 10_000_000_000_000_000n,
   deadline: zeroExFixture.deadline,
   apiKey: 'test-key',
+  unsafeSkipSignatureVerification: true as const, // the fixture response is unsigned
   swapFeePct: onePercent,
   swapFeeRecipient: recipient,
 } as const;

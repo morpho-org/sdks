@@ -1,5 +1,26 @@
 # @morpho-org/morpho-sdk
 
+## 10.14.0
+
+### Minor Changes
+
+- Register the deployed `BlueFallbackRolling` periphery, which rolls a borrower's Midnight debt and single activated collateral into a Morpho Blue market. `morpho-ts` adds the `blueFallbackRolling` address and its creation block on every chain with a Midnight deployment: Ethereum, Base, Arbitrum, Optimism, Polygon, World Chain, Unichain, Katana, Monad, Stable, Tempo, Robinhood, Arc and Alpen. The addresses come from the morpho-org/deployments address book at commit `a2921f15b4b4d0241d7b5fd462cf99656af06a81`. Each deployment's creation code matches `BlueFallbackRolling` built from morpho-org/midnight commit `06de6396563b98cabd710cc5ad6da9a8138e4996`, and each points `MIDNIGHT()` and `BLUE()` at the chain's registered Midnight and Morpho Blue. `midnight-sdk` exports `blueFallbackRollingAbi`, whose `roll` market tuples reuse the shared `midnightMarketAbi` and `marketParamsAbi` components, and `morpho-sdk` re-exports it as `midnightBlueFallbackRollingAbi` from `/abis` and as `blueFallbackRollingAbi` from `/midnight/abis`.
+
+  Upgrade note: if you already pass `blueFallbackRolling` to `registerCustomAddresses` on one of these chains with a different address or block, the call now throws `RegistryValueAlreadyRegisteredError` and rejects all its entries. Remove those custom `blueFallbackRolling` entries before upgrading.
+
+- Add Midnight to Morpho Blue fallback rolling, mapped 1:1 to the `BlueFallbackRolling` contract. `client.morpho.midnight(chainId).setBlueFallbackRolling(...)` encodes `setConfig(user, midnightMarket, blueMarket, start, end, incentiveAtStart, incentiveAtEnd, minRollableAssets, enabled)` exactly as given; with `enabled: true`, `getRequirements()` returns the missing Midnight and Morpho Blue authorizations of `BlueFallbackRolling`. `client.morpho.midnight(chainId).roll(...)` encodes `roll(midnightMarket, blueMarketParams, user, start, end, incentiveAtStart, incentiveAtEnd, minRollableAssets, assets)` for any sender, with no requirements. Neither applies a default window or incentive or checks the position; simulate before sending. New low-level builders `midnightBlueFallbackRollingSetConfig` and `midnightBlueFallbackRollingRoll`, the helper `getMidnightRollBlueMarketParams`, which derives the Blue market that matches a Midnight collateral, the `midnightBlueFallbackRollingSetConfig` and `midnightBlueFallbackRollingRoll` action types, and the typed errors `InvalidBlueFallbackRollingConfigError` and `MidnightRollBlueMarketMismatchError`. The Midnight authorization helpers accept `blueFallbackRolling` as a target.
+
+  `BlueFallbackRolling` was audited by Blackthorn and Trust Security; the reports are in the morpho-org/midnight repository under `audits/`.
+
+- Add TransactionPlan preparers for Midnight to Morpho Blue fallback rolling. `prepareMidnightSetBlueFallbackRolling` plans `BlueFallbackRolling.setConfig` for the submitting account; when enabling, it reads the Midnight and Morpho Blue authorizations of `BlueFallbackRolling` and adds a `midnightBlueFallbackRollingAuthorization` and a `midnightBlueFallbackRollingMorphoAuthorization` step for each one that is missing. `prepareMidnightRoll` plans one `BlueFallbackRolling.roll` for any sender, with `user` defaulting to the sender. Both plans serialize, restore and build through the standard TransactionPlan functions; simulate against current state before sending.
+- `fetchZeroExQuote` now verifies 0x response signatures (RFC 9421, Ed25519) by default. It asks 0x to sign the response, checks the signature against the exact request before parsing it, and returns the verified bytes in `quote.signedResponse`. A response that fails a check throws a `ZeroExResponseSignatureError` subclass. The SDK trusts the keys 0x publishes, exported as `ZERO_EX_SIGNING_KEYS`; pass `trustedSigningKeys` to replace them, for example to add a key 0x announced before an SDK release ships it, or `unsafeSkipSignatureVerification: true` to accept unverified quotes. If you pass a custom `fetch`, keep the response's `Content-Type`, `Content-Digest`, `Signature-Input` and `Signature` headers and exact body bytes. `verifyZeroExResponseSignature` runs the same checks on a response you already hold, within 60 seconds of signing.
+
+### Patch Changes
+
+- Updated dependencies
+  - @morpho-org/morpho-ts@4.10.0
+  - @morpho-org/midnight-sdk@2.12.0
+
 ## 10.13.0
 
 ### Minor Changes
