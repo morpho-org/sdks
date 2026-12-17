@@ -1,5 +1,9 @@
 # @morpho-org/calldata-verifier-go
 
+## 0.12.0
+
+- Align the Go module version with `@morpho-org/calldata-verifier@0.12.0`. Both verifiers now use the same version number. Verification behavior is unchanged from Go `v0.10.0`.
+
 ## 0.10.0
 
 ### Minor Changes

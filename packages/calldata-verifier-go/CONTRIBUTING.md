@@ -137,8 +137,9 @@ as one source PR that:
 
 1. Sets `module` in `go.mod` to `github.com/morpho-org/sdks/packages/calldata-verifier-go/vN`,
    and updates that import path in `example_test.go`, `README.md` and `AGENTS.md`.
-2. Sets `version` in `package.json` to `N.0.0` and adds the `CHANGELOG.md`
-   entry by hand, with no changeset for this module.
+2. Sets both verifier package versions to `N.0.0`, regenerates the TypeScript
+   version constant, and adds their `CHANGELOG.md` entries by hand, with no
+   changeset for either verifier.
 
 Release detection compares versions, not changesets, so merging that PR
 releases `packages/calldata-verifier-go/vN.0.0` through step 3 above.
@@ -167,11 +168,8 @@ public sync watch keeps alerting:
 - Release a new Go version only for real parity drift: fix the drift, and the
   new version's run tags it.
 
-Go follows the matched TypeScript version for coordinated releases when that
-version is available as a new, higher Go tag: use `bun run changeset` to pick
-the bump that reaches it, unless it is a major version from 2 onward, which
-changes the module path and follows the one-PR procedure above. Go-only fixes bump the Go patch version without
-changing the TypeScript baseline. If versions have diverged, choose the next
-appropriate Go SemVer rather than reusing or moving a tag. Tags are immutable,
-and each Go release records its matched TypeScript version in `CHANGELOG.md`
-and the README version table.
+The Go and TypeScript verifiers release at the same version. Changesets puts
+them in a fixed group: a bump to either verifier bumps both, including for
+Go-only fixes. CI checks their package versions on source and Version PRs.
+Major versions from 2 onward follow the one-PR procedure above. Tags are
+immutable.

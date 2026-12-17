@@ -11,6 +11,7 @@ reachable from the response bodies the verifier parses.
 
 | Go version | Matching TypeScript verifier |
 | --- | --- |
+| `v0.12.0` onward | [`@morpho-org/calldata-verifier`](https://www.npmjs.com/package/@morpho-org/calldata-verifier) at the same version |
 | `v0.10.0` | The `@morpho-org/calldata-verifier` source of the commit that releases it |
 | `v0.9.0` | [`@morpho-org/calldata-verifier@0.9.0`](https://www.npmjs.com/package/@morpho-org/calldata-verifier/v/0.9.0) |
 

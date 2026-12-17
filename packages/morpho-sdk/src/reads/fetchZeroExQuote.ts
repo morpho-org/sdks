@@ -62,16 +62,17 @@ const ZERO_EX_API_VERSION = 'v2';
  * `Kipseli`, `Metric_V2` and `TideFi` update prices each block and their quotes can expire within seconds, before a
  * user can sign and submit the transaction. `validateZeroExQuote` refuses signed orders and short time bounds it can
  * read from calldata, but cannot detect expiry for venues that go stale without encoding a time bound.
+ * Hanji can return no liquidity on Base after the transaction has already interacted with Morpho Blue.
  *
  * @example
  * ```ts
  * import { ZERO_EX_LEVERAGE_EXCLUDED_SOURCES } from "@morpho-org/morpho-sdk";
  *
- * ZERO_EX_LEVERAGE_EXCLUDED_SOURCES; // "0x_RFQ,Bebop,Swaap_V2,Native_V2,Kipseli,Metric_V2,TideFi"
+ * ZERO_EX_LEVERAGE_EXCLUDED_SOURCES; // "0x_RFQ,Bebop,Swaap_V2,Native_V2,Kipseli,Metric_V2,TideFi,Hanji"
  * ```
  */
 export const ZERO_EX_LEVERAGE_EXCLUDED_SOURCES =
-  '0x_RFQ,Bebop,Swaap_V2,Native_V2,Kipseli,Metric_V2,TideFi';
+  '0x_RFQ,Bebop,Swaap_V2,Native_V2,Kipseli,Metric_V2,TideFi,Hanji';
 
 type JsonObject = Readonly<Record<string, unknown>>;
 
@@ -389,9 +390,8 @@ type ZeroExQuoteRequest = {
  * repay, for kind `deleverExactOutput`), and the caller's
  * slippage passed to 0x (rounded down to 0x's parts-per-million) as the tolerance 0x should quote with: a nonzero
  * slippage below one part per million (under 1e12, WAD-scaled) is sent as `slippagePpm` 0 without an error, so 0x
- * quotes it with no tolerance. It always sends {@link ZERO_EX_LEVERAGE_EXCLUDED_SOURCES} as `excludedSources`, the
- * listed RFQ and other short-lived sources, including propAMMs whose quotes can expire within seconds. It sends
- * `deadline`, which 0x writes as the deadline of the permit its
+ * quotes it with no tolerance. It always sends {@link ZERO_EX_LEVERAGE_EXCLUDED_SOURCES} as `excludedSources`, excluding
+ * short-lived sources and Hanji. It sends `deadline`, which 0x writes as the deadline of the permit its
  * Settler actions pull the sell token with, instead of its default of the quote block's timestamp plus 300 seconds,
  * and as the router deadlines of its AMM calls. Neither request parameter is
  * the guarantee on its own: `validateZeroExQuote` refuses a quote whose Settler actions fill a signed order or show a
