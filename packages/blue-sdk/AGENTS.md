@@ -1,9 +1,6 @@
 # blue-sdk Conventions
 
 - Keep this package framework-agnostic: do not use viem clients, transports, or RPC in `src`. Pure viem utilities and types are allowed (e.g. `decodeAbiParameters`, `formatEther`, `formatUnits`, `isAddressEqual`, `parseEther`, and `zeroAddress`). Vault V2 cap-id ABI encoding and hashing are implemented only in `VaultV2Utils`; other modules must use its helpers rather than import viem encoders for cap ids.
-- Model protocol state as `I*` interfaces plus classes, e.g. `interface IMarket` and `class Market`.
-- Constructors accept plain inputs and normalize nested classes, e.g. `new MarketParams(params)`.
-- Use getters for derived state, e.g. `get utilization()`, and methods for parameterized math.
 - Keep all protocol amounts as `bigint`; accept `BigIntish` only at API edges.
 - Address registries are immutable and additive; custom addresses must not override existing values.
 - Use `MathLib` rounding helpers; spell rounding as `"Up"` or `"Down"`.
@@ -20,6 +17,5 @@
 ## Continuous Improvement
 
 - Keep this package small, deterministic, dependency-light, and framework-free.
-- Existing code may predate current conventions; do not widen divergence when touching it.
 - Prefer deleting unclear helpers, dependencies, exports, or duplicated logic before adding abstractions.
 - If a convention cannot yet be met, record the exception in [docs/EXCEPTIONS.md](../../docs/EXCEPTIONS.md), point to it from this file, and make the touched surface closer to the target design.

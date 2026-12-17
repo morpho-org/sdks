@@ -3,6 +3,7 @@ import type { Address, Client } from 'viem';
 
 import { deepFreeze, getChainAddress, Time } from '@morpho-org/morpho-ts';
 
+import type { MidnightPlanPermissions, PlanResolution } from '../resolution.js';
 import type { Action, TransactionPlan } from '../types.js';
 
 import { midnightRedeem, parseMidnightRedeemPreparation } from '../../actions/midnight/redeem.js';
@@ -114,10 +115,42 @@ export async function prepareMidnightRedeem(
   client: Client,
   params: MidnightRedeemPlanParams,
 ): Promise<TransactionPlan> {
+  const { account, chainId } = params;
+  const { intent, action } = resolveMidnightRedeemPlan(params, params.now ?? Time.timestamp());
+  const chainCheck = createChainCheck(client, chainId);
+  await chainCheck();
+  // A code-less core would accept the withdrawal as a silent no-op.
+  await assertRegistryTargetsHaveCode(
+    client,
+    chainId,
+    [{ role: 'midnight', address: getChainAddress(chainId, 'midnight') }],
+    chainCheck,
+  );
+  return deepFreeze({
+    version: 2,
+    account,
+    chainId,
+    expiresAt: intent.expiresAt,
+    ...(intent.calldataOrigin && { calldataOrigin: intent.calldataOrigin }),
+    steps: [{ id: 'midnightRedeem', label: 'Redeem Midnight credit', action }],
+    signatureRequests: [],
+  });
+}
+
+/**
+ * @internal The pure part of {@link prepareMidnightRedeem}: the intent and the redemption step's
+ * action, with no RPC read and no clock. It needs no permission.
+ * @param params - The params passed to `prepareMidnightRedeem`.
+ * @param now - The reference time in Unix seconds.
+ * @returns The plan resolution of the redemption.
+ */
+export function resolveMidnightRedeemPlan(
+  params: MidnightRedeemPlanParams,
+  now: bigint,
+): PlanResolution<'midnightRedeem'> & { readonly midnight: MidnightPlanPermissions } {
   const { account, chainId, positionData } = params;
-  const now = params.now ?? Time.timestamp();
   validateReferenceTime(now);
-  const { expiresAt, calldataOrigin } = resolveIntent(
+  const intent = resolveIntent(
     {
       account,
       chainId,
@@ -137,39 +170,20 @@ export async function prepareMidnightRedeem(
     receiver: params.receiver,
     now,
   });
-  const chainCheck = createChainCheck(client, chainId);
-  await chainCheck();
-  // A code-less core would accept the withdrawal as a silent no-op.
-  await assertRegistryTargetsHaveCode(
-    client,
-    chainId,
-    [{ role: 'midnight', address: getChainAddress(chainId, 'midnight') }],
-    chainCheck,
-  );
-  return deepFreeze({
-    version: 2,
-    account,
-    chainId,
-    expiresAt,
-    ...(calldataOrigin && { calldataOrigin }),
-    steps: [
-      {
-        id: 'midnightRedeem',
-        label: 'Redeem Midnight credit',
-        action: {
-          type: 'midnightRedeem',
-          inputs: {
-            account,
-            chainId,
-            market: parsed.market.struct,
-            units: parsed.units,
-            receiver: parsed.receiver,
-          },
-        },
+  return {
+    intent,
+    action: {
+      type: 'midnightRedeem',
+      inputs: {
+        account,
+        chainId,
+        market: parsed.market.struct,
+        units: parsed.units,
+        receiver: parsed.receiver,
       },
-    ],
-    signatureRequests: [],
-  });
+    },
+    midnight: { tokenPulls: [] },
+  };
 }
 
 /** @internal Encodes the stored direct withdrawal without retaining the snapshot. */

@@ -11,11 +11,13 @@ import type {
   VaultV2BlueReallocation,
 } from '../../types/index.js';
 import type { IntentParams } from '../intent.js';
+import type { PlanResolution } from '../resolution.js';
 import type { Action, SignatureRequest, TransactionPlan } from '../types.js';
 
 import { parseBlueAllocations, parseBlueBundlesV1Common } from '../../actions/blue/common.js';
 import { blueRefinance } from '../../actions/blue/refinance.js';
 import {
+  quoteBlueRefinanceShares,
   validateBlueRefinanceQuote,
   validateBlueRefinanceSource,
 } from '../../actions/blue/refinanceValidation.js';
@@ -23,7 +25,13 @@ import { parseBlueMarket } from '../../helpers/parse.js';
 import { freezePlan, planHeader } from '../assemble.js';
 import { IncompleteTransactionPlanError, InvalidTransactionPlanError } from '../error.js';
 import { getPlanObject, validatePlanField, validatePlanFields } from '../validation.js';
-import { type BlueMarketSnapshot, type BluePositionSnapshot, prepareBlue } from './prepare.js';
+import {
+  type BlueMarketSnapshot,
+  type BluePositionSnapshot,
+  getBluePermissions,
+  prepareBlueRequirements,
+  resolveBlueIntent,
+} from './prepare.js';
 import { validateBlueRefinanceDestination } from './refinanceValidation.js';
 import { BUNDLES_COMMON_FIELDS, signatureRoles } from './stored.js';
 
@@ -121,97 +129,23 @@ export async function prepareBlueRefinance(
   client: Client,
   params: BlueRefinancePlanParams,
 ): Promise<TransactionPlan> {
-  const { account, chainId, source, destination } = params;
-  const { maxPenalty } = params;
+  const { account, chainId } = params;
   const now = params.now ?? Time.timestamp();
-  const sourceMarketParams = structuredClone(source.marketData.market.params);
-  const destinationMarketParams = structuredClone(destination.marketData.market.params);
-  const reallocations = structuredClone(params.reallocations ?? []);
   const id = 'blueRefinance';
-  let maxLtv = 0n;
-  const { intent, steps, signatureRequests, morphoAuthorizationRequestId } = await prepareBlue(
-    {
-      client,
-      params: {
-        ...params,
-        marketId: source.marketId,
-        marketData: source.marketData,
-        positionData: source.positionData,
-        now,
-      },
-    },
-    ({ deadline, referralFeePct, referralFeeRecipient }) => {
-      // Reject malformed market tuples before quoting or resolving authorization.
-      validatePlanMarketParams(sourceMarketParams, '$.source.marketData.market.params');
-      validatePlanMarketParams(destinationMarketParams, '$.destination.marketData.market.params');
-      // Validate destination identity and fee before using them to quote migration health.
-      validateBlueRefinanceDestination({
-        chainId,
-        account,
-        marketId: destination.marketId,
-        marketData: destination.marketData,
-        positionData: destination.positionData,
-      });
-      if (referralFeeRecipient !== undefined) {
-        validatePlanField(referralFeeRecipient, {
-          path: '$.referralFee.recipient',
-          type: 'address',
-        });
-      }
-      parseBlueBundlesV1Common({
-        chainId,
-        userAddress: account,
-        deadline,
-        referralFeePct,
-        referralFeeRecipient,
-      });
-      // Check that the source debt can move into this destination market.
-      validateBlueRefinanceSource({
-        sourceMarketParams,
-        destinationMarketParams,
-        borrowShares: source.positionData.position.borrowShares,
-      });
-      // The quote only gates preparation; the contract migrates the actual live position.
-      const { penaltyAssets } = parseBlueAllocations(reallocations, {
-        marketParams: parseBlueMarket(destinationMarketParams),
-        maxPenalty,
-      });
-      for (const [index, reallocation] of reallocations.entries()) {
-        validatePlanReallocationShape(reallocation, `$.reallocations[${index}]`);
-      }
-      maxLtv = validateBlueRefinanceQuote({
-        destinationMarketParams,
-        sourcePosition: source.positionData.position,
-        destinationPosition: destination.positionData.position,
-        penaltyAssets,
-        referralFeePct,
-        now,
-        deadline,
-      });
-      return { id, needsAuthorization: true };
-    },
+  const resolution = resolveBlueRefinancePlan(params, now);
+  const { intent, action } = resolution;
+  const { steps, signatureRequests, morphoAuthorizationRequestId } = await prepareBlueRequirements(
+    { client, chainId, account, now, id },
+    resolution,
   );
-
   const request = signatureRequests.find(
     (candidate) =>
       candidate.kind === 'morphoAuthorization' && candidate.id === morphoAuthorizationRequestId,
   );
-  const common = parseBlueBundlesV1Common({
-    chainId,
-    userAddress: account,
-    ...intent,
-  });
-  const action: RefinanceAction = {
+  const refinance: RefinanceAction = {
     type: 'blueRefinance',
     inputs: {
-      chainId,
-      account,
-      sourceMarketParams,
-      destinationMarketParams,
-      maxLtv,
-      ...common,
-      reallocations,
-      ...(maxPenalty !== undefined && { maxPenalty }),
+      ...action.inputs,
       ...(request && { authorizationNonce: request.args.nonce }),
     },
     signatureRequestIds: signatureRoles({
@@ -221,11 +155,108 @@ export async function prepareBlueRefinance(
   return freezePlan(
     {
       ...planHeader({ chainId, account }, intent),
-      steps: [...steps, { id, label: 'Refinance Blue borrow position', action }],
+      steps: [...steps, { id, label: 'Refinance Blue borrow position', action: refinance }],
       signatureRequests,
     } satisfies TransactionPlan,
     { detach: true },
   );
+}
+
+/**
+ * @internal The pure part of {@link prepareBlueRefinance}: validates the snapshots, reallocations
+ * and deadline-projected destination health, and returns the migration action, the BlueBundlesV1
+ * authorization it needs, and the borrow shares the snapshots quote: the source shares it burns
+ * and a cap on the destination shares it mints.
+ */
+export function resolveBlueRefinancePlan(
+  params: BlueRefinancePlanParams,
+  now: bigint,
+): PlanResolution<'blueRefinance'> {
+  const { account, chainId, source, destination, maxPenalty } = params;
+  const sourceMarketParams = structuredClone(source.marketData.market.params);
+  const destinationMarketParams = structuredClone(destination.marketData.market.params);
+  const reallocations = structuredClone(params.reallocations ?? []);
+  const intent = resolveBlueIntent(
+    {
+      ...params,
+      marketId: source.marketId,
+      marketData: source.marketData,
+      positionData: source.positionData,
+      now,
+    },
+    now,
+  );
+  const { deadline, referralFeePct, referralFeeRecipient } = intent;
+  // Reject malformed market tuples before quoting or resolving authorization.
+  validatePlanMarketParams(sourceMarketParams, '$.source.marketData.market.params');
+  validatePlanMarketParams(destinationMarketParams, '$.destination.marketData.market.params');
+  // Validate destination identity and fee before using them to quote migration health.
+  validateBlueRefinanceDestination({
+    chainId,
+    account,
+    marketId: destination.marketId,
+    marketData: destination.marketData,
+    positionData: destination.positionData,
+  });
+  if (referralFeeRecipient !== undefined) {
+    validatePlanField(referralFeeRecipient, {
+      path: '$.referralFee.recipient',
+      type: 'address',
+    });
+  }
+  parseBlueBundlesV1Common({
+    chainId,
+    userAddress: account,
+    deadline,
+    referralFeePct,
+    referralFeeRecipient,
+  });
+  // Check that the source debt can move into this destination market.
+  validateBlueRefinanceSource({
+    sourceMarketParams,
+    destinationMarketParams,
+    borrowShares: source.positionData.position.borrowShares,
+  });
+  // The quote only gates preparation; the contract migrates the actual live position.
+  const { penaltyAssets } = parseBlueAllocations(reallocations, {
+    marketParams: parseBlueMarket(destinationMarketParams),
+    maxPenalty,
+  });
+  for (const [index, reallocation] of reallocations.entries()) {
+    validatePlanReallocationShape(reallocation, `$.reallocations[${index}]`);
+  }
+  const positions = {
+    sourcePosition: source.positionData.position,
+    destinationPosition: destination.positionData.position,
+    penaltyAssets,
+    referralFeePct,
+    now,
+    deadline,
+  };
+  const maxLtv = validateBlueRefinanceQuote({ destinationMarketParams, ...positions });
+  const common = parseBlueBundlesV1Common({
+    chainId,
+    userAddress: account,
+    ...intent,
+  });
+  return {
+    intent,
+    action: {
+      type: 'blueRefinance',
+      inputs: {
+        chainId,
+        account,
+        sourceMarketParams,
+        destinationMarketParams,
+        maxLtv,
+        ...common,
+        reallocations,
+        ...(maxPenalty !== undefined && { maxPenalty }),
+      },
+    },
+    ...getBluePermissions(chainId, { needsAuthorization: true }),
+    quote: quoteBlueRefinanceShares(positions),
+  };
 }
 
 function validatePlanMarketParams(value: unknown, path: string): void {

@@ -50,7 +50,7 @@ import type {
   SupplyBlueMakeLendParams,
   SupplyCollateralMakeBorrowParams,
   TakeRepayWithdrawCollateralParams,
-} from './types.js';
+} from '../../types/midnightParams.js';
 
 import {
   midnightApiTake as fixtureApiTake,

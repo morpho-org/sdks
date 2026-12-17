@@ -11,7 +11,7 @@ import {
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { isPathInside } from './paths.ts';
+import { isGoModulePackage, isPathInside } from './paths.ts';
 
 const DEFAULT_REPOSITORY_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -60,7 +60,8 @@ export function getPackageVersionSource(options: { cwd?: string; manifestPath: s
 }
 
 /**
- * Writes version sources for every workspace package, including private ones.
+ * Writes version sources for every TypeScript workspace package, including private
+ * ones. Go module packages are skipped.
  *
  * @param options Generation options.
  * @returns Repository-relative generated source paths.
@@ -73,6 +74,8 @@ export function generatePackageVersions(options: { cwd?: string } = {}): string[
   }).sort((a, b) => a.name.localeCompare(b.name))) {
     const manifestPath = `packages/${entry.name}/package.json`;
     if (!entry.isDirectory() || !existsSync(resolve(basePath, manifestPath))) continue;
+    // A Go module's version is its release tag, not a generated TypeScript source.
+    if (isGoModulePackage(resolve(basePath, 'packages', entry.name))) continue;
     const source = getPackageVersionSource({ cwd: basePath, manifestPath });
     const sourceRelativePath = `packages/${entry.name}/src/version.ts`;
     const sourcePath = resolve(basePath, sourceRelativePath);

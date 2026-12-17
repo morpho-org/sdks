@@ -13,13 +13,27 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
 
 import {
+  channelPrereleases,
+  checkGoModules,
+  currentGoReleases,
+  findVersionHeading,
+  goReleaseCommit,
+  goReleaseErrors,
+  goReleaseTag,
+  goTagTargets,
   isPrerelease,
+  listGoModules,
   listPublicPackages,
+  missingGoTagMessage,
+  missingGoTags,
   packPackage,
   publicIdentity,
   publishManifest,
+  readGoReleaseView,
   releaseCommit,
+  releasesGoModule,
   releaseTag,
+  selectGoReleaseModules,
   tarballName,
 } from './pack.ts';
 
@@ -266,6 +280,14 @@ describe('packPackage', () => {
   });
 });
 
+describe('goReleaseTag', () => {
+  test('prefixes the version with the module directory', () => {
+    expect(goReleaseTag({ dir: 'packages/a-go', name: '@x/a-go', version: '0.9.0' })).toBe(
+      'packages/a-go/v0.9.0',
+    );
+  });
+});
+
 describe('releaseTag', () => {
   test('joins the name and version with -v', () => {
     expect(releaseTag({ name: '@x/a', version: '1.2.3' })).toBe('@x/a-v1.2.3');
@@ -478,6 +500,412 @@ describe('releaseCommit', () => {
   });
 });
 
+function goRepoWith(modules: Record<string, { manifest: object; goMod: string }>): string {
+  const root = repoWith(
+    Object.fromEntries(Object.entries(modules).map(([dir, { manifest }]) => [dir, manifest])),
+  );
+  for (const [dir, { goMod }] of Object.entries(modules)) {
+    writeFileSync(join(root, 'packages', dir, 'go.mod'), goMod);
+  }
+  return root;
+}
+
+const goModule = (
+  dir: string,
+  version: string,
+  modulePath = `github.com/morpho-org/sdks/packages/${dir}`,
+) => ({
+  manifest: { name: `@x/${dir}`, version, private: true },
+  goMod: `module ${modulePath}\n\ngo 1.25.1\n`,
+});
+
+describe('findVersionHeading', () => {
+  test('default: finds the heading of the exact version', () => {
+    expect(findVersionHeading('# a\n\n## 1.0.0\n', '1.0.0')?.index).toBe(5);
+  });
+
+  test.each([
+    ['a prerelease of the version', '## 1.0.0-next.0\n'],
+    ['a version the dots would match as wildcards', '## 1x0x0\n'],
+    ['a level-3 heading', '### 1.0.0\n'],
+  ])('behavior: ignores %s', (_, changelog) => {
+    expect(findVersionHeading(changelog, '1.0.0')).toBeNull();
+  });
+});
+
+describe('checkGoModules', () => {
+  const withChangelog = (changelog?: string) => {
+    const root = goRepoWith({ 'a-go': goModule('a-go', '0.10.0') });
+    if (changelog !== undefined) {
+      writeFileSync(join(root, 'packages/a-go/CHANGELOG.md'), changelog);
+    }
+    return root;
+  };
+
+  test('default: passes when the CHANGELOG has a heading for the current version', () => {
+    const root = withChangelog('# a-go\n\n## 0.10.0\n\n- Change.\n\n## 0.9.0\n');
+    expect(checkGoModules(root).map(goReleaseTag)).toEqual(['packages/a-go/v0.10.0']);
+  });
+
+  test('behavior: the shipped calldata-verifier-go module passes', () => {
+    expect(checkGoModules(new URL('../../', import.meta.url).pathname)).toHaveLength(1);
+  });
+
+  test.each([
+    ['only an older version', '# a-go\n\n## 0.9.0\n'],
+    ['a longer version that starts the same', '# a-go\n\n## 0.10.0-next.0\n'],
+    ['no CHANGELOG.md', undefined],
+  ])('error: a CHANGELOG with %s', (_, changelog) => {
+    expect(() => checkGoModules(withChangelog(changelog))).toThrow(
+      '"packages/a-go/CHANGELOG.md" has no "## 0.10.0" heading',
+    );
+  });
+
+  test('error: fails as listGoModules does before reading the CHANGELOG', () => {
+    const root = goRepoWith({ 'a-go': goModule('a-go', '0.10.0-rc.lock') });
+    expect(() => checkGoModules(root)).toThrow('which Git rejects');
+  });
+});
+
+describe('listGoModules', () => {
+  test('default', () => {
+    const root = goRepoWith({ 'a-go': goModule('a-go', '0.9.0') });
+    mkdirSync(join(root, 'packages', 'b'));
+    writeFileSync(join(root, 'packages', 'b', 'package.json'), '{"name":"b","version":"1.0.0"}');
+    expect(listGoModules(root)).toEqual([
+      { dir: 'packages/a-go', name: '@x/a-go', version: '0.9.0' },
+    ]);
+    expect(listPublicPackages(root)).toEqual([{ dir: 'packages/b', name: 'b', version: '1.0.0' }]);
+  });
+
+  test('behavior: lists the shipped calldata-verifier-go module', () => {
+    expect(listGoModules(new URL('../../', import.meta.url).pathname)).toEqual([
+      expect.objectContaining({
+        dir: 'packages/calldata-verifier-go',
+        name: '@morpho-org/calldata-verifier-go',
+      }),
+    ]);
+  });
+
+  test('behavior: accepts prereleases and a /vN path from major version 2', () => {
+    const root = goRepoWith({
+      'a-go': goModule('a-go', '1.0.0-next.0'),
+      'b-go': goModule('b-go', '2.1.0', 'github.com/morpho-org/sdks/packages/b-go/v2'),
+    });
+    expect(listGoModules(root).map(goReleaseTag)).toEqual([
+      'packages/a-go/v1.0.0-next.0',
+      'packages/b-go/v2.1.0',
+    ]);
+  });
+
+  test('error: a module path the public repository does not serve', () => {
+    const root = goRepoWith({
+      'a-go': goModule('a-go', '0.9.0', 'github.com/example/a-go'),
+    });
+    expect(() => listGoModules(root)).toThrow(
+      '"packages/a-go/go.mod" declares module "github.com/example/a-go", expected "github.com/morpho-org/sdks/packages/a-go".',
+    );
+  });
+
+  test('error: a major version 2 module without its /v2 suffix', () => {
+    const root = goRepoWith({ 'a-go': goModule('a-go', '2.0.0') });
+    expect(() => listGoModules(root)).toThrow(
+      'expected "github.com/morpho-org/sdks/packages/a-go/v2"',
+    );
+  });
+
+  test('error: a public manifest', () => {
+    const root = goRepoWith({
+      'a-go': { ...goModule('a-go', '0.9.0'), manifest: { name: '@x/a-go', version: '0.9.0' } },
+    });
+    expect(() => listGoModules(root)).toThrow('must be private');
+    expect(() => listPublicPackages(root)).toThrow(
+      '"packages/a-go/package.json" must be private: a Go module is never published to npm.',
+    );
+  });
+
+  test.each(['0.9.0+build.1', '0.09.0', '01.0.0', '1.0.0-01', '1.0'])(
+    'error: a version Go cannot tag (%s)',
+    (version) => {
+      const root = goRepoWith({ 'a-go': goModule('a-go', version) });
+      expect(() => listGoModules(root)).toThrow('must be canonical x.y.z or x.y.z-<prerelease>');
+    },
+  );
+
+  test('error: a directory the release workflow rejects in a tag (packages/Calldata)', () => {
+    const root = goRepoWith({
+      Calldata: goModule('Calldata', '0.9.0'),
+    });
+    expect(() => listGoModules(root)).toThrow(
+      '"packages/Calldata" must match /^[a-z0-9-]+$/ (lowercase letters, digits and hyphens)',
+    );
+  });
+
+  test('error: a version whose Go tag Git rejects (0.10.0-rc.lock)', () => {
+    const root = goRepoWith({ 'a-go': goModule('a-go', '0.10.0-rc.lock') });
+    expect(() => listGoModules(root)).toThrow(
+      'gives the Go module tag "packages/a-go/v0.10.0-rc.lock", which Git rejects',
+    );
+  });
+});
+
+describe('selectGoReleaseModules', () => {
+  const stable = { dir: 'packages/a-go', name: '@x/a-go', version: '0.9.0' };
+  const prerelease = { dir: 'packages/b-go', name: '@x/b-go', version: '1.0.0-next.0' };
+
+  test('default: main tags every stable module', () => {
+    expect(selectGoReleaseModules([stable], false)).toEqual([stable]);
+  });
+
+  test('behavior: only next tags prereleases', () => {
+    expect(selectGoReleaseModules([stable, prerelease], true)).toEqual([prerelease]);
+  });
+
+  test('error: a prerelease on main', () => {
+    expect(() => selectGoReleaseModules([stable, prerelease], false)).toThrow(
+      'packages/b-go is at prerelease version 1.0.0-next.0, which only next tags.',
+    );
+  });
+});
+
+describe('goReleaseCommit', () => {
+  const goAt = (version: string, dir = 'a') => ({ dir: `packages/${dir}`, name: 'a', version });
+
+  test('default', () => {
+    const { root, commit } = historyRepo();
+    commit('0.2.0', { private: true });
+    const release = commit('0.9.0', { private: true });
+    commit('0.9.0', { private: true, extra: 'edited later' });
+    expect(goReleaseCommit(root, goAt('0.9.0'))).toBe(release);
+    expect(() => goReleaseCommit(root, goAt('1.0.0'))).toThrow('No commit sets a to 1.0.0.');
+  });
+
+  test('behavior: a version set before go.mod was added is tagged where go.mod was added', () => {
+    const { root, commit } = historyRepo();
+    commit('0.9.0', { private: true, goMod: false });
+    commit('0.9.0', { private: true, goMod: false, extra: 'edit' });
+    const added = commit('0.9.0', { private: true, extra: 'add go.mod' });
+    commit('0.9.0', { private: true, extra: 'later' });
+    expect(goReleaseCommit(root, goAt('0.9.0'))).toBe(added);
+  });
+
+  test('behavior: a module moved to another directory is tagged where it moved', () => {
+    const { root, git, commit } = historyRepo();
+    commit('0.9.0', { private: true });
+    git('mv', 'packages/a', 'packages/b');
+    git(...COMMITTER, 'commit', '-qm', 'move');
+    const moved = git('rev-parse', 'HEAD');
+    expect(goReleaseCommit(root, goAt('0.9.0', 'b'))).toBe(moved);
+  });
+});
+
+describe('currentGoReleases', () => {
+  const goAt = (version: string) => ({ dir: 'packages/a', name: 'a', version });
+
+  test('default: lists the module HEAD releases', () => {
+    const { root, commit } = historyRepo();
+    commit('0.2.0', { private: true });
+    const release = commit('0.9.0', { private: true });
+    expect(currentGoReleases(root, [goAt('0.9.0')])).toEqual([
+      { tag: 'packages/a/v0.9.0', commit: release },
+    ]);
+  });
+
+  test('behavior: a later commit never tags an earlier version', () => {
+    const { root, commit } = historyRepo();
+    commit('0.9.0', { private: true });
+    commit('0.9.0', { private: true, extra: 'edited later' });
+    expect(currentGoReleases(root, [goAt('0.9.0')])).toEqual([]);
+  });
+});
+
+describe('channelPrereleases', () => {
+  test('default: latest tags stable versions and next prereleases', () => {
+    expect(channelPrereleases('latest')).toBe(false);
+    expect(channelPrereleases('next')).toBe(true);
+  });
+
+  test.each([undefined, '', 'main'])('error: channel %j', (channel) => {
+    expect(() => channelPrereleases(channel)).toThrow('--channel must be "latest" or "next"');
+  });
+});
+
+describe('releasesGoModule', () => {
+  test('default: the commit that sets a Go module version releases it', () => {
+    const { root, commit } = historyRepo();
+    commit('0.2.0', { private: true });
+    commit('0.9.0', { private: true });
+    expect(releasesGoModule(root, false)).toBe(true);
+  });
+
+  test('behavior: a later commit at the same version releases no Go module', () => {
+    const { root, commit } = historyRepo();
+    commit('0.9.0', { private: true });
+    commit('0.9.0', { private: true, extra: 'npm-only release' });
+    expect(releasesGoModule(root, false)).toBe(false);
+  });
+
+  test('behavior: next releases only a prerelease Go version', () => {
+    const { root, commit } = historyRepo();
+    commit('0.9.0', { private: true });
+    expect(releasesGoModule(root, true)).toBe(false);
+    commit('1.0.0-next.0', { private: true });
+    expect(releasesGoModule(root, true)).toBe(true);
+  });
+
+  test('error: a prerelease Go version on main', () => {
+    const { root, commit } = historyRepo();
+    commit('1.0.0-next.0', { private: true });
+    expect(() => releasesGoModule(root, false)).toThrow('which only next tags');
+  });
+});
+
+describe('missingGoTags', () => {
+  const root = () =>
+    goRepoWith({
+      'a-go': goModule('a-go', '0.10.0'),
+      'b-go': goModule('b-go', '1.0.0-next.0'),
+    });
+  const line = (tag: string) => `${'a'.repeat(40)}\trefs/tags/${tag}\n`;
+
+  test('default: nothing is missing when every current Go version is tagged', () => {
+    const remote = line('packages/a-go/v0.10.0') + line('@x/a-v1.0.0');
+    const stable = goRepoWith({ 'a-go': goModule('a-go', '0.10.0') });
+    expect(missingGoTags({ root: stable, prereleases: false, lsRemote: () => remote })).toEqual([]);
+  });
+
+  test('behavior: lists a current Go version whose tag is missing', () => {
+    const remote = line('packages/b-go/v1.0.0-next.0') + line('packages/a-go/v0.10.0-next.0');
+    expect(missingGoTags({ root: root(), prereleases: true, lsRemote: () => remote })).toEqual([]);
+    const stable = goRepoWith({ 'a-go': goModule('a-go', '0.10.0') });
+    expect(missingGoTags({ root: stable, prereleases: false, lsRemote: () => remote })).toEqual([
+      'packages/a-go/v0.10.0',
+    ]);
+  });
+
+  test('behavior: no Go module to tag needs no lookup', () => {
+    const stable = goRepoWith({ 'a-go': goModule('a-go', '0.10.0') });
+    const lsRemote = () => {
+      throw new Error('unexpected lookup');
+    };
+    expect(missingGoTags({ root: stable, prereleases: true, lsRemote })).toEqual([]);
+  });
+
+  test('error: fails closed when the remote lookup fails', () => {
+    const lsRemote = () => {
+      throw new Error('could not read from remote repository');
+    };
+    expect(() => missingGoTags({ root: root(), prereleases: true, lsRemote })).toThrow(
+      'could not read from remote repository',
+    );
+  });
+
+  test('error: fails closed on output it cannot read', () => {
+    expect(() =>
+      missingGoTags({ root: root(), prereleases: true, lsRemote: () => 'fatal: no remote\n' }),
+    ).toThrow('Unexpected git ls-remote line: "fatal: no remote".');
+  });
+
+  test('error: fails closed when the module listing fails', () => {
+    const bad = goRepoWith({ 'a-go': goModule('a-go', '0.10.0-rc.lock') });
+    expect(() => missingGoTags({ root: bad, prereleases: true, lsRemote: () => '' })).toThrow(
+      'which Git rejects',
+    );
+  });
+
+  test('behavior: the annotation names the tag and how to recover', () => {
+    expect(missingGoTagMessage('packages/a-go/v0.10.0')).toBe(
+      'Go module tag packages/a-go/v0.10.0 is missing. If the run of the commit that set this version failed transiently, re-run its failed jobs; if its TypeScript parity replay failed, fix the drift and release a new Go version.',
+    );
+  });
+});
+
+describe('readGoReleaseView', () => {
+  test.each([
+    ['false\n', 'published'],
+    ['true\n', 'draft'],
+  ])('default: isDraft %j is %s', (stdout, state) => {
+    expect(readGoReleaseView({ status: 0, stdout, stderr: '' })).toBe(state);
+  });
+
+  test('behavior: a clean "release not found" is missing', () => {
+    expect(readGoReleaseView({ status: 1, stdout: '', stderr: 'release not found\n' })).toBe(
+      'missing',
+    );
+  });
+
+  test.each([
+    [{ status: 1, stdout: '', stderr: 'HTTP 403: Resource not accessible by integration' }],
+    [{ status: 1, stdout: '', stderr: 'error connecting to api.github.com' }],
+    [{ status: 0, stdout: '', stderr: '' }],
+    [{ status: null, stdout: '', stderr: '' }],
+  ])('error: fails closed on %j', (result) => {
+    expect(() => readGoReleaseView(result)).toThrow('GitHub Release lookup failed');
+  });
+});
+
+describe('goReleaseErrors', () => {
+  const root = () => goRepoWith({ 'a-go': goModule('a-go', '0.10.0') });
+  const tagged = () => `${'a'.repeat(40)}\trefs/tags/packages/a-go/v0.10.0\n`;
+
+  test('default: a tag with a published Release is complete', () => {
+    const views: string[] = [];
+    const releaseView = (tag: string) => {
+      views.push(tag);
+      return 'published' as const;
+    };
+    expect(
+      goReleaseErrors({ root: root(), prereleases: false, lsRemote: tagged, releaseView }),
+    ).toEqual([]);
+    expect(views).toEqual(['packages/a-go/v0.10.0']);
+  });
+
+  test.each([
+    ['missing', 'has no published GitHub Release'],
+    ['draft', 'has a draft GitHub Release'],
+  ] as const)('error: a tag whose Release is %s', (state, message) => {
+    const errors = goReleaseErrors({
+      root: root(),
+      prereleases: false,
+      lsRemote: tagged,
+      releaseView: () => state,
+    });
+    expect(errors).toEqual([expect.stringContaining(`packages/a-go/v0.10.0 ${message}`)]);
+  });
+
+  test('error: a missing tag is reported without a Release lookup', () => {
+    const releaseView = () => {
+      throw new Error('unexpected lookup');
+    };
+    expect(
+      goReleaseErrors({ root: root(), prereleases: false, lsRemote: () => '', releaseView }),
+    ).toEqual([missingGoTagMessage('packages/a-go/v0.10.0')]);
+  });
+
+  test('error: fails closed when the Release lookup fails', () => {
+    const releaseView = () => readGoReleaseView({ status: 1, stdout: '', stderr: 'HTTP 502' });
+    expect(() =>
+      goReleaseErrors({ root: root(), prereleases: false, lsRemote: tagged, releaseView }),
+    ).toThrow('GitHub Release lookup failed (exit 1): HTTP 502');
+  });
+});
+
+describe('goTagTargets', () => {
+  test('default: lists the current tag on the commit that set the version', () => {
+    const { root, commit } = historyRepo();
+    commit('0.2.0', { private: true });
+    const release = commit('0.9.0', { private: true });
+    commit('0.9.0', { private: true, extra: 'later' });
+    expect(goTagTargets(root)).toEqual([{ tag: 'packages/a/v0.9.0', commit: release }]);
+  });
+
+  test('behavior: lists a prerelease version too, which --tags on main would refuse', () => {
+    const { root, commit } = historyRepo();
+    const release = commit('1.0.0-next.0', { private: true });
+    expect(goTagTargets(root)).toEqual([{ tag: 'packages/a/v1.0.0-next.0', commit: release }]);
+  });
+});
+
 const COMMITTER = ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false'];
 
 function pkgAt(version: string) {
@@ -490,11 +918,39 @@ function historyRepo() {
   const git = (...args: string[]) =>
     execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' }).trim();
   git('init', '-q', '-b', 'main');
-  const commit = (version: string, { dir = 'a', extra = '', name = 'a' } = {}) => {
+  const commit = (
+    version: string,
+    {
+      dir = 'a',
+      extra = '',
+      name = 'a',
+      private: isPrivate = false,
+      goMod,
+    }: {
+      dir?: string;
+      extra?: string;
+      name?: string;
+      private?: boolean;
+      goMod?: boolean;
+    } = {},
+  ) => {
     mkdirSync(join(root, 'packages', dir), { recursive: true });
+    if (goMod ?? isPrivate) {
+      writeFileSync(
+        join(root, 'packages', dir, 'go.mod'),
+        `module github.com/morpho-org/sdks/packages/${dir}\n`,
+      );
+    }
     writeFileSync(
       join(root, 'packages', dir, 'package.json'),
-      version === 'not json' ? '{' : JSON.stringify({ name, version, description: extra }),
+      version === 'not json'
+        ? '{'
+        : JSON.stringify({
+            name,
+            version,
+            description: extra,
+            ...(isPrivate && { private: true }),
+          }),
     );
     git('add', '-A');
     git(...COMMITTER, 'commit', '-qm', version);

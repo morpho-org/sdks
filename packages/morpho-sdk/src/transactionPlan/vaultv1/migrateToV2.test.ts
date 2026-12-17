@@ -17,7 +17,7 @@ import {
 } from '../../../test/fixtures/inKindRedeem.js';
 import { withChainTimestamp } from '../../../test/helpers/time.js';
 import { vaultV1MigrateToV2 } from '../../actions/vaultV1/migrateToV2.js';
-import { computeVaultV1MigrateToV2Quote } from '../../entities/vaultV1/migrateToV2Quote.js';
+import { computeVaultV1MigrateToV2Quote } from '../../helpers/vaultV1MigrateToV2Quote.js';
 import {
   AmountAndSharesExclusiveError,
   ExpiredDeadlineError,

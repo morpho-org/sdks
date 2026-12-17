@@ -14,6 +14,7 @@ import { base } from 'viem/chains';
 import { afterEach, assert, describe, expect, test, vi } from 'vitest';
 
 import { midnightAddresses, midnightMarket } from '../../../test/fixtures/midnight.js';
+import { expectMidnightPublicationResolution } from '../../../test/helpers/midnightPlanResolution.js';
 import { validateMidnightMakerOfferStates } from '../../entities/midnight/publication.js';
 import {
   buildTransactions,
@@ -35,6 +36,7 @@ import {
   parseTransactionPlan,
   prepareMidnightMakeLend,
 } from '../../index.js';
+import { resolveMidnightMakerPublicationPlan } from './makerPublication.js';
 import { fetchMidnightMakerOfferStatesBeforeDeadline } from './publicationState.js';
 
 vi.mock('./publicationState.js', () => ({
@@ -227,6 +229,19 @@ describe.sequential('prepareMidnightMakeLend', () => {
     });
     return handle;
   };
+
+  test('behavior: the resolver rebuilds the prepared publication, its payload items and grants', async () => {
+    const handle = mockReads({ allowance: 119n, isAuthorized: false });
+    const intent = {
+      ...params,
+      cancellations: [{ group: padHex('0x33', { size: 32 }), maxConsumed: 42n }],
+    };
+    const plan = await prepareMidnightMakeLend(handle.client, intent);
+    await expectMidnightPublicationResolution(
+      plan,
+      resolveMidnightMakerPublicationPlan(intent, { now: intent.now, type: 'midnightMakeLend' }),
+    );
+  });
 
   test('default', async () => {
     const handle = mockReads({ allowance: 119n, isAuthorized: false });

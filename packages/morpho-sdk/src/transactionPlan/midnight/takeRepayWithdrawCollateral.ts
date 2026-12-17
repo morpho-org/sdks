@@ -4,6 +4,7 @@ import type { Client } from 'viem';
 import { deepFreeze, getChainAddress, Time } from '@morpho-org/morpho-ts';
 
 import type { MidnightBuyTarget, MidnightCollateralTransfer } from '../../types/index.js';
+import type { MidnightPlanPermissions, PlanResolution } from '../resolution.js';
 import type { Action, TransactionPlan } from '../types.js';
 
 import {
@@ -250,8 +251,52 @@ export async function prepareMidnightTakeRepayWithdrawCollateral(
   client: Client,
   params: MidnightTakeRepayWithdrawCollateralPlanParams,
 ): Promise<TransactionPlan> {
+  const { chainId, account } = params;
+  const { intent, action, midnight } = resolveMidnightTakeRepayWithdrawCollateralPlan(
+    params,
+    params.now ?? Time.timestamp(),
+  );
+  const [pull] = midnight.tokenPulls as readonly [MidnightPlanPermissions['tokenPulls'][number]];
+  await assertDeployments(client, chainId);
+  const [{ approvals }, authorization] = await Promise.all([
+    getTokenRequirements(client, {
+      chainId,
+      token: pull.token,
+      owner: account,
+      spender: pull.spender,
+      amount: pull.amount,
+      approvalId: (index) => `${actionId}:approval:${index}`,
+    }),
+    prepareMidnightBundleAuthorization(client, { chainId, account }),
+  ]);
+  return deepFreeze({
+    version: 2,
+    chainId,
+    account,
+    expiresAt: intent.expiresAt,
+    ...(intent.calldataOrigin && { calldataOrigin: intent.calldataOrigin }),
+    steps: [
+      ...approvals,
+      ...(authorization === undefined ? [] : [authorization]),
+      { id: actionId, label: 'Repay Midnight debt through offers', action },
+    ],
+    signatureRequests: [],
+  });
+}
+
+/**
+ * @internal The pure part of {@link prepareMidnightTakeRepayWithdrawCollateral}: the intent, the repayment step's action, the loan-token pull to MidnightBundlesV2 and the bundle authorization it needs, with no RPC read and no clock.
+ * @param params - The params passed to `prepareMidnightTakeRepayWithdrawCollateral`.
+ * @param now - The reference time in Unix seconds.
+ * @returns The plan resolution of the operation.
+ */
+export function resolveMidnightTakeRepayWithdrawCollateralPlan(
+  params: MidnightTakeRepayWithdrawCollateralPlanParams,
+  now: bigint,
+): PlanResolution<'midnightTakeRepayWithdrawCollateral'> & {
+  readonly midnight: MidnightPlanPermissions;
+} {
   const { chainId, account, marketData, positionData, target, nativeAmount } = params;
-  const now = params.now ?? Time.timestamp();
   // Reject a non-bigint clock before the bigint deadline sum can throw a generic TypeError.
   validateReferenceTime(now);
   const maxDeadline = now + MIDNIGHT_TAKE_MAX_DEADLINE_SECONDS;
@@ -330,54 +375,40 @@ export async function prepareMidnightTakeRepayWithdrawCollateral(
     debt: positionData.debt,
   });
 
-  await assertDeployments(client, chainId);
-  const [{ approvals }, authorization] = await Promise.all([
-    getTokenRequirements(client, {
-      chainId,
-      token: parsed.market.loanToken,
-      owner: account,
-      spender: bundle,
-      amount: parsed.target.type === 'assets' ? parsed.target.assets : parsed.target.maxBuyerAssets,
-      approvalId: (index) => `${actionId}:approval:${index}`,
-    }),
-    prepareMidnightBundleAuthorization(client, { chainId, account }),
-  ]);
-  return deepFreeze({
-    version: 2,
-    chainId,
-    account,
-    expiresAt: intent.expiresAt,
-    ...(intent.calldataOrigin && { calldataOrigin: intent.calldataOrigin }),
-    steps: [
-      ...approvals,
-      ...(authorization === undefined ? [] : [authorization]),
-      {
-        id: actionId,
-        label: 'Repay Midnight debt through offers',
-        action: {
-          type: actionId,
-          inputs: {
-            chainId,
-            account,
-            market: parsed.market,
-            target: parsed.target,
-            takeableOffers,
-            repayEnabled: parsed.repayEnabled,
-            collateralWithdrawals: parsed.collateralWithdrawals,
-            collateralReceiver: parsed.collateralReceiver,
-            maxContinuousFee: parsed.maxContinuousFee,
-            ...(nativeAmount !== undefined && {
-              nativeAssets: parsed.nativeFunding.value,
-            }),
-            deadline: parsed.deadline,
-            referralFeePct: parsed.referralFeePct,
-            referralFeeRecipient: parsed.referralFeeRecipient,
-          },
-        },
+  return {
+    intent,
+    action: {
+      type: actionId,
+      inputs: {
+        chainId,
+        account,
+        market: parsed.market,
+        target: parsed.target,
+        takeableOffers,
+        repayEnabled: parsed.repayEnabled,
+        collateralWithdrawals: parsed.collateralWithdrawals,
+        collateralReceiver: parsed.collateralReceiver,
+        maxContinuousFee: parsed.maxContinuousFee,
+        ...(nativeAmount !== undefined && {
+          nativeAssets: parsed.nativeFunding.value,
+        }),
+        deadline: parsed.deadline,
+        referralFeePct: parsed.referralFeePct,
+        referralFeeRecipient: parsed.referralFeeRecipient,
       },
-    ],
-    signatureRequests: [],
-  });
+    },
+    midnight: {
+      tokenPulls: [
+        {
+          token: parsed.market.loanToken,
+          spender: bundle,
+          amount:
+            parsed.target.type === 'assets' ? parsed.target.assets : parsed.target.maxBuyerAssets,
+        },
+      ],
+      authorized: bundle,
+    },
+  };
 }
 
 async function assertDeployments(client: Client, chainId: number) {

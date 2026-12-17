@@ -3,6 +3,7 @@ import { deepFreeze, getChainAddress, isHexEqual, Time } from '@morpho-org/morph
 import { type Address, type Client, isAddressEqual } from 'viem';
 import { getBytecode, readContract } from 'viem/actions';
 
+import type { PlanResolution } from '../resolution.js';
 import type { Action, TransactionPlan } from '../types.js';
 
 import {
@@ -145,60 +146,13 @@ export async function prepareBlueWithdrawBuyCallback(
   client: Client,
   params: BlueWithdrawBuyCallbackPlanParams,
 ): Promise<TransactionPlan> {
-  const { chainId, account, callbackAddress, marketId, marketData } = params;
-  const snapshot = params.positionData;
+  const { chainId, account, callbackAddress } = params;
   // Reject a client declaring another chain first, as the entity does.
   validateChainId(client.chain?.id, chainId);
-  validatePlanField(callbackAddress, {
-    path: '$.callbackAddress',
-    type: 'address',
-  });
-  // Reject mismatched snapshots before deriving the withdrawal or reading chain state.
-  validateBlueMarketSnapshot(marketData, { chainId, marketId });
-  if (snapshot == null) {
-    throw new MissingAccrualPositionError(marketId);
-  }
-  if (snapshot.chainId !== chainId) {
-    throw new BlueSnapshotChainMismatchError(snapshot.chainId, chainId);
-  }
-  const { position } = snapshot;
-  if (!isHexEqual(position.marketId, marketId)) {
-    throw new MarketIdMismatchError(position.marketId, marketId);
-  }
-  if (!isHexEqual(position.market.id, marketId)) {
-    throw new MarketIdMismatchError(position.market.id, marketId);
-  }
-  validateMarketParamsId(position.market.params);
-  if (!isAddressEqual(position.user, callbackAddress)) {
-    throw new AccrualPositionUserMismatchError(position.user, callbackAddress);
-  }
-  // Bind the withdrawal to one market state: the position's market bounds the liquidity check.
-  for (const field of MARKET_STATE_FIELDS) {
-    if (position.market[field] !== marketData.market[field]) {
-      throw new BlueSnapshotStateMismatchError({
-        field,
-        positionValue: position.market[field],
-        marketValue: marketData.market[field],
-      });
-    }
-  }
-  const intent = resolveIntent(params, params.now ?? Time.timestamp());
-  const market = marketData.market.id;
-  const shares = position.supplyShares;
-  if (shares === 0n) {
-    throw new EmptyBlueSupplyPositionError({ market, user: callbackAddress });
-  }
-  const assets = position.supplyAssets;
-  const liquidity = position.market.liquidity;
-  if (assets > liquidity) {
-    throw new InsufficientBlueLiquidityError({ market, assets, liquidity });
-  }
-  const { loanToken, collateralToken, oracle, irm, lltv } = marketData.market.params;
-  // Validate shares, the market tuple and the Blue registration before any RPC read.
-  parseBlueWithdrawBuyCallback({
-    market: { chainId, marketParams: marketData.market.params },
-    args: { callbackAddress, userAddress: account, shares },
-  });
+  const { intent, action } = resolveBlueWithdrawBuyCallbackPlan(
+    params,
+    params.now ?? Time.timestamp(),
+  );
   const blue = getChainAddress(chainId, 'blue');
   const factory = getChainAddress(chainId, 'midnightBlueBuyCallbackFactory');
   await validateClientChainId(client, chainId);
@@ -265,20 +219,88 @@ export async function prepareBlueWithdrawBuyCallback(
       {
         id: 'blueWithdrawBuyCallback',
         label: 'Withdraw BlueBuyCallback supply from Blue',
-        action: {
-          type: 'blueWithdrawBuyCallback',
-          inputs: {
-            chainId,
-            account,
-            marketParams: { loanToken, collateralToken, oracle, irm, lltv },
-            callbackAddress,
-            shares,
-          },
-        },
+        action,
       },
     ],
     signatureRequests: [],
   });
+}
+
+/**
+ * @internal The pure part of {@link prepareBlueWithdrawBuyCallback}: validates the snapshots and
+ * the withdrawal, and returns the action and the quote of the callback's whole supply position:
+ * the shares it burns and its snapshot assets, a floor on the owner's payout.
+ */
+export function resolveBlueWithdrawBuyCallbackPlan(
+  params: BlueWithdrawBuyCallbackPlanParams,
+  now: bigint,
+): PlanResolution<'blueWithdrawBuyCallback'> {
+  const { chainId, account, callbackAddress, marketId, marketData } = params;
+  const snapshot = params.positionData;
+  validatePlanField(callbackAddress, {
+    path: '$.callbackAddress',
+    type: 'address',
+  });
+  // Reject mismatched snapshots before deriving the withdrawal or reading chain state.
+  validateBlueMarketSnapshot(marketData, { chainId, marketId });
+  if (snapshot == null) {
+    throw new MissingAccrualPositionError(marketId);
+  }
+  if (snapshot.chainId !== chainId) {
+    throw new BlueSnapshotChainMismatchError(snapshot.chainId, chainId);
+  }
+  const { position } = snapshot;
+  if (!isHexEqual(position.marketId, marketId)) {
+    throw new MarketIdMismatchError(position.marketId, marketId);
+  }
+  if (!isHexEqual(position.market.id, marketId)) {
+    throw new MarketIdMismatchError(position.market.id, marketId);
+  }
+  validateMarketParamsId(position.market.params);
+  if (!isAddressEqual(position.user, callbackAddress)) {
+    throw new AccrualPositionUserMismatchError(position.user, callbackAddress);
+  }
+  // Bind the withdrawal to one market state: the position's market bounds the liquidity check.
+  for (const field of MARKET_STATE_FIELDS) {
+    if (position.market[field] !== marketData.market[field]) {
+      throw new BlueSnapshotStateMismatchError({
+        field,
+        positionValue: position.market[field],
+        marketValue: marketData.market[field],
+      });
+    }
+  }
+  const intent = resolveIntent(params, now);
+  const market = marketData.market.id;
+  const shares = position.supplyShares;
+  if (shares === 0n) {
+    throw new EmptyBlueSupplyPositionError({ market, user: callbackAddress });
+  }
+  const assets = position.supplyAssets;
+  const liquidity = position.market.liquidity;
+  if (assets > liquidity) {
+    throw new InsufficientBlueLiquidityError({ market, assets, liquidity });
+  }
+  const { loanToken, collateralToken, oracle, irm, lltv } = marketData.market.params;
+  // Validate shares, the market tuple and the Blue registration before any RPC read.
+  parseBlueWithdrawBuyCallback({
+    market: { chainId, marketParams: marketData.market.params },
+    args: { callbackAddress, userAddress: account, shares },
+  });
+  return {
+    intent,
+    action: {
+      type: 'blueWithdrawBuyCallback',
+      inputs: {
+        chainId,
+        account,
+        marketParams: { loanToken, collateralToken, oracle, irm, lltv },
+        callbackAddress,
+        shares,
+      },
+    },
+    quote: { sharesBurned: shares, assetsReceived: assets },
+  };
 }
 
 /** @internal Encodes the stored callback withdrawal through the same action as the entity handle. */

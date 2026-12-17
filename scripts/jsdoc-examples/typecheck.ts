@@ -14,6 +14,7 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseSync } from 'vite';
 
+import { isGoModulePackage } from '../paths.ts';
 import { isMain } from '../workflow.ts';
 import { extractExamples, type JsdocExample, sourceFiles } from './examples.ts';
 
@@ -86,12 +87,17 @@ export const workspacePaths = (
     ),
   );
 
-/** Names the workspace packages under `root/packages`: its directories that hold a `package.json`. */
+/**
+ * Names the TypeScript workspace packages under `root/packages`: its directories that hold a
+ * `package.json`, except Go module packages.
+ */
 export const workspacePackages = (root: string): string[] =>
   readdirSync(join(root, 'packages'), { withFileTypes: true })
     .filter(
       (entry) =>
-        entry.isDirectory() && existsSync(join(root, 'packages', entry.name, 'package.json')),
+        entry.isDirectory() &&
+        existsSync(join(root, 'packages', entry.name, 'package.json')) &&
+        !isGoModulePackage(join(root, 'packages', entry.name)),
     )
     .map(({ name }) => name);
 

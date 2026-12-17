@@ -3,6 +3,7 @@ import type { Client } from 'viem';
 
 import type { ReferenceTimestampParams } from '../../types/index.js';
 import type { IntentParams } from '../intent.js';
+import type { PlanResolution } from '../resolution.js';
 import type { Action, TransactionPlan } from '../types.js';
 
 import { type BlueCloseParams, encodeBlueClose, parseBlueClose } from '../../actions/blue/close.js';
@@ -10,8 +11,12 @@ import { freezePlan, planHeader } from '../assemble.js';
 import { InvalidTransactionPlanError } from '../error.js';
 import { getPlanObject, validatePlanFields } from '../validation.js';
 import { normalizeZeroExPlanMarket } from './zeroExMarket.js';
-import { resolveZeroExPlanIntent, validateZeroExPlanInputs } from './zeroExPlan.js';
-import { getZeroExPlanPermissions } from './zeroExPlanRequirements.js';
+import {
+  resolveZeroExPlanIntent,
+  validateZeroExPlanInputs,
+  zeroExReferenceTime,
+} from './zeroExPlan.js';
+import { getZeroExPlanLeverage, getZeroExPlanPermissions } from './zeroExPlanRequirements.js';
 
 /**
  * Caller intent, one-block leverage snapshot, and an exact-output 0x Close quote.
@@ -77,17 +82,13 @@ export async function prepareBlueClose(
   client: Client,
   params: BlueClosePlanParams,
 ): Promise<TransactionPlan> {
-  const { chainId, account, marketParams } = params;
-  const intent = resolveZeroExPlanIntent(client, params);
-  const { onBehalf: _, ...inputs } = parseBlueClose({
-    market: { chainId, marketParams },
-    args: { ...params, userAddress: account },
-  });
+  const { chainId, account } = params;
+  const { intent, action } = resolveBlueClosePlan(params, zeroExReferenceTime(client, params));
   const permissions = await getZeroExPlanPermissions(client, {
     chainId,
     account,
-    bundle: inputs.bundle,
-    marketParams: inputs.marketParams,
+    bundle: action.inputs.bundle,
+    marketParams: action.inputs.marketParams,
     operation: { type: 'close' },
   });
   return freezePlan(
@@ -95,24 +96,42 @@ export async function prepareBlueClose(
       ...planHeader({ chainId, account }, intent),
       steps: [
         ...permissions.before,
-        {
-          id: 'blueClose',
-          label: 'Close Blue debt position with collateral',
-          action: {
-            type: 'blueClose',
-            inputs: {
-              ...inputs,
-              account,
-              marketParams: normalizeZeroExPlanMarket(inputs.marketParams),
-            },
-          },
-        },
+        { id: 'blueClose', label: 'Close Blue debt position with collateral', action },
         ...permissions.after,
       ],
       signatureRequests: [],
     },
     { detach: false },
   );
+}
+
+/**
+ * @internal The pure part of {@link prepareBlueClose}: the intent, the Close step's action and the
+ * bundle authorization it needs, with no RPC read and no clock.
+ * @param params - The params passed to `prepareBlueClose`.
+ * @param now - The reference time in Unix seconds.
+ * @returns The plan resolution of the Close.
+ */
+export function resolveBlueClosePlan(
+  params: BlueClosePlanParams,
+  now: bigint,
+): PlanResolution<'blueClose'> {
+  const { chainId, account, marketParams } = params;
+  const intent = resolveZeroExPlanIntent(params, now);
+  const { onBehalf: _, ...inputs } = parseBlueClose({
+    market: { chainId, marketParams },
+    args: { ...params, userAddress: account },
+  });
+  const storedMarket = normalizeZeroExPlanMarket(inputs.marketParams);
+  return {
+    intent,
+    action: { type: 'blueClose', inputs: { ...inputs, account, marketParams: storedMarket } },
+    leverage: getZeroExPlanLeverage({
+      bundle: inputs.bundle,
+      marketParams: storedMarket,
+      operation: { type: 'close' },
+    }),
+  };
 }
 
 /**

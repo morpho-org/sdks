@@ -1,13 +1,14 @@
+import { type Payload, PriceRatifierV1, RateRatifierV1 } from '@morpho-org/midnight-sdk';
 import { getChainAddress, MathLib, Time } from '@morpho-org/morpho-ts';
-import { type Client, type Hex, isAddressEqual } from 'viem';
+import { type Address, type Client, type Hex, isAddressEqual } from 'viem';
 
 import type {
   GetOffersDataParams,
   MakeOffersParams,
   OffersData,
-} from '../../entities/midnight/types.js';
+} from '../../types/midnightParams.js';
+import type { MidnightPlanPermissions, PlanResolution } from '../resolution.js';
 import type { Action } from '../types.js';
-import type { MakerParamsContext } from './prepare.js';
 
 import {
   type ParsedMidnightCancelAndMake,
@@ -15,13 +16,27 @@ import {
 } from '../../actions/midnight/cancelAndMake.js';
 import { encodeMidnightCancelAndMake } from '../../actions/midnight/encode.js';
 import { type ChainCheck, createChainCheck } from '../../actions/requirements/chainCheck.js';
+import { validateMidnightDeadline } from '../../entities/midnight/deadline.js';
+import { validateMidnightMakerOfferCallbacks } from '../../entities/midnight/publication.js';
 import { assertRegistryTargetsHaveCode } from '../../entities/requirements/assertContractCode.js';
-import { parseMidnightMakerTree } from '../../helpers/parseMidnightMaker.js';
+import { parseNonnegative } from '../../helpers/parse.js';
+import { parseMidnightAccount } from '../../helpers/parseMidnight.js';
+import {
+  parseMidnightMakerBinding,
+  parseMidnightMakerFundingBinding,
+  parseMidnightMakerIntent,
+  parseMidnightMakerTree,
+  validateMidnightMakerCancellations,
+} from '../../helpers/parseMidnightMaker.js';
 import { validateReferenceTime } from '../../helpers/validate.js';
+import { validateMidnightAddress } from '../../helpers/validateMidnightAccount.js';
 import { validateMidnightAccount } from '../../helpers/validateMidnightAccount.js';
+import { validateOfferSides } from '../../helpers/validateOfferSides.js';
+import { validatePositiveInput } from '../../helpers/validatePositiveInput.js';
 import {
   ExpiredDeadlineError,
   InputExceedsMaxError,
+  InvalidBigIntInputError,
   UnsupportedMidnightAuthorizationTargetError,
 } from '../../types/error.js';
 import { InvalidTransactionPlanError } from '../error.js';
@@ -29,6 +44,7 @@ import { type IntentParams, resolveIntent } from '../intent.js';
 import { getPlanObject, validatePlanField, validatePlanFields } from '../validation.js';
 import { validateSignaturelessMidnightAction } from './authorization.js';
 import { storedMarketTuple, validateStoredCollateralOrder } from './market.js';
+import { copyMakerCancellations, type MakerParamsContext } from './prepare.js';
 import { validateStoredMidnightMarket } from './validation.js';
 
 type MakerPublicationAction = Extract<
@@ -407,4 +423,171 @@ function validateStoredCollateralFunding(inputs: Record<string, unknown>, inputP
       fields: { collateralIndex: 'uint256 bigint', assets: 'uint128 bigint' },
     });
   }
+}
+
+/** @internal The pure maker publications and the parse each prepare function runs. */
+type PureMakerType =
+  | 'midnightMakeBorrow'
+  | 'midnightMakeLend'
+  | 'midnightMakeRepay'
+  | 'midnightMakeWithdraw';
+
+/**
+ * @internal The pure part of an unfunded maker publication's prepare function: the intent, the
+ * publication step's action without `payload`, the loan-token allowance to Midnight a lend or
+ * repay publication needs, the MidnightBundlesV2 authorization, and the payload items the plan's
+ * payload must decode to. It runs the prepare function's tree, deadline, side, callback,
+ * cancellation, ratifier and loan-token checks with no RPC read; the pinned offer-state checks
+ * and the mempool API call stay in the prepare function. The payload is gzip-compressed, so the
+ * plan's bytes are bound by decoding them, not by re-encoding.
+ * @param params - The params passed to the prepare function, with its funding fields for a lend or
+ *   repay publication.
+ * @param context - The reference time in Unix seconds and the publication type.
+ * @returns The plan resolution of the publication.
+ */
+export function resolveMidnightMakerPublicationPlan(
+  params: MidnightMakerPublicationPlanParams & {
+    readonly loanToken?: Address;
+    readonly loanAssets?: bigint;
+    readonly reservedLoanAssets?: bigint;
+  },
+  {
+    now,
+    type,
+    blueFunding,
+  }: {
+    readonly now: bigint;
+    readonly type: PureMakerType;
+    /** A lend publication funded by a Blue supply to the maker's BlueBuyCallback. */
+    readonly blueFunding?: {
+      readonly loanToken: Address;
+      readonly assets: bigint;
+      readonly callback: { readonly address: Address; readonly data: Hex };
+    };
+  },
+): PlanResolution<PureMakerType> & {
+  readonly midnight: MidnightPlanPermissions;
+  readonly publication: { readonly items: readonly Payload.Item[] };
+} {
+  const { chainId, account } = params;
+  validateReferenceTime(now);
+  const intent = resolveIntent(
+    { account, chainId, expiresAt: params.expiresAt, calldataOrigin: params.calldataOrigin },
+    now,
+  );
+  const tree = parseMidnightMakerTree({ offers: params.offers, accountAddress: account });
+  const offerDeadline = tree.offers.reduce(
+    (earliest, offer) => MathLib.min(earliest, offer.expiry - 1n),
+    intent.deadline,
+  );
+  if (offerDeadline < now) {
+    throw new ExpiredDeadlineError(offerDeadline, now);
+  }
+  if (params.expiresAt !== undefined && offerDeadline < intent.deadline) {
+    throw new InputExceedsMaxError({
+      field: 'expiresAt',
+      value: intent.deadline,
+      max: offerDeadline,
+    });
+  }
+  const accountAddress = parseMidnightAccount('accountAddress', account);
+  validateMidnightDeadline(offerDeadline, now);
+  const lend = type === 'midnightMakeLend' || type === 'midnightMakeRepay';
+  const maker = parseMidnightMakerIntent({
+    offers: tree,
+    accountAddress,
+    side: lend ? 'lend' : 'borrow',
+    reduceOnly: type === 'midnightMakeRepay' || type === 'midnightMakeWithdraw',
+  });
+  const bundle = getChainAddress(chainId, 'midnightBundlesV2');
+  let tokenPulls: MidnightPlanPermissions['tokenPulls'][number][] = [];
+  if (blueFunding !== undefined) {
+    tokenPulls = [{ token: blueFunding.loanToken, spender: bundle, amount: blueFunding.assets }];
+  } else if (lend) {
+    tokenPulls = [loanPull(params, chainId)];
+  }
+  if (!maker.reduceOnly) {
+    validateOfferSides(maker.tree.offers, lend);
+  }
+  if (blueFunding === undefined) {
+    validateMidnightMakerOfferCallbacks(maker.tree.offers);
+  }
+  const cancellations = copyMakerCancellations(params.cancellations);
+  validateMidnightMakerCancellations({ cancellations, tree: maker.tree });
+  const { ratifier, ratifierType } = parseMidnightMakerBinding({
+    tree: maker.tree,
+    chainId,
+    accountAddress,
+  });
+  const [pull] = tokenPulls;
+  if (pull !== undefined) {
+    parseMidnightMakerFundingBinding({
+      tree: maker.tree,
+      loanToken: pull.token,
+      ...(blueFunding !== undefined && { callback: blueFunding.callback }),
+    });
+  }
+  const groups: Hex[] = [];
+  for (const offer of maker.tree.offers) {
+    if (!groups.some((group) => group.toLowerCase() === offer.group.toLowerCase())) {
+      groups.push(offer.group);
+    }
+  }
+  const action = parseMidnightCancelAndMake({
+    chainId,
+    cancellations,
+    deadline: offerDeadline,
+    publication: { ratifier, root: maker.tree.root, groups, payload: '0x00' },
+  });
+  return {
+    intent: { ...intent, expiresAt: Number(action.deadline), deadline: action.deadline },
+    action: {
+      type,
+      inputs: {
+        chainId,
+        account,
+        deadline: action.deadline,
+        cancellations: action.cancellations.map(({ group, maxConsumed }) => ({
+          group,
+          maxConsumed,
+        })),
+        root: maker.tree.root,
+        ratifierType,
+        ratifier,
+        groups,
+      },
+    },
+    midnight: { tokenPulls, authorized: bundle },
+    publication: {
+      items:
+        maker.tree.type === 'priceV1'
+          ? PriceRatifierV1.ratify({ tree: maker.tree })
+          : RateRatifierV1.ratify({ tree: maker.tree }),
+    },
+  };
+}
+
+function loanPull(
+  params: {
+    readonly loanToken?: Address;
+    readonly loanAssets?: bigint;
+    readonly reservedLoanAssets?: bigint;
+  },
+  chainId: number,
+): MidnightPlanPermissions['tokenPulls'][number] {
+  const { loanToken, loanAssets } = params;
+  validateMidnightAddress('loanToken', loanToken as Address);
+  if (typeof loanAssets !== 'bigint') {
+    throw new InvalidBigIntInputError('loanAssets', loanAssets);
+  }
+  validatePositiveInput('loanAssets', loanAssets);
+  const reservedLoanAssets = params.reservedLoanAssets ?? 0n;
+  if (typeof reservedLoanAssets !== 'bigint') {
+    throw new InvalidBigIntInputError('reservedLoanAssets', reservedLoanAssets);
+  }
+  return {
+    token: loanToken as Address,
+    spender: getChainAddress(chainId, 'midnight'),
+    amount: loanAssets + parseNonnegative('reservedLoanAssets', reservedLoanAssets),
+  };
 }

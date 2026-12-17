@@ -41,6 +41,7 @@ export const SIMULATION_ERROR_CODES = [
   'ADAPTER_VAULT_MISMATCH',
   'MIDNIGHT_ROLL_MISMATCH',
   'UNEXPECTED_MIDNIGHT_ROLL_CONFIG',
+  'INVALID_TRANSACTION_PLAN',
 ] as const;
 
 /** Stable string discriminator for log aggregation and external mapping. */
@@ -1519,6 +1520,98 @@ export class UnsupportedLimitActionError extends SimulationInvalidRequestError {
   }
 }
 
+/**
+ * Why {@link TransactionPlanSimulationError} rejected a TransactionPlan.
+ * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
+ */
+export type TransactionPlanSimulationReason =
+  /** The client's chain is not the plan's `chainId`. */
+  | 'chainMismatch'
+  /** Final mode only: a signature request a step references has no signature yet. */
+  | 'pendingSignatures'
+  /**
+   * morpho-sdk cannot build the plan, it has no step, a step references a signature request the
+   * plan does not hold, or the intent names another account than the plan's; `cause` holds any
+   * morpho-sdk error.
+   */
+  | 'invalidPlan'
+  /**
+   * Thrown by `toTransactionPlanIntentLimits` and `simulateTransactionPlan`: the intent has no
+   * derivation yet (Vault V2 force redeem, a BlueFallbackRolling roll of another borrower's
+   * position), or, from `toTransactionPlanIntentLimits` only, its
+   * limits need a block read (the Blue-funded Midnight lend publication, which
+   * `simulateTransactionPlan` derives). Simulate such a plan with `simulate` and limits of your
+   * own.
+   */
+  | 'unsupportedLimits'
+  /**
+   * The plan does not hold the terms its intent gives: another expiry, operation, signed amount,
+   * price or LTV cap, fee, recipient, or a step or signature request the intent does not need.
+   * `field` names the first difference and `stepIndex` its step. Checks of the plan itself run
+   * first, so a signature request no step uses fails as `"invalidPlan"`.
+   */
+  | 'intentMismatch'
+  /**
+   * After a successful run, the outcome breaks one of the caller's additive `limits`; the report
+   * keeps the outcome. `field` names the constraint.
+   */
+  | 'constraintViolated'
+  /** The simulated block's timestamp is later than the plan's `expiresAt`. */
+  | 'expired';
+
+/**
+ * A TransactionPlan request that `simulateTransactionPlan` cannot run as given. Every reason except
+ * `"expired"` and `"constraintViolated"` is raised before any RPC request; those two check the
+ * run's block timestamp and outcome.
+ * Extends {@link SimulationInvalidRequestError}.
+ * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
+ * @example
+ * ```ts
+ * import { TransactionPlanSimulationError, type TransactionPlanSimulationReport } from "@morpho-org/evm-simulation";
+ *
+ * declare const report: TransactionPlanSimulationReport;
+ * const pending =
+ *   !report.ok &&
+ *   report.failures.some(
+ *     (failure) => failure instanceof TransactionPlanSimulationError && failure.reason === "pendingSignatures",
+ *   );
+ * ```
+ */
+export class TransactionPlanSimulationError extends SimulationInvalidRequestError {
+  override readonly name = 'TransactionPlanSimulationError';
+  readonly code = 'INVALID_TRANSACTION_PLAN';
+
+  /** Why the plan was rejected. */
+  readonly reason: TransactionPlanSimulationReason;
+  /** The first differing field for `"intentMismatch"`, or the broken constraint. */
+  readonly field?: string;
+  /** The index of the step holding `field`, when it is in a step. */
+  readonly stepIndex?: number;
+
+  constructor(
+    rejection: {
+      /** Why the plan was rejected. */
+      readonly reason: TransactionPlanSimulationReason;
+      /** What is wrong and how to fix it. */
+      readonly message: string;
+      /** The first differing field, or the broken constraint. */
+      readonly field?: string;
+      /** The index of the step holding `field`. */
+      readonly stepIndex?: number;
+    },
+    options?: ErrorOptions,
+  ) {
+    super(rejection.message, options);
+    this.reason = rejection.reason;
+    if (rejection.field !== undefined) {
+      this.field = rejection.field;
+    }
+    if (rejection.stepIndex !== undefined) {
+      this.stepIndex = rejection.stepIndex;
+    }
+  }
+}
+
 const ERROR_NAME_BY_CODE: Readonly<Record<SimulationErrorCode, readonly string[]>> = Object.freeze({
   VALIDATION_ERROR: ['SimulationValidationError'],
   UNSUPPORTED_CHAIN: ['UnsupportedChainError'],
@@ -1552,6 +1645,7 @@ const ERROR_NAME_BY_CODE: Readonly<Record<SimulationErrorCode, readonly string[]
   ADAPTER_VAULT_MISMATCH: ['AdapterVaultMismatchError'],
   MIDNIGHT_ROLL_MISMATCH: ['MidnightRollMismatchError'],
   UNEXPECTED_MIDNIGHT_ROLL_CONFIG: ['UnexpectedMidnightRollConfigError'],
+  INVALID_TRANSACTION_PLAN: ['TransactionPlanSimulationError'],
 });
 
 /**

@@ -2796,9 +2796,20 @@ describe('toSimulationLimits — midnightSupplyCollateral', () => {
     expect(error).toMatchObject({ field: 'options.onBehalf' });
   });
 
-  it('keeps publication-only Midnight actions unsupported', () => {
+  it('derives an exact publication effect for a publication-only Midnight action', () => {
     const tx = makeMidnightCancelAndMake({ blue: false });
-    expect(() => onlyLimit(tx.action)).toThrowError(UnsupportedLimitActionError);
+    expect(toSimulationLimits(tx.action, { owner: OWNER })).toEqual({
+      operations: [],
+      effects: [
+        {
+          type: 'midnightPublication',
+          onBehalf: OWNER,
+          ratifier: tx.action.args.ratifier,
+          root: tx.action.args.root,
+          cancelledGroups: tx.action.args.cancellations.map(({ group }) => group),
+        },
+      ],
+    });
   });
 
   it('derives one maker collateral operation from a real single-supply publication', () => {
@@ -2966,9 +2977,21 @@ describe('toSimulationLimits — midnightSupplyCollateral', () => {
     ).toMatchObject({ account: OWNER });
   });
 
-  it('keeps pure and cancel-only maker actions unsupported', () => {
+  it('derives a publication effect for a pure maker action', () => {
+    const { action } = maker();
+    expect(toSimulationLimits(action, { owner: OWNER }).effects).toEqual([
+      {
+        type: 'midnightPublication',
+        onBehalf: OWNER,
+        ratifier: action.args.ratifier,
+        root: action.args.root,
+        cancelledGroups: [],
+      },
+    ]);
+  });
+
+  it('keeps cancel-only maker actions unsupported', () => {
     const unsupported = [
-      maker().action,
       midnightCancelAndMake({
         chainId: base.id,
         cancellations: [{ group: makerGroup, maxConsumed: 0n }],

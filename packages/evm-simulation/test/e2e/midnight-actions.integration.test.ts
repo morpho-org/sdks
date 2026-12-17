@@ -1389,9 +1389,10 @@ for (const method of makerMethods) {
                 const supported =
                   method === 'supplyCollateralMakeBorrow' || method === 'supplyBlueMakeLend';
                 if (!supported)
-                  expect(() => toSimulationLimits(output.buildTx().action, { owner })).toThrow(
-                    UnsupportedLimitActionError,
-                  );
+                  expect(toSimulationLimits(output.buildTx().action, { owner })).toMatchObject({
+                    operations: [],
+                    effects: [{ type: 'midnightPublication', onBehalf: owner, root: offers.root }],
+                  });
                 const sent = await send(owner, {
                   wallets: [...ctx.common.wallets, ...(callback === zeroAddress ? [] : [callback])],
                   output,

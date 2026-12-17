@@ -3,18 +3,6 @@ import { _try, Time } from '@morpho-org/morpho-ts';
 import { type Address, maxUint256 } from 'viem';
 
 import {
-  computeMinForceWithdrawSharePrice,
-  computeVaultV2ForceWithdrawFeeSharesMinted,
-  computeVaultV2ForceWithdrawMinSharesBurnt,
-  computeVaultV2ForceWithdrawPlan,
-  computeVaultV2ForceWithdrawSharesBurnt,
-  MAX_SLIPPAGE_TOLERANCE,
-  resolveVaultV2ForceWithdrawEligibility,
-  validateSlippageTolerance,
-} from '../../helpers/index.js';
-import { parseReferralFee } from '../../helpers/parse.js';
-import { validateDeadline, validateUint256Field } from '../../helpers/validate.js';
-import {
   AdapterNotPartOfVaultError,
   ExpiredDeadlineError,
   InputExceedsMaxError,
@@ -28,7 +16,18 @@ import {
   VaultV2UndecodableLiquidityDataError,
   VaultV2UnsupportedExitAdapterError,
   VaultV2UnsupportedLiquidityAdapterError,
-} from '../../types/index.js';
+} from '../types/index.js';
+import { MAX_SLIPPAGE_TOLERANCE } from './constant.js';
+import { parseReferralFee } from './parse.js';
+import { computeMinForceWithdrawSharePrice } from './slippage.js';
+import { validateDeadline, validateSlippageTolerance, validateUint256Field } from './validate.js';
+import {
+  computeVaultV2ForceWithdrawFeeSharesMinted,
+  computeVaultV2ForceWithdrawMinSharesBurnt,
+  computeVaultV2ForceWithdrawPlan,
+  computeVaultV2ForceWithdrawSharesBurnt,
+  resolveVaultV2ForceWithdrawEligibility,
+} from './vaultV2ForceWithdrawPlan.js';
 
 const VAULT_V2_FEE_PROJECTION_HORIZON = Time.s.from.y(1n);
 

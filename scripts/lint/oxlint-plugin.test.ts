@@ -49,6 +49,53 @@ const lintWith = (configFile: string, ...args: string[]) =>
 
 const lint = (...args: string[]) => lintWith('.oxlintrc.json', ...args);
 
+describe.sequential('SDK boundaries', () => {
+  const action = 'packages/morpho-sdk/src/actions/blue';
+
+  test.each([
+    ["import 'react/jsx-runtime';", 'no-restricted-imports'],
+    ["export * from '@morpho-org/blue-sdk/src/market';", 'no-restricted-imports'],
+    ["import 'viem/actions';", 'pure-action'],
+    ["import '../../entities/blue/index.js';", 'pure-action'],
+    ['export const run = async () => 1;', 'pure-action'],
+    ['export async function build() {}', 'pure-action'],
+    ['export const clock = Date.now();', 'no-restricted-globals'],
+    ['export const request = fetch("/");', 'no-restricted-globals'],
+    ['throw new Error("invalid");', 'named-error'],
+    ['throw Error("invalid");', 'named-error'],
+    ['try { [1].map(() => { throw Error("invalid"); }); } catch {}', 'named-error'],
+    ['try {} catch { throw Error("invalid"); }', 'named-error'],
+    ['export const value = Math.random();', 'no-restricted-properties'],
+  ])('rejects %s', (source, rule) => {
+    mkdirSync(join(cwd, action), { recursive: true });
+    writeFileSync(join(cwd, action, 'build.ts'), source);
+    const result = lint(action);
+    expect(result.status, result.stdout + result.stderr).toBe(1);
+    expect(result.stdout).toContain(rule);
+  });
+
+  test('allows public subpaths, type imports, async requirements and test fixtures', () => {
+    mkdirSync(join(cwd, action), { recursive: true });
+    mkdirSync(join(cwd, action, '../requirements'));
+    writeFileSync(
+      join(cwd, action, 'local.ts'),
+      'try { throw Error("bad input"); } catch (error) { console.warn(error); }',
+    );
+    writeFileSync(
+      join(cwd, action, 'build.ts'),
+      "import type { T } from '../../entities/index.js'; export * from '@morpho-org/morpho-ts/abis'; export const build = (x: T) => x;",
+    );
+    for (const file of ['build.test.ts', '../requirements/read.ts']) {
+      writeFileSync(
+        join(cwd, action, file),
+        "import 'viem/actions'; export const read = async () => Date.now();",
+      );
+    }
+    const result = lint('packages');
+    expect(result.status, result.stdout + result.stderr).toBe(0);
+  });
+});
+
 describe.sequential('checksum-address', () => {
   test('reports address casing without changing the file, then fixes only the address ranges', () => {
     const lower = address.toLowerCase();

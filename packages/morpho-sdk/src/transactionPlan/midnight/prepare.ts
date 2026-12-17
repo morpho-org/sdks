@@ -1,10 +1,6 @@
 import type { Address, Client, Hex } from 'viem';
 
-import {
-  MarketUtils as BlueMarketUtils,
-  MathLib,
-  UnsupportedMarketIrmError,
-} from '@morpho-org/blue-sdk';
+import { MarketUtils as BlueMarketUtils } from '@morpho-org/blue-sdk';
 import { fetchMarket as fetchBlueMarket } from '@morpho-org/blue-sdk-viem';
 import {
   MarketParams,
@@ -13,8 +9,9 @@ import {
   PriceRatifierV1,
   RateRatifierV1,
 } from '@morpho-org/midnight-sdk';
-import { _try, deepFreeze } from '@morpho-org/morpho-ts';
+import { deepFreeze } from '@morpho-org/morpho-ts';
 
+import type { MidnightCancelAndMakeParams } from '../../types/midnightCancelAndMake.js';
 import type {
   GetOffersDataParams,
   MakeLendParams,
@@ -22,8 +19,7 @@ import type {
   OffersData,
   SupplyBlueMakeLendParams,
   SupplyCollateralMakeBorrowParams,
-} from '../../entities/midnight/types.js';
-import type { MidnightCancelAndMakeParams } from '../../types/midnightCancelAndMake.js';
+} from '../../types/midnightParams.js';
 
 import { parseMidnightCancelAndMake } from '../../actions/midnight/cancelAndMake.js';
 import { type ChainCheck, createChainCheck } from '../../actions/requirements/chainCheck.js';
@@ -32,6 +28,7 @@ import {
   validateMidnightMakerOfferCallbacks,
   validateMidnightMakerOfferStates,
 } from '../../entities/midnight/publication.js';
+import { quoteBlueParkingShares } from '../../helpers/blueParkingShares.js';
 import {
   getMidnightBlueBuyCallbackAddress,
   getMidnightBlueBuyCallbackData,
@@ -62,13 +59,11 @@ import { validateMidnightBytes32 } from '../../helpers/validateMidnightPublicati
 import { validateOfferSides } from '../../helpers/validateOfferSides.js';
 import { validatePositiveInput } from '../../helpers/validatePositiveInput.js';
 import {
-  EmptyBlueParkingMarketError,
   EmptyMidnightCollateralSuppliesError,
   ExpiredDeadlineError,
   InvalidBigIntInputError,
   MarketIdMismatchError,
   type Metadata,
-  ZeroBlueParkingSharesError,
 } from '../../types/index.js';
 import { getPlanObject, validatePlanField } from '../validation.js';
 import { validateCollateralIndexTypes } from './market.js';
@@ -221,7 +216,7 @@ type Funding = { readonly loanToken: Address; readonly approvalAmount: bigint };
  * included, with a typed error; an untyped JavaScript `null` is treated as omitted.
  * @internal
  */
-function copyMakerCancellations(cancellations: MakeOffersParams['cancellations']) {
+export function copyMakerCancellations(cancellations: MakeOffersParams['cancellations']) {
   validatePlanField(cancellations ?? [], {
     path: '$.cancellations',
     type: 'array',
@@ -427,7 +422,7 @@ export const parseMakeWithdrawParams = (params: MakeOffersParams, context: Maker
     Object.freeze({ ...parsed, [preparedMake]: 'makeWithdraw' as const }),
   );
 
-const validateCollateralAssetsTypes = (
+export const validateCollateralAssetsTypes = (
   supplies: SupplyCollateralMakeBorrowParams['collateral']['supplies'],
 ) => {
   for (const [index, { assets }] of supplies.entries()) {
@@ -452,7 +447,7 @@ const validateCollateralAssetsTypes = (
  * @throws {InputExceedsMaxError} when a supply or per-index total exceeds uint128.
  * @throws {UnknownCollateralIndexError} when a supply index is not configured.
  */
-const parseMidnightCollateralPulls = ({
+export const parseMidnightCollateralPulls = ({
   collateral,
   chainId,
 }: {
@@ -683,20 +678,7 @@ export const parseSupplyBlueMakeLendParams = async (
       const fetched = await fetchBlueMarket(blueMarketId, client, {
         blockNumber,
       });
-      const market =
-        _try(
-          () => fetched.accrueInterest(MathLib.max(timestamp, fetched.lastUpdate)),
-          UnsupportedMarketIrmError,
-        ) ?? fetched;
-      if (market.totalSupplyShares === 0n) {
-        throw new EmptyBlueParkingMarketError({ marketId: blueMarketId });
-      }
-      if (market.toSupplyShares(assetsToPark, 'Down') === 0n) {
-        throw new ZeroBlueParkingSharesError({
-          marketId: blueMarketId,
-          assets: assetsToPark,
-        });
-      }
+      quoteBlueParkingShares(fetched, { assets: assetsToPark, timestamp });
     },
   });
   const action = parseMidnightCancelAndMake({

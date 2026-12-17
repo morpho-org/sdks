@@ -4,6 +4,7 @@ import { AccrualPosition, type MarketId, MarketParams } from '@morpho-org/blue-s
 import { Time } from '@morpho-org/morpho-ts';
 
 import type { IntentParams } from '../intent.js';
+import type { PlanResolution } from '../resolution.js';
 import type { Action, SignatureRequest, TransactionPlan } from '../types.js';
 
 import { blueWithdrawCollateral } from '../../actions/blue/withdrawCollateral.js';
@@ -21,7 +22,13 @@ import { freezePlan, planHeader } from '../assemble.js';
 import { IncompleteTransactionPlanError, TransactionPlanSignatureMismatchError } from '../error.js';
 import { getPlanObject, validatePlanField, validatePlanFields } from '../validation.js';
 import { validateMorphoAuthorizationRequest } from './authorization.js';
-import { type BlueMarketSnapshot, type BluePositionSnapshot, prepareBlue } from './prepare.js';
+import {
+  type BlueMarketSnapshot,
+  type BluePositionSnapshot,
+  getBluePermissions,
+  prepareBlueRequirements,
+  resolveBlueIntent,
+} from './prepare.js';
 import { BUNDLES_COMMON_FIELDS, signatureRoles, validateStoredBlueMarketParams } from './stored.js';
 
 /**
@@ -47,6 +54,87 @@ export interface BlueWithdrawCollateralPlanParams extends IntentParams, Referenc
   readonly positionData: BluePositionSnapshot;
   /** Positive collateral amount in token base units. */
   readonly collateralAssets: bigint;
+}
+
+/**
+ * @internal The pure part of a Blue collateral withdrawal plan: its intent, action and
+ * authorization. Shared by `prepareBlueWithdrawCollateral` and simulators that rebuild the
+ * operation from its params.
+ */
+export function resolveBlueWithdrawCollateralPlan(
+  params: BlueWithdrawCollateralPlanParams,
+  now: bigint,
+): PlanResolution<'blueWithdrawCollateral'> {
+  const {
+    chainId,
+    account,
+    collateralAssets,
+    marketId,
+    marketData,
+    positionData,
+    expiresAt,
+    supportSignature,
+    referralFee,
+    calldataOrigin,
+    deployless,
+  } = params;
+  const { loanToken, collateralToken, oracle, irm, lltv } = marketData.market.params;
+  const marketParams = { loanToken, collateralToken, oracle, irm, lltv };
+  const intent = resolveBlueIntent(
+    {
+      chainId,
+      account,
+      marketId,
+      marketData,
+      positionData,
+      now,
+      expiresAt,
+      supportSignature,
+      referralFee,
+      calldataOrigin,
+      deployless,
+    },
+    now,
+  );
+  // Reject invalid fees and deadlines before authorization reads.
+  normalizeBundlesCommonParams(intent);
+  if (collateralAssets <= 0n) {
+    throw new NonPositiveInputError('collateralAssets', collateralAssets);
+  }
+  // Reject amounts outside the ABI range before reading authorization state.
+  validateUint256Field('collateralAssets', collateralAssets);
+  const { position } = positionData;
+  // Validate health against the same accrual horizon used by the existing handle.
+  const horizon = {
+    lastUpdate: position.market.lastUpdate,
+    now,
+    deadline: intent.deadline,
+  };
+  const maxLtv = getPositionHealthAfterWithdrawMaxLtv({
+    positionData:
+      position.borrowShares === 0n
+        ? new AccrualPosition(position, position.market)
+        : position.accrueInterest(getBlueBundlesV1QuoteTimestamp(horizon)),
+    withdrawAmount: collateralAssets,
+    lltv,
+    marketId,
+    unboundedDeadline: isUnboundedBlueBundlesV1Deadline(horizon),
+  });
+  return {
+    intent,
+    action: {
+      type: 'blueWithdrawCollateral',
+      inputs: {
+        chainId,
+        account,
+        collateralAssets,
+        marketParams,
+        maxLtv,
+        ...normalizeBundlesCommonParams(intent),
+      },
+    },
+    ...getBluePermissions(chainId, { needsAuthorization: true }),
+  };
 }
 
 /**
@@ -133,77 +221,28 @@ export async function prepareBlueWithdrawCollateral(
   params: BlueWithdrawCollateralPlanParams,
 ): Promise<TransactionPlan> {
   const now = params.now ?? Time.timestamp();
-  const {
-    chainId,
-    account,
-    collateralAssets,
-    marketId,
-    marketData,
-    positionData,
-    expiresAt,
-    supportSignature,
-    referralFee,
-    calldataOrigin,
-    deployless,
-  } = params;
-  const { loanToken, collateralToken, oracle, irm, lltv } = marketData.market.params;
-  const marketParams = { loanToken, collateralToken, oracle, irm, lltv };
-  let maxLtv = 0n;
-  const { intent, steps, signatureRequests, morphoAuthorizationRequestId } = await prepareBlue(
-    {
-      client,
-      params: {
-        chainId,
-        account,
-        marketId,
-        marketData,
-        positionData,
-        now,
-        expiresAt,
-        supportSignature,
-        referralFee,
-        calldataOrigin,
-        deployless,
-      },
-    },
-    (resolvedIntent) => {
-      // Reject invalid fees and deadlines before authorization reads.
-      normalizeBundlesCommonParams(resolvedIntent);
-      if (collateralAssets <= 0n) {
-        throw new NonPositiveInputError('collateralAssets', collateralAssets);
-      }
-      // Reject amounts outside the ABI range before reading authorization state.
-      validateUint256Field('collateralAssets', collateralAssets);
-      const { position } = positionData;
-      // Validate health against the same accrual horizon used by the existing handle.
-      const horizon = {
-        lastUpdate: position.market.lastUpdate,
-        now,
-        deadline: resolvedIntent.deadline,
-      };
-      maxLtv = getPositionHealthAfterWithdrawMaxLtv({
-        positionData:
-          position.borrowShares === 0n
-            ? new AccrualPosition(position, position.market)
-            : position.accrueInterest(getBlueBundlesV1QuoteTimestamp(horizon)),
-        withdrawAmount: collateralAssets,
-        lltv,
-        marketId,
-        unboundedDeadline: isUnboundedBlueBundlesV1Deadline(horizon),
-      });
-      return { id: 'blueWithdrawCollateral', needsAuthorization: true };
-    },
+  const { chainId, account } = params;
+  const resolution = resolveBlueWithdrawCollateralPlan(params, now);
+  const { steps, signatureRequests, morphoAuthorizationRequestId } = await prepareBlueRequirements(
+    { client, chainId, account, now, id: 'blueWithdrawCollateral' },
+    resolution,
   );
+  const {
+    chainId: _chainId,
+    account: _account,
+    collateralAssets,
+    ...inputs
+  } = resolution.action.inputs;
   return freezePlan(
     {
-      ...planHeader({ chainId, account }, intent),
+      ...planHeader({ chainId, account }, resolution.intent),
       steps: [
         ...steps,
         {
           id: 'blueWithdrawCollateral',
           label: 'Withdraw Blue collateral',
           action: {
-            type: 'blueWithdrawCollateral',
+            type: resolution.action.type,
             signatureRequestIds: signatureRoles({
               morphoAuthorization: morphoAuthorizationRequestId,
             }),
@@ -218,9 +257,7 @@ export async function prepareBlueWithdrawCollateral(
                       ({ id }) => id === morphoAuthorizationRequestId,
                     )?.args.nonce,
                   }),
-              marketParams,
-              maxLtv,
-              ...normalizeBundlesCommonParams(intent),
+              ...inputs,
             },
           },
         },

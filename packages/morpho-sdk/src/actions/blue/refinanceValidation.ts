@@ -89,3 +89,45 @@ export function validateBlueRefinanceQuote({
     unboundedDeadline: isUnboundedBlueBundlesV1Deadline(horizon),
   });
 }
+
+/**
+ * @internal Quotes a full migration's borrow shares: the source shares it burns, which are the
+ * position's live shares, and a cap on the destination shares it mints. The cap converts the
+ * source debt projected to the quote horizon, plus allocator penalties and the referral fee, at
+ * the destination's earliest share price, rounding up, so it bounds any execution up to the horizon.
+ * An expiry more than 365 days out sets the horizon two hours past the snapshots. The cap is a
+ * snapshot estimate: a repay on the destination can lower its share price before execution.
+ */
+export function quoteBlueRefinanceShares({
+  sourcePosition,
+  destinationPosition,
+  penaltyAssets,
+  referralFeePct,
+  now,
+  deadline,
+}: {
+  readonly sourcePosition: Readonly<AccrualPosition>;
+  readonly destinationPosition: Readonly<AccrualPosition>;
+  readonly penaltyAssets: bigint;
+  readonly referralFeePct: bigint;
+  readonly now: bigint;
+  readonly deadline?: bigint;
+}): { readonly sharesBurned: bigint; readonly sharesMinted: bigint } {
+  const quoteTimestamp = getBlueBundlesV1QuoteTimestamp({
+    lastUpdate: MathLib.max(
+      sourcePosition.market.lastUpdate,
+      destinationPosition.market.lastUpdate,
+    ),
+    now,
+    deadline,
+  });
+  const sourceDebt = sourcePosition.accrueInterest(quoteTimestamp).borrowAssets;
+  const destination = destinationPosition.market.accrueInterest(
+    MathLib.max(now, destinationPosition.market.lastUpdate),
+  );
+  const feeAssets = getBlueBundlesV1ReferralFeeAssets(sourceDebt, referralFeePct);
+  return {
+    sharesBurned: sourcePosition.borrowShares,
+    sharesMinted: destination.toBorrowShares(sourceDebt + penaltyAssets + feeAssets, 'Up'),
+  };
+}

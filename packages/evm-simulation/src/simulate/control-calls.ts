@@ -1,4 +1,5 @@
 import { blueAbi, midnightAbi, midnightBlueFallbackRollingAbi } from '@morpho-org/morpho-sdk/abis';
+import { midnightBundlesV2Abi } from '@morpho-org/morpho-sdk/midnight/abis';
 import {
   BaseError,
   type DecodeFunctionDataReturnType,
@@ -36,6 +37,32 @@ function matchesMidnightControl(
   return false;
 }
 
+function matchesPublication(
+  transaction: SimulationTransaction,
+  effects: readonly SimulationEffect[],
+): boolean {
+  const call = decodeFunctionData({
+    abi: midnightBundlesV2Abi,
+    data: transaction.data.toLowerCase() as Hex,
+  });
+  if (call.functionName !== 'midnightBundlesV2CancelAndMake') {
+    return false;
+  }
+  const [, assetsToPark, , , collateralSupplies, ratifier, root] = call.args;
+  const cancelled = call.args[13].map(({ group }) => group.toLowerCase());
+  return effects.some(
+    (effect) =>
+      effect.type === 'midnightPublication' &&
+      isAddressEqual(transaction.from, effect.onBehalf) &&
+      assetsToPark === 0n &&
+      collateralSupplies.length === 0 &&
+      isAddressEqual(ratifier, effect.ratifier) &&
+      root.toLowerCase() === effect.root.toLowerCase() &&
+      cancelled.length === effect.cancelledGroups.length &&
+      effect.cancelledGroups.every((group) => cancelled.includes(group.toLowerCase())),
+  );
+}
+
 function onlyDeclaredControlCalls({
   transaction,
   effects,
@@ -49,6 +76,13 @@ function onlyDeclaredControlCalls({
     return false;
   }
   try {
+    if (
+      addresses.midnightBundlesV2 !== undefined &&
+      isAddressEqual(transaction.to, addresses.midnightBundlesV2) &&
+      effects.some((effect) => effect.type === 'midnightPublication')
+    ) {
+      return matchesPublication(transaction, effects);
+    }
     if (
       addresses.midnight !== undefined &&
       isAddressEqual(transaction.to, addresses.midnight) &&
@@ -172,28 +206,51 @@ export function verifyControlCalls(params: {
           }),
         ],
   );
-  return [
-    ...unboundTransactions,
-    ...params.effects.flatMap((effect) => {
-      const txIdx = effect.txIdx ?? params.transactions.length - 1;
-      const transaction = params.transactions[txIdx];
-      const effects = params.effects.filter(
-        (candidate) => (candidate.txIdx ?? params.transactions.length - 1) === txIdx,
-      );
-      return transaction !== undefined &&
-        onlyDeclaredControlCalls({
-          transaction,
-          effects,
-          addresses: params.addresses,
-        })
-        ? []
-        : [
-            new SimulationEffectError(txIdx, {
-              effectType: effect.type,
-              reason:
-                'effects-only transactions must target the declared control contract and contain only declared control calls',
-            }),
-          ];
-    }),
-  ];
+  return [...unboundTransactions, ...undeclaredControlCalls(params, params.effects)];
+}
+
+/**
+ * Checks the transaction bound to each `midnightPublication` effect of a request that also limits
+ * operations: as in an effects-only request, it must be exactly the declared publication call.
+ */
+export function verifyPublicationCalls(params: {
+  readonly effects: readonly SimulationEffect[];
+  readonly transactions: readonly SimulationTransaction[];
+  readonly addresses: ApprovalEventAddresses;
+}): readonly SimulationEffectError[] {
+  return undeclaredControlCalls(
+    params,
+    params.effects.filter(({ type }) => type === 'midnightPublication'),
+  );
+}
+
+function undeclaredControlCalls(
+  params: {
+    readonly effects: readonly SimulationEffect[];
+    readonly transactions: readonly SimulationTransaction[];
+    readonly addresses: ApprovalEventAddresses;
+  },
+  checked: readonly SimulationEffect[],
+): readonly SimulationEffectError[] {
+  return checked.flatMap((effect) => {
+    const txIdx = effect.txIdx ?? params.transactions.length - 1;
+    const transaction = params.transactions[txIdx];
+    const effects = params.effects.filter(
+      (candidate) => (candidate.txIdx ?? params.transactions.length - 1) === txIdx,
+    );
+    return transaction !== undefined &&
+      onlyDeclaredControlCalls({
+        transaction,
+        effects,
+        addresses: params.addresses,
+      })
+      ? []
+      : [
+          new SimulationEffectError(txIdx, {
+            effectType: effect.type,
+            reason:
+              'effects-only transactions must target the declared control contract and contain only declared control calls',
+          }),
+        ];
+  });
 }

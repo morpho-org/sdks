@@ -6,8 +6,9 @@ import {
   DEFAULT_SLIPPAGE_TOLERANCE,
   Token,
 } from '@morpho-org/blue-sdk';
-import { Time } from '@morpho-org/morpho-ts';
+import { getChainAddress, Time } from '@morpho-org/morpho-ts';
 
+import type { PlanResolution } from './resolution.js';
 import type { TransactionPlan } from './types.js';
 
 import { normalizeBundlesCommonParams } from '../actions/bundles/common.js';
@@ -41,7 +42,8 @@ export interface WithdrawPlanParams<TSnapshot extends AccrualVault | AccrualVaul
   readonly assets: bigint;
 }
 
-type VaultWithdrawIntent =
+/** @internal A vault withdrawal's params, tagged with its type. */
+export type VaultWithdrawIntent =
   | (WithdrawPlanParams<AccrualVault> & { readonly type: 'vaultV1Withdraw' })
   | (WithdrawPlanParams<AccrualVaultV2> & { readonly type: 'vaultV2Withdraw' });
 
@@ -71,15 +73,41 @@ function resolveWithdrawInputs(params: VaultWithdrawIntent, now: bigint) {
   return { intent, common, requiredShareAllowance };
 }
 
+/**
+ * @internal The pure part of a vault withdraw plan: its intent, withdraw action and share pull.
+ * Shared by `prepareVaultWithdraw` and `planTransactionPlanIntent`.
+ */
+export function resolveVaultWithdrawPlan(
+  params: VaultWithdrawIntent,
+  now: bigint,
+): PlanResolution<'vaultV1Withdraw' | 'vaultV2Withdraw'> {
+  const { chainId, account, assets } = params;
+  const vault = params.vault.address;
+  const { intent, common, requiredShareAllowance } = resolveWithdrawInputs(params, now);
+  return {
+    intent,
+    action: {
+      type: params.type,
+      inputs: { chainId, account, vault, assets, requiredShareAllowance, ...common },
+    } as PlanResolution<'vaultV1Withdraw' | 'vaultV2Withdraw'>['action'],
+    tokenPull: {
+      token: vault,
+      spender: getChainAddress(chainId, 'bundles.vaultBundlesV1'),
+      amount: requiredShareAllowance,
+    },
+  };
+}
+
 /** @internal Fixes a withdrawal quote and resolves the vault-share prerequisites. */
 export async function prepareVaultWithdraw(
   client: Client,
   params: VaultWithdrawIntent,
 ): Promise<TransactionPlan> {
-  const { chainId, account, assets } = params;
+  const { chainId, account } = params;
   const vault = params.vault.address;
   const now = params.now ?? Time.timestamp();
-  const { intent, common, requiredShareAllowance } = resolveWithdrawInputs(params, now);
+  const { intent, action } = resolveVaultWithdrawPlan(params, now);
+  const { requiredShareAllowance } = action.inputs;
   const { approvals, signatureRequests, tokenPermitRequestId } =
     await getVaultShareSpendingRequirements(client, {
       type: params.type,
@@ -100,15 +128,7 @@ export async function prepareVaultWithdraw(
           id: params.type,
           label: 'Withdraw from vault',
           action: {
-            type: params.type,
-            inputs: {
-              chainId,
-              account,
-              vault,
-              assets,
-              requiredShareAllowance,
-              ...common,
-            },
+            ...action,
             signatureRequestIds:
               signatureRequests.length > 0 ? { tokenPermit: tokenPermitRequestId } : {},
           },

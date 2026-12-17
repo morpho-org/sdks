@@ -2224,6 +2224,22 @@ function parseTransactions(
   return { transactions, transactionIndices };
 }
 
+/**
+ * Validates a request's `block` and `blockNumber` exactly as `simulate` does, before any RPC read.
+ * @internal
+ * @throws {SimulationValidationError} When either is malformed, `blockNumber` is `"pending"`, or both are set.
+ */
+export function parseStateBlockSelection(
+  input: Pick<SimulateInputParams, 'block' | 'blockNumber'>,
+): { blockNumber?: ParsedRequest['blockNumber']; block?: StateBlock } {
+  const check = createChecks();
+  const selection = parseBlockSelection(check, input as SimulateInputParams);
+  if (check.errors.length > 0) {
+    throw new SimulationValidationError('Invalid simulation input', check.errors);
+  }
+  return selection;
+}
+
 function parseBlockSelection(
   check: FieldChecks,
   input: SimulateInputParams,

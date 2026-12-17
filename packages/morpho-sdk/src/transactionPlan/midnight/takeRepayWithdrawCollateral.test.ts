@@ -10,7 +10,7 @@ import { getChainAddress } from '@morpho-org/morpho-ts';
 import { createMockClient, mockRead } from '@morpho-org/test/mock';
 import { erc20Abi, maxUint256 } from 'viem';
 import { base } from 'viem/chains';
-import { assert, expect, test } from 'vitest';
+import { assert, describe, expect, test } from 'vitest';
 
 import {
   midnightAddresses,
@@ -22,6 +22,7 @@ import {
   savedTakeRepay,
   takeRepayTransaction,
 } from '../../../test/fixtures/midnightTakeRepayWithdrawCollateral.js';
+import { expectMidnightPlanResolution } from '../../../test/helpers/midnightPlanResolution.js';
 import {
   AccrualPositionUserMismatchError,
   buildTransaction,
@@ -42,6 +43,7 @@ import {
   serializeTransactionPlan,
   WithdrawMakesPositionUnhealthyError,
 } from '../../index.js';
+import { resolveMidnightTakeRepayWithdrawCollateralPlan } from './takeRepayWithdrawCollateral.js';
 
 const chainId = base.id;
 const account = midnightAddresses.taker;
@@ -600,4 +602,33 @@ test.for([
     }),
   ).rejects.toBeInstanceOf(error);
   expect(request).not.toHaveBeenCalled();
+});
+
+describe('resolveMidnightTakeRepayWithdrawCollateralPlan', () => {
+  test('default: rebuilds the prepared repayment, its loan approval and the bundle authorization', async () => {
+    const params = parameters();
+    const handle = createMockClient(base);
+    mockRead(handle, {
+      address: midnightMarket.midnight,
+      abi: midnightAbi,
+      functionName: 'isAuthorized',
+      result: false,
+    });
+    mockRead(handle, {
+      address: midnightMarket.loanToken,
+      abi: erc20Abi,
+      functionName: 'allowance',
+      result: 0n,
+    });
+    const plan = await prepareMidnightTakeRepayWithdrawCollateral(handle.client, params);
+    expect(plan.steps.map(({ action }) => action.type)).toEqual([
+      'erc20Approval',
+      'midnightAuthorization',
+      'midnightTakeRepayWithdrawCollateral',
+    ]);
+    expectMidnightPlanResolution(
+      plan,
+      resolveMidnightTakeRepayWithdrawCollateralPlan(params, params.now),
+    );
+  });
 });

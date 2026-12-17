@@ -7,14 +7,14 @@ import {
 } from '@morpho-org/blue-sdk';
 import { getChainAddress, Time } from '@morpho-org/morpho-ts';
 
-import { computeVaultMaxShareAllowance } from '../../helpers/index.js';
-import { validateDeadline } from '../../helpers/validate.js';
 import {
   EmptyMarketParamsListError,
   ExpiredDeadlineError,
   InKindRedeemCoverageError,
   NonPositiveInputError,
-} from '../../types/index.js';
+} from '../types/index.js';
+import { computeVaultMaxShareAllowance } from './slippage.js';
+import { validateDeadline } from './validate.js';
 
 /**
  * @internal Computes the fixed exit quote from a snapshot without reads or signing.

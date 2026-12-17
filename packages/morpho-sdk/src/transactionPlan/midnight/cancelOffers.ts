@@ -1,12 +1,13 @@
 import type { Client, Hex } from 'viem';
 
-import { deepFreeze, Time } from '@morpho-org/morpho-ts';
+import { deepFreeze, getChainAddress, Time } from '@morpho-org/morpho-ts';
 
 import type {
   MidnightCancelOffersAction,
   ReferenceTimestampParams,
   Transaction,
 } from '../../types/index.js';
+import type { MidnightPlanPermissions, PlanResolution } from '../resolution.js';
 import type { Action, TransactionPlan } from '../types.js';
 
 import {
@@ -98,10 +99,45 @@ export async function prepareMidnightCancelOffers(
   params: MidnightCancelOffersPlanParams,
 ): Promise<TransactionPlan> {
   const { account, chainId } = params;
-  const now = params.now ?? Time.timestamp();
+  const { intent, action } = resolveMidnightCancelOffersPlan(
+    params,
+    params.now ?? Time.timestamp(),
+  );
+  const chainCheck = createChainCheck(client, chainId);
+  await chainCheck();
+  // A code-less core would accept the cancellation as a silent no-op, leaving every offer fillable.
+  await assertRegistryTargetsHaveCode(
+    client,
+    chainId,
+    [{ role: 'midnight', address: getChainAddress(chainId, 'midnight') }],
+    chainCheck,
+  );
+  return deepFreeze({
+    version: 2,
+    account,
+    chainId,
+    expiresAt: intent.expiresAt,
+    ...(intent.calldataOrigin && { calldataOrigin: intent.calldataOrigin }),
+    steps: [{ id: 'midnightCancelOffers', label: 'Cancel Midnight offers', action }],
+    signatureRequests: [],
+  });
+}
+
+/**
+ * @internal The pure part of {@link prepareMidnightCancelOffers}: the intent and the cancellation
+ * step's action, with no RPC read and no clock. It needs no permission.
+ * @param params - The params passed to `prepareMidnightCancelOffers`.
+ * @param now - The reference time in Unix seconds.
+ * @returns The plan resolution of the cancellation.
+ */
+export function resolveMidnightCancelOffersPlan(
+  params: MidnightCancelOffersPlanParams,
+  now: bigint,
+): PlanResolution<'midnightCancelOffers'> & { readonly midnight: MidnightPlanPermissions } {
+  const { account, chainId } = params;
   // Reject a non-bigint clock before deriving the default expiry.
   validateReferenceTime(now);
-  const { expiresAt, calldataOrigin } = resolveIntent(
+  const intent = resolveIntent(
     {
       account,
       chainId,
@@ -115,33 +151,14 @@ export async function prepareMidnightCancelOffers(
     groups: params.groups,
     onBehalf: account,
   });
-  const chainCheck = createChainCheck(client, chainId);
-  await chainCheck();
-  // A code-less core would accept the cancellation as a silent no-op, leaving every offer fillable.
-  await assertRegistryTargetsHaveCode(
-    client,
-    chainId,
-    [{ role: 'midnight', address: parsed.midnight }],
-    chainCheck,
-  );
-  return deepFreeze({
-    version: 2,
-    account,
-    chainId,
-    expiresAt,
-    ...(calldataOrigin && { calldataOrigin }),
-    steps: [
-      {
-        id: 'midnightCancelOffers',
-        label: 'Cancel Midnight offers',
-        action: {
-          type: 'midnightCancelOffers',
-          inputs: { chainId, account, groups: [...parsed.groups] },
-        },
-      },
-    ],
-    signatureRequests: [],
-  });
+  return {
+    intent,
+    action: {
+      type: 'midnightCancelOffers',
+      inputs: { chainId, account, groups: [...parsed.groups] },
+    },
+    midnight: { tokenPulls: [] },
+  };
 }
 
 /** @internal Validates the stored cancellation's plain input shape. */

@@ -3,6 +3,7 @@ import { getChainAddress } from '@morpho-org/morpho-ts';
 import { type Address, type Client, erc20Abi } from 'viem';
 import { readContract } from 'viem/actions';
 
+import type { ZeroExPlanLeverage } from '../resolution.js';
 import type { Step } from '../types.js';
 
 import {
@@ -20,6 +21,26 @@ import {
   zeroExLeverageAuthorizationStep,
   zeroExLeverageRevocationStep,
 } from './zeroExLeverageAuthorization.js';
+
+/**
+ * @internal The pure part of a ZeroEx leverage plan's permissions: the positive token pulls the
+ * bundle makes and whether the operation needs the bundle authorized on Morpho Blue.
+ */
+export function getZeroExPlanLeverage({
+  bundle,
+  marketParams,
+  operation,
+}: {
+  readonly bundle: Address;
+  readonly marketParams: Parameters<typeof getLeverageTokenPulls>[0];
+  readonly operation: LeverageRequirementsOperation;
+}): ZeroExPlanLeverage {
+  return {
+    bundle,
+    tokenPulls: getLeverageTokenPulls(marketParams, operation).filter(({ amount }) => amount > 0n),
+    authorization: operation.type !== 'lever' || operation.maxBorrowAssets !== 0n,
+  };
+}
 
 /** @internal Checks the RPC chain before resolving exact approvals and temporary authorization. */
 export async function getZeroExPlanPermissions(
@@ -39,7 +60,11 @@ export async function getZeroExPlanPermissions(
   },
 ): Promise<{ before: readonly Step[]; after: readonly Step[] }> {
   const blue = getChainAddress(chainId, 'blue');
-  const pulls = getLeverageTokenPulls(marketParams, operation).filter(({ amount }) => amount > 0n);
+  const { tokenPulls: pulls, authorization } = getZeroExPlanLeverage({
+    bundle,
+    marketParams,
+    operation,
+  });
   await assertRegistryTargetsHaveCode(client, chainId, [
     { address: blue, role: 'blue' },
     { address: bundle, role: 'bundles.zeroExLeverageBundlesV1' },
@@ -73,7 +98,7 @@ export async function getZeroExPlanPermissions(
         );
       }),
     ),
-    operation.type === 'lever' && operation.maxBorrowAssets === 0n
+    authorization === false
       ? true
       : readContract(client, {
           address: blue,

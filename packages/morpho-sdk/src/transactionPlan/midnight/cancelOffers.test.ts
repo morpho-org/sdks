@@ -18,6 +18,7 @@ import {
 import { base, mainnet } from 'viem/chains';
 import { assert, describe, expect, test } from 'vitest';
 
+import { expectMidnightPlanResolution } from '../../../test/helpers/midnightPlanResolution.js';
 import {
   ChainIdMismatchError,
   DuplicateMidnightGroupCancellationError,
@@ -33,6 +34,7 @@ import {
   buildMidnightCancelOffers,
   prepareMidnightCancelOffers,
   validateMidnightCancelOffersPlanAction,
+  resolveMidnightCancelOffersPlan,
 } from './cancelOffers.js';
 
 const chainId = ChainId.BaseMainnet;
@@ -382,6 +384,16 @@ describe('validateMidnightCancelOffersPlanAction', () => {
   test('error: InvalidTransactionPlanError when inputs are missing', () => {
     expect(() => validateMidnightCancelOffersPlanAction({}, '$.steps[0].action')).toThrow(
       InvalidTransactionPlanError,
+    );
+  });
+});
+
+describe('resolveMidnightCancelOffersPlan', () => {
+  test('default: rebuilds the prepared cancellation, with no permission', async () => {
+    const groups = [groupA, groupB];
+    expectMidnightPlanResolution(
+      await prepare({ groups }),
+      resolveMidnightCancelOffersPlan({ ...params, groups }, now),
     );
   });
 });

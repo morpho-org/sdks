@@ -1,5 +1,5 @@
 import { erc2612Abi } from '@morpho-org/blue-sdk-viem';
-import { Time } from '@morpho-org/morpho-ts';
+import { getChainAddress, Time } from '@morpho-org/morpho-ts';
 import { createMockClient, mockRead } from '@morpho-org/test/mock';
 import { erc20Abi, maxUint256, serializeSignature, toHex } from 'viem';
 import { mainnet } from 'viem/chains';
@@ -11,9 +11,10 @@ import {
   inKindVaultV2Data,
 } from '../../../test/fixtures/inKindRedeem.js';
 import { withChainTimestamp } from '../../../test/helpers/time.js';
-import { computeVaultV2ForceWithdrawQuote } from '../../entities/vaultV2/forceWithdrawQuote.js';
 import { MAX_SLIPPAGE_TOLERANCE } from '../../helpers/constant.js';
+import { computeVaultV2ForceWithdrawQuote } from '../../helpers/vaultV2ForceWithdrawQuote.js';
 import * as sdk from '../../index.js';
+import { resolveVaultV2ForceWithdrawPlan } from './forceWithdraw.js';
 
 test('exports prepareVaultV2ForceWithdraw', () => {
   expect(sdk).toHaveProperty('prepareVaultV2ForceWithdraw');
@@ -306,3 +307,36 @@ test.each([true, false])(
     );
   },
 );
+
+test('behavior: the pure resolution rebuilds the prepared exit and floors the payout at the preview net assets', async () => {
+  const vault = inKindVaultV2Data({ penalty: 10n ** 16n });
+  const now = vault.lastUpdate;
+  const mock = createMockClient(mainnet);
+  mockRead(mock, {
+    address: vault.address,
+    abi: erc20Abi,
+    functionName: 'allowance',
+    result: maxUint256,
+  });
+  mockRead(mock, { address: vault.address, abi: erc2612Abi, functionName: 'nonces', result: 0n });
+  const params = { vault, chainId: 1, account: IN_KIND_USER, assets: 51n, now };
+  const plan = await sdk.prepareVaultV2ForceWithdraw(mock.client, params);
+  const resolution = resolveVaultV2ForceWithdrawPlan(params, now);
+  const { signatureRequestIds: _, ...action } = plan.steps.at(-1)!.action as {
+    readonly signatureRequestIds: unknown;
+  };
+  expect(resolution.action).toEqual(action);
+  expect(resolution.tokenPull).toMatchObject({
+    token: vault.address,
+    spender: getChainAddress(1, 'bundles.vaultExitBundlesV1'),
+  });
+  const preview = sdk.previewVaultV2ForceWithdraw(vault, {
+    requestedExitAssets: 51n,
+    timestamp: now,
+    userAddress: IN_KIND_USER,
+    feeProjectionTimestamp: BigInt(plan.expiresAt),
+  });
+  assert(preview);
+  expect(preview.netAssets).toBeLessThan(51n);
+  expect(resolution.quote).toEqual({ assetsReceived: preview.netAssets });
+});

@@ -10,6 +10,7 @@ import { assert, describe, expect, test } from 'vitest';
 import {
   IN_KIND_ADAPTER,
   IN_KIND_ASSET,
+  IN_KIND_BUNDLER,
   IN_KIND_VAULT,
   inKindMarketParams,
   inKindVaultV2Data,
@@ -36,7 +37,11 @@ import {
   getPendingSignatureRequests,
 } from '../plan.js';
 import { parseTransactionPlan, serializeTransactionPlan } from '../serde.js';
-import { buildVaultV2InKindRedeem, prepareVaultV2InKindRedeem } from './inKindRedeem.js';
+import {
+  buildVaultV2InKindRedeem,
+  prepareVaultV2InKindRedeem,
+  resolveVaultV2InKindRedeemPlan,
+} from './inKindRedeem.js';
 
 const account = privateKeyToAccount(toHex(1n, { size: 32 }));
 const params = () => ({
@@ -342,5 +347,41 @@ describe('buildVaultV2InKindRedeem', () => {
       );
       expect(() => buildTransactions(changed)).toThrow(TransactionPlanSignatureMismatchError);
     }
+  });
+});
+
+describe('resolveVaultV2InKindRedeemPlan', () => {
+  test('behavior: rebuilds the prepared exit and quotes the idle payout and a floor per delivered market', async () => {
+    const vault = inKindVaultV2Data({ additionalMarket: true, assetBalance: 100n });
+    const input = { ...params(), vault, now: vault.lastUpdate };
+    const plan = await prepareVaultV2InKindRedeem(mockClient().client, input);
+    const resolution = resolveVaultV2InKindRedeemPlan(input, input.now);
+    const { signatureRequestIds: _, ...action } = plan.steps.at(-1)!.action as {
+      readonly signatureRequestIds: unknown;
+    };
+    expect(resolution.action).toEqual(action);
+    expect(resolution.tokenPull).toEqual({
+      token: IN_KIND_VAULT,
+      spender: IN_KIND_BUNDLER,
+      amount: resolution.quote?.sharesBurned,
+    });
+    const deadline = BigInt(plan.expiresAt);
+    const adapter = vault.accrualAdapters[0];
+    assert(adapter instanceof AccrualVaultV2MorphoMarketV1AdapterV2);
+    const second = adapter.markets.find(({ id }) => id === secondInKindMarketParams.id)!;
+    expect(resolution.quote?.assetsReceived).toBe(100n);
+    expect(resolution.quote?.positions?.[0]).toEqual({
+      marketId: secondInKindMarketParams.id,
+      supplyShares: second.accrueInterest(deadline).toSupplyShares(400n, 'Down'),
+    });
+  });
+
+  test('behavior: an idle-only exit quotes only the wallet payout', () => {
+    const vault = inKindVaultV2Data({ additionalMarket: true, assetBalance: 1_000n });
+    const { quote } = resolveVaultV2InKindRedeemPlan(
+      { ...params(), vault, marketParamsList: [] },
+      vault.lastUpdate,
+    );
+    expect(quote).toEqual({ sharesBurned: expect.any(BigInt), assetsReceived: 500n });
   });
 });

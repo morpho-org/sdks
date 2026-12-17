@@ -27,6 +27,7 @@ import { base } from 'viem/chains';
 import { afterEach, assert, describe, expect, test, vi } from 'vitest';
 
 import { midnightAddresses, midnightMarket } from '../../../test/fixtures/midnight.js';
+import { expectMidnightPublicationResolution } from '../../../test/helpers/midnightPlanResolution.js';
 import { validateMidnightMakerOfferStates } from '../../entities/midnight/publication.js';
 import {
   InvalidMidnightRateRatifierV1RateError,
@@ -62,6 +63,7 @@ import {
   ZeroBlueParkingSharesError,
 } from '../../index.js';
 import { fetchMidnightMakerOfferStatesBeforeDeadline } from './publicationState.js';
+import { resolveMidnightSupplyBlueMakeLendPlan } from './supplyBlueMakeLend.js';
 
 vi.mock('./publicationState.js', () => ({
   fetchMidnightMakerOfferStatesBeforeDeadline: vi.fn(
@@ -328,6 +330,9 @@ describe('prepareMidnightSupplyBlueMakeLend', () => {
     ).rejects.toBeInstanceOf(error);
     expect(request).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
+    expect(() =>
+      resolveMidnightSupplyBlueMakeLendPlan({ ...params, ...overrides }, params.now),
+    ).toThrow(error);
   });
 
   test.each([
@@ -533,6 +538,30 @@ describe.sequential('prepareMidnightSupplyBlueMakeLend with publication and Blue
       ]);
     },
   );
+
+  test('behavior: the resolver rebuilds the prepared publication, its parked pull and grant', async () => {
+    const handle = createMockClient(base);
+    mockRead(handle, {
+      address: wNative,
+      abi: erc20Abi,
+      functionName: 'allowance',
+      result: 0n,
+    });
+    mockRead(handle, {
+      address: getChainAddress(chainId, 'midnight'),
+      abi: midnightAbi,
+      functionName: 'isAuthorized',
+      result: false,
+    });
+    mockBlueMarket(wNativeBlueMarket);
+    const plan = await prepareMidnightSupplyBlueMakeLend(handle.client, wNativeParams);
+    const resolution = resolveMidnightSupplyBlueMakeLendPlan(wNativeParams, wNativeParams.now);
+    await expectMidnightPublicationResolution(plan, resolution);
+    expect(resolution.midnight).toEqual({
+      tokenPulls: [{ token: wNative, spender: bundle, amount: wNativeParams.assetsToPark }],
+      authorized: bundle,
+    });
+  });
 
   test('behavior: stores the Blue market preparation validated, not later caller changes', async () => {
     const handle = createMockClient(base);

@@ -4,6 +4,7 @@ import { MathLib } from '@morpho-org/blue-sdk';
 import { AccrualPosition, type Market } from '@morpho-org/midnight-sdk';
 import { deepFreeze, getChainAddress, Time } from '@morpho-org/morpho-ts';
 
+import type { MidnightPlanPermissions, PlanResolution } from '../resolution.js';
 import type { Action, TransactionPlan } from '../types.js';
 
 import {
@@ -162,8 +163,53 @@ export async function prepareMidnightTakeWithdraw(
   client: Client,
   params: MidnightTakeWithdrawPlanParams,
 ): Promise<TransactionPlan> {
+  const { chainId, account } = params;
+  const { intent, action } = resolveMidnightTakeWithdrawPlan(
+    params,
+    params.now ?? Time.timestamp(),
+  );
+  const bundle = getChainAddress(chainId, 'midnightBundlesV2');
+  const chainCheck = createChainCheck(client, chainId);
+  await chainCheck();
+  // Check deployments before an authorization read can fail decoding empty data.
+  await assertRegistryTargetsHaveCode(
+    client,
+    chainId,
+    [
+      { role: 'midnightBundlesV2', address: bundle },
+      { role: 'midnight', address: getChainAddress(chainId, 'midnight') },
+    ],
+    chainCheck,
+  );
+  const authorization = await prepareMidnightBundleAuthorization(client, {
+    chainId,
+    account,
+  });
+  return deepFreeze({
+    version: 2,
+    chainId,
+    account,
+    expiresAt: intent.expiresAt,
+    ...(intent.calldataOrigin && { calldataOrigin: intent.calldataOrigin }),
+    steps: [
+      ...(authorization === undefined ? [] : [authorization]),
+      { id: 'midnightTakeWithdraw', label: 'Withdraw Midnight credit', action },
+    ],
+    signatureRequests: [],
+  });
+}
+
+/**
+ * @internal The pure part of {@link prepareMidnightTakeWithdraw}: the intent, the withdrawal step's action and the MidnightBundlesV2 authorization it needs, with no RPC read and no clock.
+ * @param params - The params passed to `prepareMidnightTakeWithdraw`.
+ * @param now - The reference time in Unix seconds.
+ * @returns The plan resolution of the operation.
+ */
+export function resolveMidnightTakeWithdrawPlan(
+  params: MidnightTakeWithdrawPlanParams,
+  now: bigint,
+): PlanResolution<'midnightTakeWithdraw'> & { readonly midnight: MidnightPlanPermissions } {
   const { chainId, account, marketData, positionData, target } = params;
-  const now = params.now ?? Time.timestamp();
   // Reject a non-bigint clock before the deadline window sum can mix types.
   validateReferenceTime(now);
   const maxDeadline = now + MIDNIGHT_TAKE_MAX_DEADLINE_SECONDS;
@@ -219,51 +265,24 @@ export async function prepareMidnightTakeWithdraw(
     increasesDebt: false,
   });
 
-  const chainCheck = createChainCheck(client, chainId);
-  await chainCheck();
-  // Check deployments before an authorization read can fail decoding empty data.
-  await assertRegistryTargetsHaveCode(
-    client,
-    chainId,
-    [
-      { role: 'midnightBundlesV2', address: bundle },
-      { role: 'midnight', address: getChainAddress(chainId, 'midnight') },
-    ],
-    chainCheck,
-  );
-  const authorization = await prepareMidnightBundleAuthorization(client, {
-    chainId,
-    account,
-  });
-  return deepFreeze({
-    version: 2,
-    chainId,
-    account,
-    expiresAt: intent.expiresAt,
-    ...(intent.calldataOrigin && { calldataOrigin: intent.calldataOrigin }),
-    steps: [
-      ...(authorization === undefined ? [] : [authorization]),
-      {
-        id: 'midnightTakeWithdraw',
-        label: 'Withdraw Midnight credit',
-        action: {
-          type: 'midnightTakeWithdraw',
-          inputs: {
-            chainId,
-            account,
-            market: parsed.market,
-            target: parsed.target,
-            receiver: parsed.receiver,
-            takeableOffers,
-            deadline: parsed.deadline,
-            referralFeePct: parsed.referralFeePct,
-            referralFeeRecipient: parsed.referralFeeRecipient,
-          },
-        },
+  return {
+    intent,
+    action: {
+      type: 'midnightTakeWithdraw',
+      inputs: {
+        chainId,
+        account,
+        market: parsed.market,
+        target: parsed.target,
+        receiver: parsed.receiver,
+        takeableOffers,
+        deadline: parsed.deadline,
+        referralFeePct: parsed.referralFeePct,
+        referralFeeRecipient: parsed.referralFeeRecipient,
       },
-    ],
-    signatureRequests: [],
-  });
+    },
+    midnight: { tokenPulls: [], authorized: bundle },
+  };
 }
 
 /** @internal Encodes the prepared credit withdrawal from persisted inputs without state reads. */

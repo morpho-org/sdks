@@ -17,6 +17,7 @@ import {
   midnightMarket,
   midnightTwoCollateralMarket,
 } from '../../../test/fixtures/midnight.js';
+import { expectMidnightPlanResolution } from '../../../test/helpers/midnightPlanResolution.js';
 import { midnightSupplyCollateral } from '../../actions/midnight/supplyCollateral.js';
 import {
   ChainIdMismatchError,
@@ -30,6 +31,7 @@ import { parseTransactionPlan, serializeTransactionPlan } from '../serde.js';
 import {
   type MidnightSupplyCollateralPlanParams,
   prepareMidnightSupplyCollateral,
+  resolveMidnightSupplyCollateralPlan,
 } from './supplyCollateral.js';
 
 const midnight = getChainAddress(base.id, 'midnight');
@@ -367,6 +369,30 @@ describe('parseTransactionPlan with Midnight collateral', () => {
       expect.objectContaining({
         path: `$.steps[0].action.inputs.${field}`,
       }),
+    );
+  });
+});
+
+describe('resolveMidnightSupplyCollateralPlan', () => {
+  test('default: rebuilds the prepared deposit and its approval to Midnight core', async () => {
+    const handle = createMockClient(base);
+    mockRead(handle, {
+      address: MarketUtils.getCollateralByIndex(params.market, 1n).token,
+      abi: erc20Abi,
+      functionName: 'allowance',
+      result: 0n,
+    });
+    const plan = await prepareMidnightSupplyCollateral(handle.client, {
+      ...params,
+      collateralIndex: 1n,
+    });
+    expect(plan.steps.map(({ action }) => action.type)).toEqual([
+      'erc20Approval',
+      'midnightSupplyCollateral',
+    ]);
+    expectMidnightPlanResolution(
+      plan,
+      resolveMidnightSupplyCollateralPlan({ ...params, collateralIndex: 1n }, params.now),
     );
   });
 });

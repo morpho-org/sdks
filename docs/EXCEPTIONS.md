@@ -68,6 +68,14 @@ baselines remain in `.github/workflows/AGENTS.md`.
 - **Approved in:** PR #686, which accepted ADR-2026-11-04-transaction-plan-format.
 - **Remove when:** All scoped symbols have graduated from beta. Removing `@experimental` graduates a symbol for good; tagging an already-released stable symbol needs maintainer approval.
 
+## Experimental TransactionPlan simulation in evm-simulation
+
+- **Waives:** The major-bump and deprecation-step requirements of root [§7 releases and versioning](../AGENTS.md#7-releases--versioning), for the beta scope defined by [ADR-2026-12-15-transaction-plan-simulation-derived-limits](./adrs/ADR-2026-12-15-transaction-plan-simulation-derived-limits.md).
+- **Scope:** From the first `@morpho-org/evm-simulation` release that ships `simulateTransactionPlan`, only that function, the exports under `packages/evm-simulation/src/transaction-plan/` tagged `@experimental`, and the `@experimental` `TransactionPlan*` error classes and reason types in `packages/evm-simulation/src/errors.ts`. Their error codes join the stable `SIMULATION_ERROR_CODES` and stay fixed once released. `simulate`, `toSimulationLimits` and every other export keep normal versioning; tags outside these listed locations grant no exemption.
+- **Why:** These entry points take a TransactionPlan, whose format is itself beta, and must follow its breaking changes. A break ships in a minor with a changeset describing it.
+- **Approved in:** The documentation-only PR that added this entry and accepted ADR-2026-12-15-transaction-plan-simulation-derived-limits, with maintainer approval from Jinsuk (GitHub @jinmel).
+- **Remove when:** All scoped symbols have graduated from beta, which they do no later than the TransactionPlan exports they take.
+
 ## Midnight `cancelOffers` retyping in morpho-sdk v10
 
 - **Waives:** Only the deprecation steps of root [§7 deprecation flow](../AGENTS.md#7-releases--versioning) (introduce a successor, deprecate, maintain both for one minor). The major bump, the changeset and the migration guide remain required.

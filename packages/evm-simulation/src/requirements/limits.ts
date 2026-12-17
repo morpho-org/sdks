@@ -1,6 +1,7 @@
 import type {
   MidnightBlueFallbackRollingRollAction,
   TransactionAction,
+  TransactionPlanIntent,
 } from '@morpho-org/morpho-sdk';
 import type {
   MidnightAdapterBuyAction,
@@ -42,6 +43,7 @@ import {
   missingInKindProceeds,
   requiredQuoteGroups,
 } from '../simulate/request/parse-request.js';
+import { toTransactionPlanIntentLimits } from '../transaction-plan/intent-limits.js';
 import { deriveControlEffect } from './effects.js';
 
 type LimitAction = TransactionAction | MidnightAdapterSellAction | MidnightAdapterBuyAction;
@@ -614,6 +616,41 @@ type MidnightRollLimitsResult = SimulationInputLimits & {
 };
 
 /**
+ * Builds the `simulate` limits of a transaction from the caller's intent instead of its action:
+ * the same operation limit `simulateTransactionPlan` derives for a plan prepared from that intent.
+ * Use it for an entity-built transaction whose action `toSimulationLimits` takes no limit for, such
+ * as a Lever, Delever or Close, whose limit comes from the swap bounds morpho-sdk rebuilds from the
+ * intent's quote and snapshot; the quote is trusted as the caller's input. The intent is the
+ * morpho-sdk prepare function's name without `prepare` and its params, with `params.now` set.
+ * The overload follows normal versioning; the `TransactionPlanIntent` type it takes is
+ * experimental, as morpho-sdk's TransactionPlan exports are.
+ * @param params - The intent to derive the limits from.
+ * @param params.intent - The intent, as `simulateTransactionPlan` takes it.
+ * @returns Frozen limits with the intent's one operation limit.
+ * @throws {TransactionPlanSimulationError} `"unsupportedLimits"` for an intent with no derivation
+ *   yet (Vault V2 force redeem, a BlueFallbackRolling roll of another borrower's position), or
+ *   whose share floor needs a block read (the Blue-funded Midnight
+ *   lend publication; `simulateTransactionPlan` derives it).
+ * @throws {SimulationValidationError} When the intent is malformed or its params cannot be rebuilt.
+ * @example
+ * ```ts
+ * import type { BlueLeverPlanParams } from "@morpho-org/morpho-sdk";
+ * import { simulate, toSimulationLimits, type SimulationClient } from "@morpho-org/evm-simulation";
+ * import type { Address, Hex } from "viem";
+ *
+ * declare const client: SimulationClient;
+ * declare const params: BlueLeverPlanParams; // with params.now set
+ * declare const tx: { readonly to: Address; readonly data: Hex; readonly value: bigint };
+ * const result = await simulate(client, {
+ *   transactions: [{ from: params.account, ...tx }],
+ *   limits: toSimulationLimits({ intent: { type: "blueLever", params } }),
+ * });
+ * ```
+ */
+export function toSimulationLimits(params: {
+  readonly intent: TransactionPlanIntent;
+}): SimulationInputLimits;
+/**
  * Builds the {@link SimulationLimits} of a morpho-sdk action transaction, quoting the sides the
  * encoded calldata fixes and the caller supplies.
  *
@@ -755,7 +792,8 @@ type MidnightRollLimitsResult = SimulationInputLimits & {
  * The default `slippageTolerance` applies in addition to the Midnight sell and buy target bounds; pass
  * `slippageTolerance: 0n` to enforce those bounds exactly.
  *
- * Other Midnight actions, including pure publications, and any action type without an
+ * An unfunded `midnightCancelAndMake` that publishes a root derives the exact
+ * `midnightPublication` effect. Other Midnight actions, including a cancel-only bundle, and any action type without an
  * {@link OperationType} throw {@link UnsupportedLimitActionError};
  * `limits: "none"` remains the opt-out for transactions no operation type covers.
  *
@@ -1105,7 +1143,19 @@ export function toSimulationLimits(
   },
 ): LimitsResult;
 export function toSimulationLimits(action: TransactionAction, options: LimitOptions): LimitsResult;
-export function toSimulationLimits(action: LimitAction, options: LimitOptions): LimitsResult {
+export function toSimulationLimits(
+  input: LimitAction | { readonly intent: TransactionPlanIntent },
+  limitOptions?: LimitOptions,
+): LimitsResult | SimulationInputLimits {
+  if (limitOptions === undefined && 'intent' in input) {
+    const { operations, effects } = toTransactionPlanIntentLimits(input.intent);
+    return deepFreeze({
+      operations: [...operations],
+      ...(effects !== undefined && { effects: [...effects] }),
+    });
+  }
+  const action = input as LimitAction;
+  const options = limitOptions as LimitOptions;
   const effect =
     action.type === 'midnightAdapterSell' || action.type === 'midnightAdapterBuy'
       ? undefined

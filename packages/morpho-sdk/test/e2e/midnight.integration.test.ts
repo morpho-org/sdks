@@ -41,7 +41,7 @@ import {
 } from 'viem';
 import { expect } from 'vitest';
 
-import type { MidnightActionOutput } from '../../src/entities/midnight/types.js';
+import type { MidnightActionOutput } from '../../src/types/midnightParams.js';
 
 import {
   type ActionRequirement,

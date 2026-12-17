@@ -11,6 +11,7 @@ import {
   midnightMarket,
   midnightTwoCollateralMarket,
 } from '../../../test/fixtures/midnight.js';
+import { expectMidnightPlanResolution } from '../../../test/helpers/midnightPlanResolution.js';
 import {
   AccrualPositionUserMismatchError,
   buildTransaction,
@@ -30,6 +31,7 @@ import {
   WithdrawExceedsCollateralError,
   WithdrawMakesPositionUnhealthyError,
 } from '../../index.js';
+import { resolveMidnightRepayWithdrawCollateralPlan } from './repayWithdrawCollateral.js';
 
 const chainId = base.id;
 const account = midnightAddresses.taker;
@@ -562,4 +564,30 @@ describe('prepareMidnightRepayWithdrawCollateral', () => {
       expect(request.mock.calls.filter(([call]) => call.method === 'eth_chainId')).toHaveLength(1);
     },
   );
+});
+
+describe('resolveMidnightRepayWithdrawCollateralPlan', () => {
+  test('default: rebuilds the prepared repayment, its loan approval and the bundle authorization', async () => {
+    const plan = await prepareMidnightRepayWithdrawCollateral(
+      mockPrerequisites({ authorized: false, allowance: 0n }).client,
+      inputs(),
+    );
+    expect(plan.steps.map(({ action }) => action.type)).toEqual([
+      'erc20Approval',
+      'midnightAuthorization',
+      'midnightRepayWithdrawCollateral',
+    ]);
+    expectMidnightPlanResolution(
+      plan,
+      resolveMidnightRepayWithdrawCollateralPlan(inputs(), 1_000n),
+    );
+  });
+
+  test('behavior: a withdrawal-only repayment pulls no token', () => {
+    const resolution = resolveMidnightRepayWithdrawCollateralPlan(
+      { ...inputs(), repay: { type: 'assets', assets: 0n } },
+      1_000n,
+    );
+    expect(resolution.midnight).toEqual({ tokenPulls: [], authorized: bundle });
+  });
 });

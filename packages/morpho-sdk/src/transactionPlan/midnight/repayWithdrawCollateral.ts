@@ -3,6 +3,7 @@ import type { Client } from 'viem';
 
 import { deepFreeze, getChainAddress, Time } from '@morpho-org/morpho-ts';
 
+import type { MidnightPlanPermissions, PlanResolution } from '../resolution.js';
 import type { Action, TransactionPlan } from '../types.js';
 
 import {
@@ -176,8 +177,69 @@ export async function prepareMidnightRepayWithdrawCollateral(
   client: Client,
   params: MidnightRepayWithdrawCollateralPlanParams,
 ): Promise<TransactionPlan> {
+  const { chainId, account } = params;
+  const { intent, action, midnight } = resolveMidnightRepayWithdrawCollateralPlan(
+    params,
+    params.now ?? Time.timestamp(),
+  );
+  const chainCheck = createChainCheck(client, chainId);
+  await chainCheck();
+  const spender = getChainAddress(chainId, 'midnightBundlesV2');
+  // Check deployments before an allowance or authorization read can fail decoding empty data.
+  await assertRegistryTargetsHaveCode(
+    client,
+    chainId,
+    [
+      { role: 'midnightBundlesV2', address: spender },
+      { role: 'midnight', address: getChainAddress(chainId, 'midnight') },
+    ],
+    chainCheck,
+  );
+  const [approvals, authorization] = await Promise.all([
+    Promise.all(
+      midnight.tokenPulls.map(({ token, amount }) =>
+        getTokenRequirements(client, {
+          chainId,
+          token,
+          owner: account,
+          spender,
+          amount,
+          approvalId: (index) => `${actionId}:approval:${index}`,
+        }),
+      ),
+    ),
+    prepareMidnightBundleAuthorization(client, { chainId, account }),
+  ]);
+  return deepFreeze({
+    version: 2,
+    chainId,
+    account,
+    expiresAt: intent.expiresAt,
+    ...(intent.calldataOrigin && { calldataOrigin: intent.calldataOrigin }),
+    steps: [
+      ...approvals.flatMap((requirements) => requirements.approvals),
+      ...(authorization === undefined ? [] : [authorization]),
+      { id: actionId, label: 'Repay Midnight debt or withdraw collateral', action },
+    ],
+    signatureRequests: [],
+  });
+}
+
+/**
+ * @internal The pure part of {@link prepareMidnightRepayWithdrawCollateral}: the intent, the
+ * step's action, the loan-token pull to MidnightBundlesV2 (none for a zero repayment) and the
+ * bundle authorization it needs, with no RPC read and no clock.
+ * @param params - The params passed to `prepareMidnightRepayWithdrawCollateral`.
+ * @param now - The reference time in Unix seconds.
+ * @returns The plan resolution of the repayment and withdrawal.
+ */
+export function resolveMidnightRepayWithdrawCollateralPlan(
+  params: MidnightRepayWithdrawCollateralPlanParams,
+  now: bigint,
+): PlanResolution<'midnightRepayWithdrawCollateral'> & {
+  readonly midnight: MidnightPlanPermissions;
+} {
   const { chainId, account, marketData, positionData, nativeAmount } = params;
-  const now = params.now ?? Time.timestamp();
   // Reject a non-bigint clock before the default expiry sum can concatenate strings.
   validateReferenceTime(now);
   const intent = resolveIntent(
@@ -230,65 +292,31 @@ export async function prepareMidnightRepayWithdrawCollateral(
     collateralWithdrawals: parsed.collateralWithdrawals,
   });
 
-  const chainCheck = createChainCheck(client, chainId);
-  await chainCheck();
   const spender = getChainAddress(chainId, 'midnightBundlesV2');
-  // Check deployments before an allowance or authorization read can fail decoding empty data.
-  await assertRegistryTargetsHaveCode(
-    client,
-    chainId,
-    [
-      { role: 'midnightBundlesV2', address: spender },
-      { role: 'midnight', address: getChainAddress(chainId, 'midnight') },
-    ],
-    chainCheck,
-  );
   const { repay, market } = parsed;
   const amount = repay.type === 'assets' ? repay.assets : repay.maxBuyerAssets;
-  const [{ approvals }, authorization] = await Promise.all([
-    amount === 0n
-      ? { approvals: [] }
-      : getTokenRequirements(client, {
-          chainId,
-          token: market.struct.loanToken,
-          owner: account,
-          spender,
-          amount,
-          approvalId: (index) => `${actionId}:approval:${index}`,
+  return {
+    intent,
+    action: {
+      type: actionId,
+      inputs: {
+        chainId,
+        account,
+        market: market.struct,
+        repay,
+        ...(nativeAmount !== undefined && {
+          nativeAssets: parsed.nativeFunding.value,
         }),
-    prepareMidnightBundleAuthorization(client, { chainId, account }),
-  ]);
-  return deepFreeze({
-    version: 2,
-    chainId,
-    account,
-    expiresAt: intent.expiresAt,
-    ...(intent.calldataOrigin && { calldataOrigin: intent.calldataOrigin }),
-    steps: [
-      ...approvals,
-      ...(authorization === undefined ? [] : [authorization]),
-      {
-        id: actionId,
-        label: 'Repay Midnight debt or withdraw collateral',
-        action: {
-          type: actionId,
-          inputs: {
-            chainId,
-            account,
-            market: market.struct,
-            repay,
-            ...(nativeAmount !== undefined && {
-              nativeAssets: parsed.nativeFunding.value,
-            }),
-            collateralWithdrawals: parsed.collateralWithdrawals,
-            collateralReceiver: parsed.collateralReceiver,
-            deadline: parsed.deadline,
-          },
-        },
+        collateralWithdrawals: parsed.collateralWithdrawals,
+        collateralReceiver: parsed.collateralReceiver,
+        deadline: parsed.deadline,
       },
-    ],
-    signatureRequests: [],
-  });
+    },
+    midnight: {
+      tokenPulls: amount === 0n ? [] : [{ token: market.struct.loanToken, spender, amount }],
+      authorized: spender,
+    },
+  };
 }
 
 function invalidRepayType(path: string) {

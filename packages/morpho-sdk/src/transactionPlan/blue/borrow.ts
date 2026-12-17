@@ -5,6 +5,7 @@ import { type Client, maxUint256 } from 'viem';
 
 import type { VaultV2BlueReallocation } from '../../types/index.js';
 import type { IntentParams } from '../intent.js';
+import type { PlanResolution } from '../resolution.js';
 import type { Action, SignatureRequest, TransactionPlan } from '../types.js';
 
 import { blueBorrow } from '../../actions/blue/borrow.js';
@@ -15,9 +16,15 @@ import {
 } from '../../helpers/getBlueBundlesV1QuoteTimestamp.js';
 import { getPositionHealthMaxLtv } from '../../helpers/validate.js';
 import { freezePlan, planHeader } from '../assemble.js';
-import { IncompleteTransactionPlanError, InvalidTransactionPlanError } from '../error.js';
+import { IncompleteTransactionPlanError } from '../error.js';
 import { getPlanObject, validatePlanField, validatePlanFields } from '../validation.js';
-import { type BlueMarketSnapshot, type BluePositionSnapshot, prepareBlue } from './prepare.js';
+import {
+  type BlueMarketSnapshot,
+  type BluePositionSnapshot,
+  getBluePermissions,
+  prepareBlueRequirements,
+  resolveBlueIntent,
+} from './prepare.js';
 import {
   BUNDLES_COMMON_FIELDS,
   signatureRoles,
@@ -56,6 +63,56 @@ export interface BlueBorrowPlanParams extends IntentParams {
   /** Maximum WAD-scaled penalty rate per reallocation in [0, WAD], defaulting to zero. Each rate applies to that reallocation's assets, so it does not bound total proceeds lost. */
   readonly maxPenalty?: bigint;
   readonly now?: bigint;
+}
+
+/**
+ * @internal The pure part of a Blue borrow plan: its intent, borrow action and authorization.
+ * Shared by `prepareBlueBorrow` and simulators that rebuild the operation from its params.
+ */
+export function resolveBlueBorrowPlan(
+  params: BlueBorrowPlanParams,
+  now: bigint,
+): PlanResolution<'blueBorrow'> {
+  const { maxPenalty } = params;
+  const intent = resolveBlueIntent(params, now);
+  const marketParams = params.marketData.market.params;
+  const position = params.positionData.position;
+  const inputs = {
+    chainId: params.chainId,
+    account: params.account,
+    marketParams: { ...marketParams },
+    borrowAssets: params.borrowAssets,
+    authorizationNonce: 0n,
+    maxLtv: maxUint256,
+    reallocations: structuredClone(params.reallocations ?? []),
+    ...(maxPenalty !== undefined && { maxPenalty }),
+    ...normalizeBundlesCommonParams({
+      deadline: intent.deadline,
+      referralFeePct: intent.referralFeePct,
+      referralFeeRecipient: intent.referralFeeRecipient,
+    }),
+  };
+  // Validate the pure encoding, including aggregate penalties, before any RPC reads.
+  buildBlueBorrow({ type: 'blueBorrow', inputs, signatureRequestIds: {} }, []);
+  // Reject debt that exceeds the buffered LLTV at the shared health horizon.
+  const horizon = {
+    lastUpdate: position.market.lastUpdate,
+    now,
+    deadline: intent.deadline,
+  };
+  const maxLtv = getPositionHealthMaxLtv({
+    positionData: position.accrueInterest(getBlueBundlesV1QuoteTimestamp(horizon)),
+    additionalCollateral: 0n,
+    borrowAmount: params.borrowAssets,
+    marketId: params.marketId,
+    lltv: marketParams.lltv,
+    unboundedDeadline: isUnboundedBlueBundlesV1Deadline(horizon),
+  });
+  return {
+    intent,
+    action: { type: 'blueBorrow', inputs: { ...inputs, maxLtv } },
+    ...getBluePermissions(params.chainId, { needsAuthorization: true }),
+  };
 }
 
 /**
@@ -146,56 +203,15 @@ export async function prepareBlueBorrow(
     deployless,
     now,
   };
-  let inputs: Extract<Action, { type: 'blueBorrow' }>['inputs'] | undefined;
-  const { intent, steps, signatureRequests, morphoAuthorizationRequestId } = await prepareBlue(
-    { client, params },
-    (resolvedIntent) => {
-      const marketParams = params.marketData.market.params;
-      const position = params.positionData.position;
-      inputs = {
-        chainId: params.chainId,
-        account: params.account,
-        marketParams: { ...marketParams },
-        borrowAssets: params.borrowAssets,
-        authorizationNonce: 0n,
-        maxLtv: maxUint256,
-        reallocations: structuredClone(params.reallocations ?? []),
-        ...(maxPenalty !== undefined && { maxPenalty }),
-        ...normalizeBundlesCommonParams({
-          deadline: resolvedIntent.deadline,
-          referralFeePct: resolvedIntent.referralFeePct,
-          referralFeeRecipient: resolvedIntent.referralFeeRecipient,
-        }),
-      };
-      // Validate the pure encoding, including aggregate penalties, before any RPC reads.
-      buildBlueBorrow({ type: 'blueBorrow', inputs, signatureRequestIds: {} }, []);
-      // Reject debt that exceeds the buffered LLTV at the shared health horizon.
-      const horizon = {
-        lastUpdate: position.market.lastUpdate,
-        now,
-        deadline: resolvedIntent.deadline,
-      };
-      const maxLtv = getPositionHealthMaxLtv({
-        positionData: position.accrueInterest(getBlueBundlesV1QuoteTimestamp(horizon)),
-        additionalCollateral: 0n,
-        borrowAmount: params.borrowAssets,
-        marketId: params.marketId,
-        lltv: marketParams.lltv,
-        unboundedDeadline: isUnboundedBlueBundlesV1Deadline(horizon),
-      });
-      inputs = { ...inputs, maxLtv };
-      return { id: 'blueBorrow', needsAuthorization: true };
-    },
+  const resolution = resolveBlueBorrowPlan(params, now);
+  const { intent, action } = resolution;
+  const { steps, signatureRequests, morphoAuthorizationRequestId } = await prepareBlueRequirements(
+    { client, chainId, account, now, id: 'blueBorrow' },
+    resolution,
   );
-  if (inputs === undefined) {
-    throw new InvalidTransactionPlanError({
-      path: 'inputs',
-      reason: 'expected prepared borrow inputs',
-    });
-  }
   return freezePlan(
     {
-      ...planHeader({ chainId: inputs.chainId, account: inputs.account }, intent),
+      ...planHeader({ chainId: action.inputs.chainId, account: action.inputs.account }, intent),
       steps: [
         ...steps,
         {
@@ -204,7 +220,7 @@ export async function prepareBlueBorrow(
           action: {
             type: 'blueBorrow',
             inputs: {
-              ...inputs,
+              ...action.inputs,
               authorizationNonce:
                 signatureRequests.find((request) => request.id === morphoAuthorizationRequestId)
                   ?.args.nonce ?? 0n,

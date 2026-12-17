@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 import { RpcTransportError } from '../../src/index.js';
 import { simulateOrThrow, simulationClientFor } from '../../src/test-helpers/index.js';
 
-const MONAD_RPC = 'https://rpc.monad.xyz';
+const MONAD_RPC = 'https://rpc3.monad.xyz';
 
 const paramsFor = (callGasLimit?: bigint) => ({
   client: simulationClientFor(MONAD_RPC, monad),
@@ -70,14 +70,8 @@ describe.skipIf(!process.env.MONAD_LIVE_RPC)('Monad per-call gas limit', () => {
         },
       ],
     };
-    const error = await simulateOrThrow(simulationClient, request, options).catch(
-      (cause: unknown) => cause,
-    );
-    expect(error).toBeInstanceOf(RpcTransportError);
-    let message = '';
-    for (let cause: unknown = error; cause instanceof Error; cause = cause.cause)
-      message += cause.message;
-    expect(message).toContain('sender not eoa');
+    const direct = await simulateOrThrow(simulationClient, request, options);
+    expect(BigInt(direct.calls[0]!.returnData)).toBe(balance);
     const result = await simulateOrThrow(
       simulationClient,
       {

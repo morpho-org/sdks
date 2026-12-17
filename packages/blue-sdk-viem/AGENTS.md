@@ -8,7 +8,6 @@
 - Keep non-Blue-specific ABI literals defined in `@morpho-org/morpho-ts` and re-export them from `src/abis.ts` for compatibility. Blue-specific viem ABI literals stay local.
   - **ERC-3643 compatibility.** `erc3643Abi` and `erc3643IdentityRegistryAbi` stay local (see [docs/EXCEPTIONS.md](../../docs/EXCEPTIONS.md#erc-3643-abi-compatibility)).
 - Augment classes only in `src/augment`, e.g. `Market.fetch = fetchMarket`.
-- Keep `fetch/`, `queries/`, and `augment/` names aligned with the matching `blue-sdk` entity names.
 - Use `readContractRestructured` when tuple fields should map to named object properties.
 - Fetch params pass through viem call fields: `account`, `blockNumber`, `blockTag`, `stateOverride`.
 - Normalize unsafe user addresses with `safeGetAddress`, not lowercasing alone.
@@ -19,6 +18,5 @@
 ## Continuous Improvement
 
 - Keep viem/RPC I/O explicit at this package boundary; core entity classes stay in `blue-sdk`.
-- Existing code may predate current conventions; do not widen divergence when touching it.
 - Prefer typed errors and protocol-faithful return types over generic failures or broad abstractions.
 - If a convention cannot yet be met, record the exception in [docs/EXCEPTIONS.md](../../docs/EXCEPTIONS.md), point to it from this file, and make the touched surface closer to the target design.

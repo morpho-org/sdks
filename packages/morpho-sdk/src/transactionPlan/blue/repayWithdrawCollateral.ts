@@ -3,6 +3,7 @@ import { Time } from '@morpho-org/morpho-ts';
 import { type Client, maxUint256 } from 'viem';
 
 import type { Funding, IntentParams } from '../intent.js';
+import type { PlanResolution } from '../resolution.js';
 import type { Action, SignatureRequest, TransactionPlan } from '../types.js';
 
 import {
@@ -35,7 +36,13 @@ import {
 import { getVaultPermit, validateTokenPermitRequest } from '../permit.js';
 import { getPlanObject, validatePlanFields } from '../validation.js';
 import { validateMorphoAuthorizationRequest } from './authorization.js';
-import { type BlueMarketSnapshot, type BluePositionSnapshot, prepareBlue } from './prepare.js';
+import {
+  type BlueMarketSnapshot,
+  type BluePositionSnapshot,
+  getBluePermissions,
+  prepareBlueRequirements,
+  resolveBlueIntent,
+} from './prepare.js';
 import { BUNDLES_COMMON_FIELDS, signatureRoles, validateStoredBlueMarketParams } from './stored.js';
 
 /**
@@ -61,6 +68,117 @@ export type BlueRepayWithdrawCollateralPlanParams = IntentParams & {
     | { readonly repayAssets: bigint; readonly repayShares?: never }
     | { readonly repayShares: bigint; readonly repayAssets?: never }
   );
+
+/**
+ * @internal The pure part of a Blue repay and collateral withdrawal plan: its intent, action,
+ * token pull and authorization. Shared by `prepareBlueRepayWithdrawCollateral` and simulators
+ * that rebuild the operation from its params.
+ */
+export function resolveBlueRepayWithdrawCollateralPlan(
+  params: BlueRepayWithdrawCollateralPlanParams,
+  now: bigint,
+): PlanResolution<'blueRepayWithdrawCollateral'> {
+  const captured = captureRepayWithdrawInputs(params, now);
+  const { chainId, account, marketId, marketData } = captured;
+  const intent = resolveBlueIntent(captured, now);
+  const marketParams = marketData.market.params;
+  const common = parseBlueBundlesV1Common({
+    chainId,
+    userAddress: account,
+    deadline: intent.deadline,
+    referralFeePct: intent.referralFeePct,
+    referralFeeRecipient: intent.referralFeeRecipient,
+  });
+  const { repayAssets, repayShares, collateralAssets, hasRepay } = getRepayWithdrawAmounts(
+    params,
+    marketId,
+  );
+  const quoteParams = {
+    positionData: getMatchingPosition(captured),
+    marketId,
+    repayAssets,
+    repayShares,
+    deadline: intent.deadline,
+    now,
+  };
+  const healthQuote = quoteWithdrawal(quoteParams, collateralAssets);
+  const expectedRepayAssets =
+    healthQuote?.expectedRepayAssets ?? quoteBlueRepayFunding(quoteParams);
+  const maxRepayAssets =
+    expectedRepayAssets +
+    getBlueBundlesV1ReferralFeeAssets(expectedRepayAssets, common.referralFeePct);
+  const nativeValue = parseNativeFunding({
+    chainId,
+    token: marketParams.loanToken,
+    fundedAmount: maxRepayAssets,
+    nativeAmount: params.funding?.type === 'native' ? maxRepayAssets : undefined,
+  });
+  let maxLtv = maxUint256;
+  if (healthQuote !== undefined) {
+    const { accruedPosition, simulatedRepayShares } = healthQuote;
+    const postRepayPosition = hasRepay
+      ? accruedPosition.repay(repayAssets, simulatedRepayShares).position
+      : accruedPosition;
+    // Reject withdrawals that leave debt above the buffered LLTV.
+    maxLtv = getPositionHealthAfterWithdrawMaxLtv({
+      positionData: postRepayPosition,
+      withdrawAmount: collateralAssets,
+      lltv: marketParams.lltv,
+      marketId,
+      unboundedDeadline: isUnboundedBlueBundlesV1Deadline({
+        lastUpdate: quoteParams.positionData.market.lastUpdate,
+        now,
+        deadline: intent.deadline,
+      }),
+    });
+  }
+  const tx = blueRepayWithdrawCollateral({
+    market: { chainId, marketParams },
+    args: {
+      userAddress: account,
+      repayAssets,
+      repayShares,
+      maxRepayAssets,
+      collateralAssets,
+      maxLtv,
+      nativeAmount: nativeValue > 0n ? nativeValue : undefined,
+      ...common,
+    },
+  });
+  const {
+    market: _market,
+    onBehalf: _onBehalf,
+    referralFeeAssets: _fee,
+    nativeAmount,
+    ...args
+  } = tx.action.args;
+  return {
+    intent,
+    action: {
+      type: 'blueRepayWithdrawCollateral',
+      inputs: {
+        ...args,
+        ...(nativeAmount !== undefined && { nativeAssets: nativeAmount }),
+        chainId,
+        account,
+        marketParams: {
+          loanToken: marketParams.loanToken,
+          collateralToken: marketParams.collateralToken,
+          oracle: marketParams.oracle,
+          irm: marketParams.irm,
+          lltv: marketParams.lltv,
+        },
+      },
+    },
+    ...getBluePermissions(chainId, {
+      tokenPull:
+        args.maxRepayAssets > 0n && !nativeAmount
+          ? { token: marketParams.loanToken, amount: args.maxRepayAssets }
+          : undefined,
+      needsAuthorization: args.collateralAssets > 0n,
+    }),
+  };
+}
 
 /**
  * Prepares one BlueBundlesV1 repayment and collateral withdrawal from caller-fetched snapshots.
@@ -104,7 +222,6 @@ export type BlueRepayWithdrawCollateralPlanParams = IntentParams & {
  * @throws {UnexpectedRequirementSignatureError} when a signable prerequisite has no bigint nonce.
  * @throws {TransactionPlanSignatureMismatchError} when a permit request disagrees with the exact token pull.
  * @throws {MissingContractCodeError} when BlueBundlesV1 or Morpho Blue has no deployed code.
- * @throws {IncompleteTransactionPlanError} when no operation inputs were resolved during preparation.
  * @throws {viem.BaseError} when an allowance, nonce, metadata, authorization, chain ID or bytecode read fails.
  * @example
  * ```ts
@@ -124,109 +241,13 @@ export async function prepareBlueRepayWithdrawCollateral(
   params: BlueRepayWithdrawCollateralPlanParams,
 ): Promise<TransactionPlan> {
   const id = 'blueRepayWithdrawCollateral';
-  const captured = captureRepayWithdrawInputs(params);
-  const { chainId, account, marketId, marketData, now } = captured;
-  let inputs: Extract<Action, { type: typeof id }>['inputs'] | undefined;
-  const prepared = await prepareBlue({ client, params: captured }, (intent) => {
-    const marketParams = marketData.market.params;
-    // Reject chain and referral mismatches before deriving a repayment quote.
-    validateChainId(client.chain?.id, chainId);
-    const common = parseBlueBundlesV1Common({
-      chainId,
-      userAddress: account,
-      deadline: intent.deadline,
-      referralFeePct: intent.referralFeePct,
-      referralFeeRecipient: intent.referralFeeRecipient,
-    });
-    const { repayAssets, repayShares, collateralAssets, hasRepay } = getRepayWithdrawAmounts(
-      params,
-      marketId,
-    );
-    const quoteParams = {
-      positionData: getMatchingPosition(captured),
-      marketId,
-      repayAssets,
-      repayShares,
-      deadline: intent.deadline,
-      now,
-    };
-    const healthQuote = quoteWithdrawal(quoteParams, collateralAssets);
-    const expectedRepayAssets =
-      healthQuote?.expectedRepayAssets ?? quoteBlueRepayFunding(quoteParams);
-    const maxRepayAssets =
-      expectedRepayAssets +
-      getBlueBundlesV1ReferralFeeAssets(expectedRepayAssets, common.referralFeePct);
-    const nativeValue = parseNativeFunding({
-      chainId,
-      token: marketParams.loanToken,
-      fundedAmount: maxRepayAssets,
-      nativeAmount: params.funding?.type === 'native' ? maxRepayAssets : undefined,
-    });
-    let maxLtv = maxUint256;
-    if (healthQuote !== undefined) {
-      const { accruedPosition, simulatedRepayShares } = healthQuote;
-      const postRepayPosition = hasRepay
-        ? accruedPosition.repay(repayAssets, simulatedRepayShares).position
-        : accruedPosition;
-      // Reject withdrawals that leave debt above the buffered LLTV.
-      maxLtv = getPositionHealthAfterWithdrawMaxLtv({
-        positionData: postRepayPosition,
-        withdrawAmount: collateralAssets,
-        lltv: marketParams.lltv,
-        marketId,
-        unboundedDeadline: isUnboundedBlueBundlesV1Deadline({
-          lastUpdate: quoteParams.positionData.market.lastUpdate,
-          now,
-          deadline: intent.deadline,
-        }),
-      });
-    }
-    const tx = blueRepayWithdrawCollateral({
-      market: { chainId, marketParams },
-      args: {
-        userAddress: account,
-        repayAssets,
-        repayShares,
-        maxRepayAssets,
-        collateralAssets,
-        maxLtv,
-        nativeAmount: nativeValue > 0n ? nativeValue : undefined,
-        ...common,
-      },
-    });
-    const {
-      market: _market,
-      onBehalf: _onBehalf,
-      referralFeeAssets: _fee,
-      nativeAmount,
-      ...args
-    } = tx.action.args;
-    inputs = {
-      ...args,
-      ...(nativeAmount !== undefined && { nativeAssets: nativeAmount }),
-      chainId,
-      account,
-      marketParams: {
-        loanToken: marketParams.loanToken,
-        collateralToken: marketParams.collateralToken,
-        oracle: marketParams.oracle,
-        irm: marketParams.irm,
-        lltv: marketParams.lltv,
-      },
-    };
-    return {
-      id,
-      tokenPull:
-        args.maxRepayAssets > 0n && !nativeAmount
-          ? { token: marketParams.loanToken, amount: args.maxRepayAssets }
-          : undefined,
-      needsAuthorization: args.collateralAssets > 0n,
-    };
-  });
+  const { chainId, account } = params;
+  const now = params.now ?? Time.timestamp();
+  // Reject a client on another chain before deriving a repayment quote.
+  validateChainId(client.chain?.id, chainId);
+  const resolution = resolveBlueRepayWithdrawCollateralPlan(params, now);
+  const prepared = await prepareBlueRequirements({ client, chainId, account, now, id }, resolution);
   await validateClientChainId(client, chainId);
-  if (inputs === undefined) {
-    throw new IncompleteTransactionPlanError(id);
-  }
   const signatureRequestIds = signatureRoles({
     tokenPermit: prepared.signatureRequests.find((request) => request.kind === 'permit')?.id,
     morphoAuthorization: prepared.morphoAuthorizationRequestId,
@@ -234,12 +255,13 @@ export async function prepareBlueRepayWithdrawCollateral(
   const authorization = prepared.signatureRequests.find(
     (request) => request.kind === 'morphoAuthorization',
   );
-  if (authorization !== undefined) {
-    inputs = { ...inputs, authorizationNonce: authorization.args.nonce };
-  }
+  const inputs =
+    authorization === undefined
+      ? resolution.action.inputs
+      : { ...resolution.action.inputs, authorizationNonce: authorization.args.nonce };
   return freezePlan(
     {
-      ...planHeader({ chainId, account }, prepared.intent),
+      ...planHeader({ chainId, account }, resolution.intent),
       steps: [
         ...prepared.steps,
         {
@@ -279,7 +301,7 @@ const MARKET_STATE_FIELDS = [
   'rateAtTarget',
 ] as const satisfies readonly (keyof Market)[];
 
-function captureRepayWithdrawInputs(params: BlueRepayWithdrawCollateralPlanParams) {
+function captureRepayWithdrawInputs(params: BlueRepayWithdrawCollateralPlanParams, now: bigint) {
   const { chainId, account, marketId, marketData, positionData } = params;
   return {
     chainId,
@@ -290,7 +312,7 @@ function captureRepayWithdrawInputs(params: BlueRepayWithdrawCollateralPlanParam
       chainId: positionData.chainId,
       position: positionData.position,
     },
-    now: params.now ?? Time.timestamp(),
+    now,
     expiresAt: params.expiresAt,
     supportSignature: params.supportSignature,
     referralFee: params.referralFee,

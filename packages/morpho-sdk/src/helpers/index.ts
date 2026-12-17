@@ -27,6 +27,7 @@ export {
   MIN_VAULT_V2_DEAD_ASSETS,
   VAULT_DEPOSIT_MAX_DEADLINE_SECONDS,
 } from './constant.js';
+export { quoteBlueParkingShares } from './blueParkingShares.js';
 export {
   validateBlueMarketDeadShares,
   validateVaultV1DeadShares,

@@ -190,6 +190,12 @@ export function resolveApprovalLimits(params: {
       ...(registry.ecrecoverAuthorizer === undefined
         ? {}
         : { ecrecoverAuthorizer: registry.ecrecoverAuthorizer }),
+      ...(registry.midnightBundlesV2 === undefined
+        ? {}
+        : { midnightBundlesV2: registry.midnightBundlesV2 }),
+      midnightRatifiers: [registry.priceRatifierV1, registry.rateRatifierV1].filter(
+        (ratifier): ratifier is Address => ratifier !== undefined,
+      ),
       ...(registry.blueFallbackRolling === undefined
         ? {}
         : { blueFallbackRolling: registry.blueFallbackRolling }),

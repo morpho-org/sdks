@@ -1,7 +1,9 @@
 import { type MarketId, MarketUtils } from '@morpho-org/blue-sdk';
+import { Time } from '@morpho-org/morpho-ts';
 import { type Client, zeroAddress } from 'viem';
 
 import type { Funding, IntentParams } from '../intent.js';
+import type { PlanResolution } from '../resolution.js';
 import type { Action, SignatureRequest, TransactionPlan } from '../types.js';
 
 import { blueSupplyCollateral } from '../../actions/blue/supplyCollateral.js';
@@ -21,7 +23,12 @@ import { freezePlan, planHeader } from '../assemble.js';
 import { InvalidTransactionPlanError, TransactionPlanSignatureMismatchError } from '../error.js';
 import { getSignedTokenPermit, validateTokenPermitRequest } from '../permit.js';
 import { getPlanObject, validatePlanFields } from '../validation.js';
-import { type BlueMarketSnapshot, prepareBlue } from './prepare.js';
+import {
+  type BlueMarketSnapshot,
+  getBluePermissions,
+  prepareBlueRequirements,
+  resolveBlueIntent,
+} from './prepare.js';
 import { BUNDLES_COMMON_FIELDS, signatureRoles } from './stored.js';
 
 type SupplyCollateralAction = Extract<Action, { type: 'blueSupplyCollateral' }>;
@@ -46,6 +53,49 @@ export interface BlueSupplyCollateralPlanParams extends IntentParams, ReferenceT
   readonly collateralAssets: bigint;
   /** Defaults to ERC-20; native funding requires wNative collateral and stores `nativeAssets = collateralAssets`. */
   readonly funding?: Funding;
+}
+
+/**
+ * @internal The pure part of a Blue collateral supply plan: its intent, action and token pull.
+ * Shared by `prepareBlueSupplyCollateral` and simulators that rebuild the operation from its params.
+ */
+export function resolveBlueSupplyCollateralPlan(
+  params: BlueSupplyCollateralPlanParams,
+  now: bigint,
+): PlanResolution<'blueSupplyCollateral'> {
+  const { chainId, account, collateralAssets, marketData } = params;
+  const { id, loanToken, collateralToken, oracle, irm, lltv } = marketData.market.params;
+  const marketParams = { id, loanToken, collateralToken, oracle, irm, lltv };
+  const native = params.funding?.type === 'native';
+  const intent = resolveBlueIntent(params, now);
+  validateUint256Field('collateralAssets', collateralAssets);
+  if (collateralAssets === 0n) {
+    throw new NonPositiveInputError('collateralAssets', collateralAssets);
+  }
+  // Reject invalid fees before resolving any token prerequisites.
+  validateReferralFee(intent);
+  if (native) {
+    validateNativeAsset(chainId, collateralToken);
+  }
+  return {
+    intent,
+    action: {
+      type: actionId,
+      inputs: {
+        chainId,
+        account,
+        marketParams,
+        collateralAssets,
+        ...(native && { nativeAssets: collateralAssets }),
+        deadline: intent.deadline,
+        referralFeePct: intent.referralFeePct,
+        referralFeeRecipient: intent.referralFeeRecipient ?? zeroAddress,
+      },
+    },
+    ...getBluePermissions(chainId, {
+      tokenPull: native ? undefined : { token: collateralToken, amount: collateralAssets },
+    }),
+  };
 }
 
 /**
@@ -109,52 +159,27 @@ export async function prepareBlueSupplyCollateral(
   client: Client,
   params: BlueSupplyCollateralPlanParams,
 ): Promise<TransactionPlan> {
-  const { chainId, account, collateralAssets, marketData } = params;
-  const { id, loanToken, collateralToken, oracle, irm, lltv } = marketData.market.params;
-  const marketParams = { id, loanToken, collateralToken, oracle, irm, lltv };
-  const native = params.funding?.type === 'native';
-  const { intent, steps, signatureRequests } = await prepareBlue(
-    { client, params },
-    (resolvedIntent) => {
-      validateUint256Field('collateralAssets', collateralAssets);
-      if (collateralAssets === 0n) {
-        throw new NonPositiveInputError('collateralAssets', collateralAssets);
-      }
-      // Reject invalid fees before resolving any token prerequisites.
-      validateReferralFee(resolvedIntent);
-      if (native) {
-        validateNativeAsset(chainId, collateralToken);
-      }
-      return {
-        id: actionId,
-        tokenPull: native ? undefined : { token: collateralToken, amount: collateralAssets },
-      };
-    },
+  const { chainId, account } = params;
+  const now = params.now ?? Time.timestamp();
+  const resolution = resolveBlueSupplyCollateralPlan(params, now);
+  const { steps, signatureRequests } = await prepareBlueRequirements(
+    { client, chainId, account, now, id: actionId },
+    resolution,
   );
-  if (native) {
+  if (resolution.tokenPull === undefined) {
     await validateClientChainId(client, chainId);
   }
   const tokenPermit = signatureRequests.find(({ kind }) => kind === 'permit');
   return freezePlan(
     {
-      ...planHeader({ chainId, account }, intent),
+      ...planHeader({ chainId, account }, resolution.intent),
       steps: [
         ...steps,
         {
           id: actionId,
           label: 'Supply Blue collateral',
           action: {
-            type: actionId,
-            inputs: {
-              chainId,
-              account,
-              marketParams,
-              collateralAssets,
-              ...(native && { nativeAssets: collateralAssets }),
-              deadline: intent.deadline,
-              referralFeePct: intent.referralFeePct,
-              referralFeeRecipient: intent.referralFeeRecipient ?? zeroAddress,
-            },
+            ...resolution.action,
             signatureRequestIds: signatureRoles({
               tokenPermit: tokenPermit?.id,
             }),

@@ -41,6 +41,12 @@ export {
 } from './error.js';
 export type { Funding, IntentParams, ReferralFee } from './intent.js';
 export type {
+  TransactionPlanIntent,
+  TransactionPlanIntentParams,
+  TransactionPlanIntentResolution,
+} from './intentPlan.js';
+export { planTransactionPlanIntent } from './intentPlan.js';
+export type {
   MidnightRollPlanParams,
   MidnightSetBlueFallbackRollingPlanParams,
 } from './midnight/blueFallbackRolling.js';

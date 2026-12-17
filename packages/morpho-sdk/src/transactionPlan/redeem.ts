@@ -1,8 +1,9 @@
 import type { Token } from '@morpho-org/blue-sdk';
 import type { Client } from 'viem';
 
-import { Time } from '@morpho-org/morpho-ts';
+import { getChainAddress, Time } from '@morpho-org/morpho-ts';
 
+import type { PlanResolution } from './resolution.js';
 import type { TransactionPlan } from './types.js';
 
 import { normalizeBundlesCommonParams } from '../actions/bundles/common.js';
@@ -23,6 +24,36 @@ export interface RedeemPlanParams
   readonly shares: bigint;
 }
 
+/**
+ * @internal The pure part of a vault redeem plan: its intent, redeem action and share pull.
+ * Shared by `prepareVaultRedeem` and `planTransactionPlanIntent`.
+ */
+export function resolveVaultRedeemPlan(
+  params: RedeemPlanParams & { readonly type: 'vaultV1Redeem' | 'vaultV2Redeem' },
+  now: bigint,
+): PlanResolution<'vaultV1Redeem' | 'vaultV2Redeem'> {
+  const { type, shareToken, chainId, account, shares } = params;
+  const vault = shareToken.address;
+  const intent = resolveIntent(params, now);
+  if (shares <= 0n) {
+    throw new NonPositiveInputError('shares', shares);
+  }
+  validateUint256Field('shares', shares);
+  const common = normalizeBundlesCommonParams(intent);
+  return {
+    intent,
+    action: {
+      type,
+      inputs: { chainId, account, vault, shares, ...common },
+    } as PlanResolution<'vaultV1Redeem' | 'vaultV2Redeem'>['action'],
+    tokenPull: {
+      token: vault,
+      spender: getChainAddress(chainId, 'bundles.vaultBundlesV1'),
+      amount: shares,
+    },
+  };
+}
+
 /** @internal Prepares an exact-share redemption without an asset quote, after any vault preflight. */
 export async function prepareVaultRedeem(
   {
@@ -37,14 +68,8 @@ export async function prepareVaultRedeem(
   },
 ): Promise<TransactionPlan> {
   const { type, shareToken, chainId, account, shares } = params;
-  const vault = shareToken.address;
   const now = params.now ?? Time.timestamp();
-  const intent = resolveIntent(params, now);
-  if (shares <= 0n) {
-    throw new NonPositiveInputError('shares', shares);
-  }
-  validateUint256Field('shares', shares);
-  const common = normalizeBundlesCommonParams(intent);
+  const { intent, action } = resolveVaultRedeemPlan(params, now);
   const chainCheck = preflight === undefined ? undefined : createChainCheck(client, chainId);
   if (preflight !== undefined && chainCheck !== undefined) {
     await preflight(now, chainCheck);
@@ -70,8 +95,7 @@ export async function prepareVaultRedeem(
           id: type,
           label: 'Redeem vault shares',
           action: {
-            type,
-            inputs: { chainId, account, vault, shares, ...common },
+            ...action,
             signatureRequestIds:
               signatureRequests.length > 0 ? { tokenPermit: tokenPermitRequestId } : {},
           },

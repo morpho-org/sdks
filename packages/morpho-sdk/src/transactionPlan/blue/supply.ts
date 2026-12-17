@@ -1,9 +1,11 @@
 import type { Client } from 'viem';
 
 import { type MarketId, MarketUtils } from '@morpho-org/blue-sdk';
+import { Time } from '@morpho-org/morpho-ts';
 
 import type { ReferenceTimestampParams } from '../../types/index.js';
 import type { Funding, IntentParams } from '../intent.js';
+import type { PlanResolution } from '../resolution.js';
 import type { Action, SignatureRequest, TransactionPlan } from '../types.js';
 
 import { blueSupply } from '../../actions/blue/supply.js';
@@ -13,7 +15,12 @@ import { freezePlan, planHeader } from '../assemble.js';
 import { InvalidTransactionPlanError } from '../error.js';
 import { getVaultPermit, validateTokenPermitRequest } from '../permit.js';
 import { getPlanObject, validatePlanField, validatePlanFields } from '../validation.js';
-import { type BlueMarketSnapshot, prepareBlue } from './prepare.js';
+import {
+  type BlueMarketSnapshot,
+  getBluePermissions,
+  prepareBlueRequirements,
+  resolveBlueIntent,
+} from './prepare.js';
 import { BUNDLES_COMMON_FIELDS, validateStoredBlueMarketParams } from './stored.js';
 
 /**
@@ -114,6 +121,50 @@ export function validateBlueSupplyPlanAction(action: Record<string, unknown>, pa
 }
 
 /**
+ * @internal The pure part of a Blue supply plan: its intent, supply action and token pull.
+ * Shared by `prepareBlueSupply` and simulators that rebuild the operation from its params.
+ */
+export function resolveBlueSupplyPlan(
+  params: BlueSupplyPlanParams,
+  now: bigint,
+): PlanResolution<'blueSupply'> {
+  const { chainId, account, assets } = params;
+  const source = params.marketData.market.params;
+  const marketParams = {
+    loanToken: source.loanToken,
+    collateralToken: source.collateralToken,
+    oracle: source.oracle,
+    irm: source.irm,
+    lltv: source.lltv,
+  };
+  const nativeAmount = params.funding?.type === 'native' ? assets : undefined;
+  const intent = resolveBlueIntent(params, now);
+  // Run the pure encoder's validation before any prerequisite reads.
+  blueSupply({
+    market: { chainId, marketParams: source },
+    args: { userAddress: account, assets, nativeAmount, ...intent },
+  });
+  return {
+    intent,
+    action: {
+      type: 'blueSupply',
+      inputs: {
+        chainId,
+        account,
+        marketParams,
+        assets,
+        ...(nativeAmount !== undefined && { nativeAssets: nativeAmount }),
+        ...normalizeBundlesCommonParams(intent),
+      },
+    },
+    ...getBluePermissions(chainId, {
+      tokenPull:
+        nativeAmount === undefined ? { token: source.loanToken, amount: assets } : undefined,
+    }),
+  };
+}
+
+/**
  * Prepares a static BlueBundlesV1 supply plan from a caller-fetched market snapshot.
  * Insufficient allowance produces an unlimited direct approval, or an exact ERC-2612 permit
  * when supported and requested. Native funding requires wNative and produces no token prerequisite.
@@ -203,30 +254,15 @@ export async function prepareBlueSupply(
   client: Client,
   params: BlueSupplyPlanParams,
 ): Promise<TransactionPlan> {
-  const { chainId, account, assets } = params;
-  const source = params.marketData.market.params;
-  const marketParams = {
-    loanToken: source.loanToken,
-    collateralToken: source.collateralToken,
-    oracle: source.oracle,
-    irm: source.irm,
-    lltv: source.lltv,
-  };
-  const nativeAmount = params.funding?.type === 'native' ? assets : undefined;
-  const prepared = await prepareBlue({ client, params }, (resolvedIntent) => {
-    // Run the pure encoder's validation before any prerequisite reads.
-    blueSupply({
-      market: { chainId, marketParams: source },
-      args: { userAddress: account, assets, nativeAmount, ...resolvedIntent },
-    });
-    return {
-      id: 'blueSupply',
-      tokenPull:
-        nativeAmount === undefined ? { token: source.loanToken, amount: assets } : undefined,
-    };
-  });
+  const { chainId, account } = params;
+  const now = params.now ?? Time.timestamp();
+  const resolution = resolveBlueSupplyPlan(params, now);
+  const { steps, signatureRequests } = await prepareBlueRequirements(
+    { client, chainId, account, now, id: 'blueSupply' },
+    resolution,
+  );
   await validateClientChainId(client, chainId);
-  const { intent, steps, signatureRequests } = prepared;
+  const { intent, action } = resolution;
   return freezePlan(
     {
       ...planHeader({ chainId, account }, intent),
@@ -236,15 +272,7 @@ export async function prepareBlueSupply(
           id: 'blueSupply',
           label: 'Supply to Blue',
           action: {
-            type: 'blueSupply',
-            inputs: {
-              chainId,
-              account,
-              marketParams,
-              assets,
-              ...(nativeAmount !== undefined && { nativeAssets: nativeAmount }),
-              ...normalizeBundlesCommonParams(intent),
-            },
+            ...action,
             signatureRequestIds: signatureRequests.length
               ? { tokenPermit: 'blueSupply:tokenPermit' }
               : {},

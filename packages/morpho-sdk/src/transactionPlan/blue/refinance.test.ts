@@ -32,7 +32,11 @@ import {
 } from '../error.js';
 import { applySignatures, buildTransactions, getPendingSignatureRequests } from '../plan.js';
 import { parseTransactionPlan, serializeTransactionPlan } from '../serde.js';
-import { type BlueRefinancePlanParams, prepareBlueRefinance } from './refinance.js';
+import {
+  type BlueRefinancePlanParams,
+  prepareBlueRefinance,
+  resolveBlueRefinancePlan,
+} from './refinance.js';
 
 const chainId = mainnet.id;
 const { blue, usdc, wNative } = getChainAddresses(chainId);
@@ -537,4 +541,48 @@ test('stored format-2 refinance with inline authorization builds unchanged', () 
       value: 0n,
     },
   ]);
+});
+
+test('behavior: the pure resolution rebuilds the prepared action and BlueBundlesV1 authorization', async () => {
+  const { client, params, request } = fixture();
+  const plan = await prepareBlueRefinance(client, { ...params, supportSignature: false });
+  request.mockClear();
+  const resolution = resolveBlueRefinancePlan(params, now);
+  const step = plan.steps.find(({ action }) => action.type === 'blueRefinance');
+  assert(step?.action.type === 'blueRefinance');
+  const { signatureRequestIds: _, ...action } = step.action;
+  expect(resolution.action).toEqual(action);
+  expect(resolution.intent.expiresAt).toBe(plan.expiresAt);
+  expect(resolution.authorization).toEqual({
+    authorized: getChainAddress(chainId, 'bundles.blueBundlesV1'),
+  });
+  expect(request).not.toHaveBeenCalled();
+});
+
+test('behavior: the quote burns every source borrow share and caps destination shares at the source debt, rounded up', () => {
+  const { params } = fixture();
+  const { quote } = resolveBlueRefinancePlan(params, now);
+  const sourceDebt = params.source.positionData.position.borrowAssets;
+  expect(quote).toEqual({
+    sharesBurned: params.source.positionData.position.borrowShares,
+    sharesMinted: params.destination.marketData.market.toBorrowShares(sourceDebt, 'Up'),
+  });
+});
+
+test('behavior: a referral fee raises the destination share cap by the fee assets', () => {
+  const { params } = fixture();
+  const recipient = owner.address;
+  const plain = resolveBlueRefinancePlan(params, now).quote;
+  const { quote } = resolveBlueRefinancePlan(
+    { ...params, referralFee: { bps: 100, recipient } },
+    now,
+  );
+  const sourceDebt = params.source.positionData.position.borrowAssets;
+  const fee = sourceDebt / 100n;
+  expect(fee).toBeGreaterThan(0n);
+  expect(quote?.sharesMinted).toBe(
+    params.destination.marketData.market.toBorrowShares(sourceDebt + fee, 'Up'),
+  );
+  expect(quote?.sharesMinted).toBeGreaterThan(plain?.sharesMinted ?? 0n);
+  expect(quote?.sharesBurned).toBe(plain?.sharesBurned);
 });

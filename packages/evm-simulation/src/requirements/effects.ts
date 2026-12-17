@@ -1,5 +1,6 @@
 import type { TransactionAction } from '@morpho-org/morpho-sdk';
-import type { Address } from 'viem';
+
+import { type Address, zeroHash } from 'viem';
 
 import type { SimulationEffect } from '../limits.js';
 
@@ -53,6 +54,25 @@ export function deriveControlEffect(
         onBehalf: action.args.onBehalf,
         groups: [...action.args.groups],
       };
+    case 'midnightCancelAndMake': {
+      const { root, blueSupply, collateralSupplies } = action.args as Partial<typeof action.args>;
+      if (
+        root === undefined ||
+        root === zeroHash ||
+        blueSupply !== undefined ||
+        (collateralSupplies?.length ?? 0) > 0
+      ) {
+        return undefined;
+      }
+      return {
+        ...binding,
+        type: 'midnightPublication',
+        onBehalf: options.owner,
+        ratifier: action.args.ratifier,
+        root: action.args.root,
+        cancelledGroups: action.args.cancellations.map(({ group }) => group),
+      };
+    }
     case 'midnightBlueFallbackRollingSetConfig': {
       const { start, end, incentiveAtStart, incentiveAtEnd, minRollableAssets } =
         action.args.config;

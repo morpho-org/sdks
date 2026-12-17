@@ -32,6 +32,7 @@ export type {
   SimulationErrorSeverity,
   SlippageCheckUnavailable,
   SlippageCheckUnavailableReason,
+  TransactionPlanSimulationReason,
 } from './errors.js';
 // Errors (for instanceof checks by consumers)
 export {
@@ -68,6 +69,7 @@ export {
   SimulationValidationError,
   SLIPPAGE_CHECK_UNAVAILABLE_REASONS,
   SlippageCheckUnavailableError,
+  TransactionPlanSimulationError,
   UnexpectedMidnightAuthorizationError,
   UnexpectedMidnightRollConfigError,
   UnexpectedMorphoAuthorizationError,
@@ -174,6 +176,31 @@ export {
   nativeBalanceAssertion,
 } from './simulate/assertions.js';
 export { simulate } from './simulate/index.js';
+export type {
+  BluePositionDelta,
+  MidnightPositionDelta,
+  TransactionPlanCall,
+  TransactionPlanGrant,
+  TransactionPlanOutcome,
+  TransactionPlanReadCall,
+  TransactionPlanReadResult,
+  TransactionPlanSimulationParams,
+  TransactionPlanSimulationReport,
+} from './transaction-plan/index.js';
+export type {
+  IntentSimulationLimits,
+  NormalizedTransactionPlanIntent,
+  NormalizedTransactionPlanIntentParams,
+  TransactionPlanBound,
+  TransactionPlanConstraints,
+  TransactionPlanIntent,
+  TransactionPlanIntentParams,
+} from './transaction-plan/index.js';
+export {
+  normalizeTransactionPlanIntent,
+  simulateTransactionPlan,
+  toTransactionPlanIntentLimits,
+} from './transaction-plan/index.js';
 // Types
 export type {
   AccountAssetChanges,

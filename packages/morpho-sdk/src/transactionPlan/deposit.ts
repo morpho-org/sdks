@@ -7,6 +7,7 @@ import {
 } from '@morpho-org/blue-sdk';
 import { getChainAddress, Time } from '@morpho-org/morpho-ts';
 
+import type { PlanResolution } from './resolution.js';
 import type { TransactionPlan } from './types.js';
 
 import {
@@ -64,7 +65,8 @@ export interface DepositPlanParams<TSnapshot extends AccrualVault | AccrualVault
   readonly funding?: Funding;
 }
 
-type VaultDepositIntent =
+/** @internal A vault deposit's params, tagged with its type. */
+export type VaultDepositIntent =
   | (DepositPlanParams<AccrualVault> & { readonly type: 'vaultV1Deposit' })
   | (DepositPlanParams<AccrualVaultV2> & { readonly type: 'vaultV2Deposit' });
 
@@ -107,17 +109,52 @@ function resolveDepositInputs(params: VaultDepositIntent, now: bigint) {
   return { intent, native, common, asset, maxSharePrice };
 }
 
+/**
+ * @internal The pure part of a vault deposit plan: its intent, deposit action and token pull.
+ * Shared by `prepareVaultDeposit` and `planTransactionPlanIntent`.
+ */
+export function resolveVaultDepositPlan(
+  params: VaultDepositIntent,
+  now: bigint,
+): PlanResolution<'vaultV1Deposit' | 'vaultV2Deposit'> {
+  // Reject a non-bigint clock before deriving the default expiry.
+  validateReferenceTime(now);
+  const { chainId, account, assets, type } = params;
+  const { intent, native, common, asset, maxSharePrice } = resolveDepositInputs(params, now);
+  return {
+    intent,
+    action: {
+      type,
+      inputs: {
+        chainId,
+        account,
+        vault: params.vault.address,
+        asset,
+        maxSharePrice,
+        ...(native ? { nativeAssets: assets } : { assets }),
+        ...common,
+      },
+    } as PlanResolution<'vaultV1Deposit' | 'vaultV2Deposit'>['action'],
+    ...(!native && {
+      tokenPull: {
+        token: asset,
+        spender: getChainAddress(chainId, 'bundles.vaultBundlesV1'),
+        amount: assets,
+      },
+    }),
+  };
+}
+
 /** @internal Prepares a deposit using its vault action and caller-supplied snapshot type. */
 export async function prepareVaultDeposit(
   client: Client,
   params: VaultDepositIntent,
 ): Promise<TransactionPlan> {
   const { chainId, account, assets } = params;
-  const vault = params.vault.address;
   const now = params.now ?? Time.timestamp();
-  // Reject a non-bigint clock before deriving the default expiry.
-  validateReferenceTime(now);
-  const { intent, native, common, asset, maxSharePrice } = resolveDepositInputs(params, now);
+  const { intent, action, tokenPull } = resolveVaultDepositPlan(params, now);
+  const native = tokenPull === undefined;
+  const asset = action.inputs.asset;
   const spender = getChainAddress(chainId, 'bundles.vaultBundlesV1');
   const tokenPermitRequestId = `${params.type}:tokenPermit`;
   const [requirements] = await Promise.all([
@@ -154,16 +191,7 @@ export async function prepareVaultDeposit(
           id: params.type,
           label: 'Deposit into vault',
           action: {
-            type: params.type,
-            inputs: {
-              chainId,
-              account,
-              vault,
-              asset,
-              maxSharePrice,
-              ...(native ? { nativeAssets: assets } : { assets }),
-              ...common,
-            },
+            ...action,
             signatureRequestIds:
               signatureRequests.length > 0 ? { tokenPermit: tokenPermitRequestId } : {},
           },

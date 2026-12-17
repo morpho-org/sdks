@@ -53,6 +53,10 @@ export const inKindVaultV1Data = (params?: {
   readonly lastTotalAssets?: bigint;
   /** Vault share supply. Defaults to the vault's total assets for a 1:1 share price. */
   readonly totalSupply?: bigint;
+  /** Snapshot time of the first market. Defaults to now. */
+  readonly lastUpdate?: bigint;
+  /** Drops the first market's IRM rate data, as for an IRM other than AdaptiveCurve. */
+  readonly withoutRateData?: boolean;
 }) => {
   const market = new Market({
     params: inKindMarketParams,
@@ -60,10 +64,10 @@ export const inKindVaultV1Data = (params?: {
     totalBorrowAssets: 900n,
     totalSupplyShares: 1_000_000_000n,
     totalBorrowShares: 900n,
-    lastUpdate: snapshotTimestamp(),
+    lastUpdate: params?.lastUpdate ?? snapshotTimestamp(),
     fee: 0n,
     deadSupplyShares: params?.deadSupplyShares ?? MIN_DEAD_SHARES,
-    rateAtTarget: 0n,
+    ...(params?.withoutRateData !== true && { rateAtTarget: 0n }),
   });
   const secondMarket = new Market({
     params: secondInKindMarketParams,

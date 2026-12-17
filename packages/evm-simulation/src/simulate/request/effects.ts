@@ -1,4 +1,4 @@
-import { type Address, getAddress, type Hex, isAddress, isHex, maxUint256 } from 'viem';
+import { type Address, getAddress, type Hex, isAddress, isHex, maxUint256, zeroHash } from 'viem';
 
 import type { SimulationEffect } from '../../limits.js';
 
@@ -33,6 +33,13 @@ export function parseEffects(
   return Array.from(value, (raw: unknown, index) =>
     parseEffect(raw, { path: `limits.effects[${index}]`, transactionCount }),
   );
+}
+
+function bytes32(value: unknown, path: string): Hex {
+  if (typeof value !== 'string' || !isHex(value, { strict: true }) || value.length !== 66) {
+    return invalid(`${path}: must contain bytes32 values`);
+  }
+  return value.toLowerCase() as Hex;
 }
 
 function parseEffect(
@@ -127,9 +134,34 @@ function parseEffect(
         groups: parsed,
       };
     }
+    case 'midnightPublication': {
+      keys(['onBehalf', 'ratifier', 'root', 'cancelledGroups']);
+      const root = bytes32(field('root'), `${path}.root`);
+      if (root === zeroHash) {
+        return invalid(`${path}.root: must be non-zero`);
+      }
+      const groups = field('cancelledGroups');
+      if (!Array.isArray(groups)) {
+        return invalid(`${path}.cancelledGroups: must be an array`);
+      }
+      const cancelledGroups = Array.from(groups, (group: unknown) =>
+        bytes32(group, `${path}.cancelledGroups`),
+      );
+      if (new Set(cancelledGroups).size !== cancelledGroups.length) {
+        return invalid(`${path}.cancelledGroups: duplicate group`);
+      }
+      return {
+        ...binding,
+        type,
+        onBehalf: address('onBehalf'),
+        ratifier: address('ratifier'),
+        root,
+        cancelledGroups,
+      };
+    }
     case 'midnightBlueFallbackRollingSetConfig': {
       keys(['user', 'midnightMarket', 'blueMarket', 'config', 'enabled']);
-      const bytes32 = (key: string): Hex => {
+      const marketIdField = (key: string): Hex => {
         const value = field(key);
         return typeof value === 'string' && isHex(value, { strict: true }) && value.length === 66
           ? (value.toLowerCase() as Hex)
@@ -158,8 +190,8 @@ function parseEffect(
         ...binding,
         type,
         user: address('user'),
-        midnightMarket: bytes32('midnightMarket'),
-        blueMarket: bytes32('blueMarket'),
+        midnightMarket: marketIdField('midnightMarket'),
+        blueMarket: marketIdField('blueMarket'),
         config: { start, end, incentiveAtStart, incentiveAtEnd, minRollableAssets },
         enabled,
       };

@@ -16,18 +16,24 @@ import { InvalidTransactionPlanError } from '../error.js';
 import { type IntentParams, resolveIntent } from '../intent.js';
 import { getPlanObject, validatePlanFields } from '../validation.js';
 
+type ZeroExIntentParams = IntentParams &
+  ReferenceTimestampParams & {
+    readonly leverageData: LeverageLimitsData & { readonly chainId: number };
+  };
+
+/**
+ * @internal Checks the client chain and returns the reference time a ZeroEx preparer resolves
+ * against: `params.now`, or the device clock when it is omitted.
+ */
+export function zeroExReferenceTime(client: Client, params: ZeroExIntentParams): bigint {
+  validateChainId(client.chain?.id, params.chainId);
+  return params.now === undefined ? Time.timestamp() : params.now;
+}
+
 /** @internal Resolves expiry without changing the snapshot-derived contract deadline. */
-export function resolveZeroExPlanIntent(
-  client: Client,
-  params: IntentParams &
-    ReferenceTimestampParams & {
-      readonly leverageData: LeverageLimitsData & { readonly chainId: number };
-    },
-) {
+export function resolveZeroExPlanIntent(params: ZeroExIntentParams, now: bigint) {
   const { chainId, account, leverageData, expiresAt, calldataOrigin } = params;
-  validateChainId(client.chain?.id, chainId);
   validateChainId(leverageData.chainId, chainId);
-  const now = params.now === undefined ? Time.timestamp() : params.now;
   validateReferenceTime(now);
   if (now < 0n) {
     throw new NegativeInputError('now', now);

@@ -1,15 +1,12 @@
 import { MathLib } from '@morpho-org/blue-sdk';
 import { describe, expect, test } from 'vitest';
 
-import { inKindVaultV1Data, inKindVaultV2Data } from '../../../test/fixtures/inKindRedeem.js';
-import { withMidnightAdapter } from '../../../test/fixtures/vaultV2Midnight.js';
-import { withChainTimestamp } from '../../../test/helpers/time.js';
-import {
-  computeVaultMaxShareAllowance,
-  computeVaultMaxSharePrice,
-} from '../../helpers/slippage.js';
-import { ExcessiveSlippageToleranceError, InputExceedsMaxError } from '../../types/index.js';
-import { computeVaultV1MigrateToV2Quote } from './migrateToV2Quote.js';
+import { inKindVaultV1Data, inKindVaultV2Data } from '../../test/fixtures/inKindRedeem.js';
+import { withMidnightAdapter } from '../../test/fixtures/vaultV2Midnight.js';
+import { withChainTimestamp } from '../../test/helpers/time.js';
+import { ExcessiveSlippageToleranceError, InputExceedsMaxError } from '../types/index.js';
+import { computeVaultMaxShareAllowance, computeVaultMaxSharePrice } from './slippage.js';
+import { computeVaultV1MigrateToV2Quote } from './vaultV1MigrateToV2Quote.js';
 
 describe('computeVaultV1MigrateToV2Quote', () => {
   const now = 1_800_000_000n;

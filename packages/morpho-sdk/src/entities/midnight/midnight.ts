@@ -39,7 +39,7 @@ import type {
   TakeWithdrawParams,
   WithdrawCollateralBatchParams,
   WithdrawCollateralParams,
-} from './types.js';
+} from '../../types/midnightParams.js';
 
 import { encodeMidnightCancelOffers } from '../../actions/midnight/cancelOffers.js';
 import {

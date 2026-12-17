@@ -1,0 +1,18 @@
+{
+  "name": "@morpho-org/calldata-verifier-go",
+  "version": "0.10.0",
+  "private": true,
+  "description": "Go module that verifies Morpho action calldata locally before signing. Changesets versions it; it is released as a Go module tag, never to npm.",
+  "homepage": "https://github.com/morpho-org/sdks/tree/main/packages/calldata-verifier-go",
+  "bugs": {
+    "url": "https://github.com/morpho-org/sdks/issues",
+    "email": "contact@morpho.org"
+  },
+  "license": "MIT",
+  "author": "Morpho Association <contact@morpho.org>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/morpho-org/sdks.git",
+    "directory": "packages/calldata-verifier-go"
+  }
+}

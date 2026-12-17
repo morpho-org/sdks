@@ -3,6 +3,7 @@ import { Time } from '@morpho-org/morpho-ts';
 import { type Client, maxUint256 } from 'viem';
 
 import type { Funding, IntentParams } from '../intent.js';
+import type { PlanResolution } from '../resolution.js';
 import type { Action, SignatureRequest, TransactionPlan } from '../types.js';
 
 import { getBlueBundlesV1ReferralFeeAssets } from '../../actions/blue/common.js';
@@ -13,10 +14,16 @@ import { quoteBlueRepayFunding } from '../../helpers/quoteBlueRepay.js';
 import { validateReferralFee } from '../../helpers/validate.js';
 import { NonPositiveInputError } from '../../types/index.js';
 import { freezePlan, planHeader } from '../assemble.js';
-import { InvalidTransactionPlanError, TransactionPlanSignatureMismatchError } from '../error.js';
+import { TransactionPlanSignatureMismatchError } from '../error.js';
 import { getVaultPermit, validateTokenPermitRequest } from '../permit.js';
 import { getPlanObject, validatePlanFields } from '../validation.js';
-import { type BlueMarketSnapshot, type BluePositionSnapshot, prepareBlue } from './prepare.js';
+import {
+  type BlueMarketSnapshot,
+  type BluePositionSnapshot,
+  getBluePermissions,
+  prepareBlueRequirements,
+  resolveBlueIntent,
+} from './prepare.js';
 import { BUNDLES_COMMON_FIELDS, signatureRoles, validateStoredBlueMarketParams } from './stored.js';
 
 /**
@@ -39,6 +46,81 @@ export interface BlueRepayPlanParams extends IntentParams {
     | { readonly type: 'full' };
   readonly funding?: Funding;
   readonly now?: bigint;
+}
+
+/**
+ * @internal The pure part of a Blue repay plan: its intent, repay action and token pull.
+ * Shared by `prepareBlueRepay` and simulators that rebuild the operation from its params.
+ */
+export function resolveBlueRepayPlan(
+  params: BlueRepayPlanParams,
+  now: bigint,
+): PlanResolution<'blueRepay'> {
+  const intent = resolveBlueIntent(params, now);
+  const { referralFeePct, referralFeeRecipient } = validateReferralFee(intent);
+  const position = new AccrualPosition(
+    params.positionData.position,
+    params.positionData.position.market,
+  );
+  const repayAssets = params.mode.type === 'assets' ? params.mode.amount : 0n;
+  let repayShares = 0n;
+  if (params.mode.type === 'full') {
+    repayShares = maxUint256;
+  }
+  if (params.mode.type === 'shares') {
+    repayShares = params.mode.amount;
+  }
+  if (params.mode.type !== 'full' && params.mode.amount <= 0n) {
+    throw new NonPositiveInputError('amount', params.mode.amount);
+  }
+  const expectedRepayAssets = quoteBlueRepayFunding({
+    positionData: position,
+    marketId: params.marketId,
+    repayAssets,
+    repayShares,
+    deadline: intent.deadline,
+    now,
+  });
+  const maxRepayAssets =
+    expectedRepayAssets + getBlueBundlesV1ReferralFeeAssets(expectedRepayAssets, referralFeePct);
+  const nativeAmount = params.funding?.type === 'native' ? maxRepayAssets : undefined;
+  const { loanToken, collateralToken, oracle, irm, lltv } = params.marketData.market.params;
+  const inputs = {
+    chainId: params.chainId,
+    account: params.account,
+    marketParams: { loanToken, collateralToken, oracle, irm, lltv },
+    repayAssets,
+    repayShares,
+    maxRepayAssets,
+    nativeAssets: nativeAmount,
+    deadline: intent.deadline,
+    referralFeePct,
+    referralFeeRecipient,
+  };
+  // Validate the derived funding and operation before any allowance read.
+  blueRepay({
+    market: {
+      chainId: inputs.chainId,
+      marketParams: new MarketParams(inputs.marketParams),
+    },
+    args: { ...inputs, nativeAmount, userAddress: inputs.account },
+  });
+  const native = parseNativeFunding({
+    chainId: inputs.chainId,
+    token: inputs.marketParams.loanToken,
+    fundedAmount: maxRepayAssets,
+    nativeAmount,
+  });
+  return {
+    intent,
+    action: { type: 'blueRepay', inputs },
+    ...getBluePermissions(inputs.chainId, {
+      tokenPull:
+        native === 0n
+          ? { token: inputs.marketParams.loanToken, amount: maxRepayAssets }
+          : undefined,
+    }),
+  };
 }
 
 /**
@@ -109,94 +191,22 @@ export async function prepareBlueRepay(
     deployless,
     now,
   };
-  let inputs: Extract<Action, { type: 'blueRepay' }>['inputs'] | undefined;
-  const {
-    intent: resolvedIntent,
-    steps,
-    signatureRequests,
-  } = await prepareBlue({ client, params }, (intent) => {
-    const { referralFeePct, referralFeeRecipient } = validateReferralFee(intent);
-    const position = new AccrualPosition(
-      params.positionData.position,
-      params.positionData.position.market,
-    );
-    const repayAssets = params.mode.type === 'assets' ? params.mode.amount : 0n;
-    let repayShares = 0n;
-    if (params.mode.type === 'full') {
-      repayShares = maxUint256;
-    }
-    if (params.mode.type === 'shares') {
-      repayShares = params.mode.amount;
-    }
-    if (params.mode.type !== 'full' && params.mode.amount <= 0n) {
-      throw new NonPositiveInputError('amount', params.mode.amount);
-    }
-    const expectedRepayAssets = quoteBlueRepayFunding({
-      positionData: position,
-      marketId: params.marketId,
-      repayAssets,
-      repayShares,
-      deadline: intent.deadline,
-      now,
-    });
-    const maxRepayAssets =
-      expectedRepayAssets + getBlueBundlesV1ReferralFeeAssets(expectedRepayAssets, referralFeePct);
-    const nativeAmount = params.funding?.type === 'native' ? maxRepayAssets : undefined;
-    const { loanToken, collateralToken, oracle, irm, lltv } = params.marketData.market.params;
-    inputs = {
-      chainId: params.chainId,
-      account: params.account,
-      marketParams: { loanToken, collateralToken, oracle, irm, lltv },
-      repayAssets,
-      repayShares,
-      maxRepayAssets,
-      nativeAssets: nativeAmount,
-      deadline: intent.deadline,
-      referralFeePct,
-      referralFeeRecipient,
-    };
-    // Validate the derived funding and operation before any allowance read.
-    blueRepay({
-      market: {
-        chainId: inputs.chainId,
-        marketParams: new MarketParams(inputs.marketParams),
-      },
-      args: { ...inputs, nativeAmount, userAddress: inputs.account },
-    });
-    const native = parseNativeFunding({
-      chainId: inputs.chainId,
-      token: inputs.marketParams.loanToken,
-      fundedAmount: maxRepayAssets,
-      nativeAmount,
-    });
-    return {
-      id: 'blueRepay',
-      ...(native === 0n && {
-        tokenPull: {
-          token: inputs.marketParams.loanToken,
-          amount: maxRepayAssets,
-        },
-      }),
-    };
-  });
+  const resolution = resolveBlueRepayPlan(params, now);
+  const { steps, signatureRequests } = await prepareBlueRequirements(
+    { client, chainId, account, now, id: 'blueRepay' },
+    resolution,
+  );
   await validateClientChainId(client, params.chainId);
-  if (inputs === undefined) {
-    throw new InvalidTransactionPlanError({
-      path: 'inputs',
-      reason: 'expected resolved repayment inputs',
-    });
-  }
   return freezePlan(
     {
-      ...planHeader({ chainId: params.chainId, account: params.account }, resolvedIntent),
+      ...planHeader({ chainId: params.chainId, account: params.account }, resolution.intent),
       steps: [
         ...steps,
         {
           id: 'blueRepay',
           label: 'Repay Blue debt',
           action: {
-            type: 'blueRepay',
-            inputs,
+            ...resolution.action,
             signatureRequestIds: signatureRoles({
               tokenPermit: signatureRequests[0]?.id,
             }),

@@ -7,6 +7,7 @@ import { midnightAbi } from '@morpho-org/midnight-sdk';
 import { deepFreeze, getChainAddress, getChainAddresses, Time } from '@morpho-org/morpho-ts';
 import { readContract } from 'viem/actions';
 
+import type { PlanResolution } from '../resolution.js';
 import type { Action, Step, TransactionPlan } from '../types.js';
 
 import { midnightSetIsAuthorized } from '../../actions/midnight/authorization.js';
@@ -169,47 +170,33 @@ export async function prepareMidnightSetBlueFallbackRolling(
   params: MidnightSetBlueFallbackRollingPlanParams,
 ): Promise<TransactionPlan> {
   const { account, chainId } = params;
-  const now = params.now ?? Time.timestamp();
-  validateReferenceTime(now);
-  const { expiresAt, calldataOrigin } = resolveIntent(
-    {
-      account,
-      chainId,
-      expiresAt: params.expiresAt,
-      calldataOrigin: params.calldataOrigin,
-    },
-    now,
+  const { intent, action, rolling } = resolveMidnightSetBlueFallbackRollingPlan(
+    params,
+    params.now ?? Time.timestamp(),
   );
-  if (typeof params.enabled !== 'boolean') {
-    throw new InvalidTransactionPlanError({ path: 'enabled', reason: 'expected a boolean' });
-  }
-  const { args } = midnightBlueFallbackRollingSetConfig({
-    chainId,
-    user: account,
-    midnightMarket: params.midnightMarket,
-    blueMarket: params.blueMarket,
-    config: params.config,
-    enabled: params.enabled,
-  }).action;
-  const rolling = getChainAddress(chainId, 'blueFallbackRolling');
   const chainCheck = createChainCheck(client, chainId);
   await chainCheck();
+  const rollingAddress = getChainAddress(chainId, 'blueFallbackRolling');
   // A code-less target would accept setConfig as a silent no-op.
-  await assertContractCode(client, { address: rolling, chainId, role: 'blueFallbackRolling' });
+  await assertContractCode(client, {
+    address: rollingAddress,
+    chainId,
+    role: 'blueFallbackRolling',
+  });
   const prerequisites: Step<RollingMidnightAuthorization | RollingMorphoAuthorization>[] = [];
-  if (args.enabled) {
+  if (rolling !== undefined) {
     const [midnightAuthorized, blueAuthorized] = await Promise.all([
       readContract(client, {
         address: getChainAddress(chainId, 'midnight'),
         abi: midnightAbi,
         functionName: 'isAuthorized',
-        args: [account, rolling],
+        args: [account, rolling.authorized],
       }),
       readContract(client, {
         address: getChainAddresses(chainId).blue,
         abi: blueAbi,
         functionName: 'isAuthorized',
-        args: [account, rolling],
+        args: [account, rolling.authorized],
       }),
     ]);
     if (!midnightAuthorized) {
@@ -234,28 +221,73 @@ export async function prepareMidnightSetBlueFallbackRolling(
     version: 2,
     chainId,
     account,
-    expiresAt,
-    ...(calldataOrigin && { calldataOrigin }),
+    expiresAt: intent.expiresAt,
+    ...(intent.calldataOrigin && { calldataOrigin: intent.calldataOrigin }),
     steps: [
       ...prerequisites,
       {
         id: 'midnightBlueFallbackRollingSetConfig',
-        label: args.enabled ? 'Enable rolling to Morpho Blue' : 'Disable rolling to Morpho Blue',
-        action: {
-          type: 'midnightBlueFallbackRollingSetConfig',
-          inputs: {
-            chainId,
-            account,
-            midnightMarket: args.midnightMarket,
-            blueMarket: args.blueMarket,
-            config: { ...args.config },
-            enabled: args.enabled,
-          },
-        },
+        label: action.inputs.enabled
+          ? 'Enable rolling to Morpho Blue'
+          : 'Disable rolling to Morpho Blue',
+        action,
       },
     ],
     signatureRequests: [],
   });
+}
+
+/**
+ * @internal The pure part of {@link prepareMidnightSetBlueFallbackRolling}: the intent and the
+ * `setConfig` step's action, with no RPC read and no clock. Enabling a configuration needs
+ * BlueFallbackRolling authorized on Midnight and on Morpho Blue, which the plan grants before the
+ * `setConfig` step when the account has not already; removing one needs no authorization.
+ * @param params - The params passed to `prepareMidnightSetBlueFallbackRolling`.
+ * @param now - The reference time in Unix seconds.
+ * @returns The plan resolution of the `setConfig` step.
+ */
+export function resolveMidnightSetBlueFallbackRollingPlan(
+  params: MidnightSetBlueFallbackRollingPlanParams,
+  now: bigint,
+): PlanResolution<'midnightBlueFallbackRollingSetConfig'> {
+  const { account, chainId } = params;
+  validateReferenceTime(now);
+  const intent = resolveIntent(
+    {
+      account,
+      chainId,
+      expiresAt: params.expiresAt,
+      calldataOrigin: params.calldataOrigin,
+    },
+    now,
+  );
+  if (typeof params.enabled !== 'boolean') {
+    throw new InvalidTransactionPlanError({ path: 'enabled', reason: 'expected a boolean' });
+  }
+  const { args } = midnightBlueFallbackRollingSetConfig({
+    chainId,
+    user: account,
+    midnightMarket: params.midnightMarket,
+    blueMarket: params.blueMarket,
+    config: params.config,
+    enabled: params.enabled,
+  }).action;
+  const authorized = getChainAddress(chainId, 'blueFallbackRolling');
+  return {
+    intent,
+    action: {
+      type: 'midnightBlueFallbackRollingSetConfig',
+      inputs: {
+        chainId,
+        account,
+        midnightMarket: args.midnightMarket,
+        blueMarket: args.blueMarket,
+        config: { ...args.config },
+        enabled: args.enabled,
+      },
+    },
+    ...(args.enabled && { rolling: { authorized } }),
+  };
 }
 
 /**
@@ -377,9 +409,37 @@ export async function prepareMidnightRoll(
   params: MidnightRollPlanParams,
 ): Promise<TransactionPlan> {
   const { account, chainId } = params;
-  const now = params.now ?? Time.timestamp();
+  const { intent, action } = resolveMidnightRollPlan(params, params.now ?? Time.timestamp());
+  const rolling = getChainAddress(chainId, 'blueFallbackRolling');
+  const chainCheck = createChainCheck(client, chainId);
+  await chainCheck();
+  // A code-less target would accept the roll as a silent no-op.
+  await assertContractCode(client, { address: rolling, chainId, role: 'blueFallbackRolling' });
+  return deepFreeze({
+    version: 2,
+    chainId,
+    account,
+    expiresAt: intent.expiresAt,
+    ...(intent.calldataOrigin && { calldataOrigin: intent.calldataOrigin }),
+    steps: [{ id: 'midnightBlueFallbackRollingRoll', label: 'Roll to Morpho Blue', action }],
+    signatureRequests: [],
+  });
+}
+
+/**
+ * @internal The pure part of {@link prepareMidnightRoll}: the intent and the roll step's action,
+ * with no RPC read and no clock. The roll needs no permission from the sender.
+ * @param params - The params passed to `prepareMidnightRoll`.
+ * @param now - The reference time in Unix seconds.
+ * @returns The plan resolution of the roll step.
+ */
+export function resolveMidnightRollPlan(
+  params: MidnightRollPlanParams,
+  now: bigint,
+): PlanResolution<'midnightBlueFallbackRollingRoll'> {
+  const { account, chainId } = params;
   validateReferenceTime(now);
-  const { expiresAt, calldataOrigin } = resolveIntent(
+  const intent = resolveIntent(
     {
       account,
       chainId,
@@ -399,37 +459,23 @@ export async function prepareMidnightRoll(
     assets: params.assets,
   }).action;
   const { loanToken, collateralToken, oracle, irm, lltv } = params.blueMarketParams;
-  const rolling = getChainAddress(chainId, 'blueFallbackRolling');
-  const chainCheck = createChainCheck(client, chainId);
-  await chainCheck();
-  // A code-less target would accept the roll as a silent no-op.
-  await assertContractCode(client, { address: rolling, chainId, role: 'blueFallbackRolling' });
-  return deepFreeze({
-    version: 2,
-    chainId,
-    account,
-    expiresAt,
-    ...(calldataOrigin && { calldataOrigin }),
-    steps: [
-      {
-        id: 'midnightBlueFallbackRollingRoll',
-        label: 'Roll to Morpho Blue',
-        action: {
-          type: 'midnightBlueFallbackRollingRoll',
-          inputs: {
-            chainId,
-            account,
-            market: storedMarketTuple(market),
-            blueMarketParams: { loanToken, collateralToken, oracle, irm, lltv },
-            user: args.user,
-            config: { ...args.config },
-            assets: args.assets,
-          },
-        },
+  // Resolve the registry entry the prepare function needs, so an unregistered chain fails here too.
+  getChainAddress(chainId, 'blueFallbackRolling');
+  return {
+    intent,
+    action: {
+      type: 'midnightBlueFallbackRollingRoll',
+      inputs: {
+        chainId,
+        account,
+        market: storedMarketTuple(market),
+        blueMarketParams: { loanToken, collateralToken, oracle, irm, lltv },
+        user: args.user,
+        config: { ...args.config },
+        assets: args.assets,
       },
-    ],
-    signatureRequests: [],
-  });
+    },
+  };
 }
 
 /** Rejects malformed amounts before the builder compares or encodes them. @internal */

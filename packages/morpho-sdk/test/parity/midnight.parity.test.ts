@@ -20,8 +20,8 @@ import { base, mainnet } from 'viem/chains';
 import { afterEach, assert, describe, expect, test, vi } from 'vitest';
 
 import type { MidnightMakerOfferState } from '../../src/entities/midnight/publication.js';
-import type { GetOffersDataParams } from '../../src/entities/midnight/types.js';
 import type { MorphoClientType } from '../../src/types/client.js';
+import type { GetOffersDataParams } from '../../src/types/midnightParams.js';
 
 import { parseMidnightWithdrawCollateralPreparation } from '../../src/actions/midnight/withdrawCollateral.js';
 import { parseWithdrawCollateralParams } from '../../src/entities/midnight/parse.js';

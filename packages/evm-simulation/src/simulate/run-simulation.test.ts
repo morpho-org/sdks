@@ -2224,7 +2224,6 @@ describe.sequential('runSimulation', () => {
     expect(mockExecutePlan).toHaveBeenCalledOnce();
     expect(methods).toEqual(['eth_getBlockByNumber', 'eth_getCode', 'eth_simulateV1']);
     expect(pinnedBlockParam(fetch)).toBe('latest');
-    expect(mockExecutePlan.mock.calls[0]?.[0].validation).toBe(false);
     expect(mockExecutePlan.mock.calls[0]?.[0].blockGasLimit).toBeUndefined();
     expect(mockExecutePlan.mock.calls[0]?.[0].callGasLimit).toBeUndefined();
     expect(mockExecutePlan.mock.calls[0]?.[0].parentHashCheck).toBe(true);
@@ -2982,26 +2981,37 @@ describe.sequential('runSimulation', () => {
     expect(mockExecutePlan.mock.calls[1]?.[0].parentHashCheck).toBe(false);
   });
 
-  test('behavior: Monad pins to the finalized block and sends validation: true', async () => {
-    const { fetch } = stubFetch([]);
-    await simulateOrThrow(simulationClientFor(RPC_URL, ChainId.MonadMainnet), {
-      limits: 'none',
-      transactions: [TRANSACTION],
-    });
-    expect(pinnedBlockParam(fetch)).toBe('finalized');
-    expect(mockExecutePlan.mock.calls[0]?.[0].validation).toBe(true);
-  });
-
-  test('behavior: Monad keeps an explicit blockNumber', async () => {
-    const { fetch } = stubFetch([]);
-    await simulateOrThrow(simulationClientFor(RPC_URL, ChainId.MonadMainnet), {
-      limits: 'none',
-      transactions: [TRANSACTION],
-      blockNumber: STATE_BLOCK,
-    });
-    expect(pinnedBlockParam(fetch)).toBe(numberToHex(STATE_BLOCK));
-    expect(mockExecutePlan.mock.calls[0]?.[0].validation).toBe(true);
-  });
+  test.each([undefined, STATE_BLOCK])(
+    'behavior: Monad excludes fees from simulation with blockNumber %s',
+    async (blockNumber) => {
+      const actual =
+        await vi.importActual<typeof import('./backends/index.js')>('./backends/index.js');
+      mockExecutePlan.mockImplementationOnce(actual.executePlan);
+      const { fetch, methods } = stubFetch(
+        [{ status: '0x1', gasUsed: '0x1c9c380', returnData: '0x', logs: [] }],
+        '0x6000',
+        143,
+      );
+      await simulateOrThrow(
+        simulationClientFor(RPC_URL, ChainId.MonadMainnet),
+        {
+          limits: 'none',
+          transactions: [TRANSACTION],
+          ...(blockNumber === undefined ? {} : { blockNumber }),
+        },
+        { callGasLimit: 30_000_000n },
+      );
+      expect(pinnedBlockParam(fetch)).toBe(
+        blockNumber === undefined ? 'finalized' : numberToHex(blockNumber),
+      );
+      expect(methods).toEqual(['eth_getBlockByNumber', 'eth_getCode', 'eth_simulateV1']);
+      expect(JSON.parse(String(fetch.mock.calls[2]?.[1]?.body)).params[0]).toMatchObject({
+        validation: false,
+        traceTransfers: true,
+        blockStateCalls: [{ calls: [{ gas: '0x1c9c380' }] }],
+      });
+    },
+  );
 
   test('behavior: a supplied block adds exactly one hash verification before reads', async () => {
     const actual =

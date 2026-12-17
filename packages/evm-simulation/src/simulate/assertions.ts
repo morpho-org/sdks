@@ -13,7 +13,8 @@ import type { Assertion, LogAssertion, RawLog } from '../types.js';
 import { SimulationAssertError, SimulationLogAssertError } from '../errors.js';
 import { formatRevert } from './backends/decode-revert.js';
 
-const MULTICALL3_ADDRESS: Address = '0xcA11bde05977b3631167028862bE2a173976CA11';
+/** Multicall3's canonical address, deployed at the same address on every chain the SDK supports. @internal */
+export const MULTICALL3_ADDRESS: Address = '0xcA11bde05977b3631167028862bE2a173976CA11';
 
 /**
  * Inclusive bounds for one of the built-in assertion helpers. Values use that

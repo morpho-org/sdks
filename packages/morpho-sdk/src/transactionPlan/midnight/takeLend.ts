@@ -3,6 +3,7 @@ import type { Client } from 'viem';
 
 import { deepFreeze, getChainAddress, Time } from '@morpho-org/morpho-ts';
 
+import type { MidnightPlanPermissions, PlanResolution } from '../resolution.js';
 import type { Action, TransactionPlan } from '../types.js';
 
 import {
@@ -130,8 +131,62 @@ export async function prepareMidnightTakeLend(
   client: Client,
   params: MidnightTakeLendPlanParams,
 ): Promise<TransactionPlan> {
+  const { chainId, account } = params;
+  const { intent, action, midnight } = resolveMidnightTakeLendPlan(
+    params,
+    params.now ?? Time.timestamp(),
+  );
+  const [pull] = midnight.tokenPulls as readonly [MidnightPlanPermissions['tokenPulls'][number]];
+  const bundle = pull.spender;
+  const chainCheck = createChainCheck(client, chainId);
+  await chainCheck();
+  // Check deployments before allowance or authorization reads can fail decoding empty data.
+  await assertRegistryTargetsHaveCode(
+    client,
+    chainId,
+    [
+      { role: 'midnightBundlesV2', address: bundle },
+      { role: 'midnight', address: getChainAddress(chainId, 'midnight') },
+    ],
+    chainCheck,
+  );
+  const [{ approvals }, authorization] = await Promise.all([
+    getTokenRequirements(client, {
+      chainId,
+      token: pull.token,
+      owner: account,
+      spender: bundle,
+      amount: pull.amount,
+      approvalId: (index) => `midnightTakeLend:approval:${index}`,
+    }),
+    prepareMidnightBundleAuthorization(client, { chainId, account }),
+  ]);
+  return deepFreeze({
+    version: 2,
+    chainId,
+    account,
+    expiresAt: intent.expiresAt,
+    ...(intent.calldataOrigin && { calldataOrigin: intent.calldataOrigin }),
+    steps: [
+      ...approvals,
+      ...(authorization === undefined ? [] : [authorization]),
+      { id: 'midnightTakeLend', label: 'Lend on Midnight', action },
+    ],
+    signatureRequests: [],
+  });
+}
+
+/**
+ * @internal The pure part of {@link prepareMidnightTakeLend}: the intent, the lend step's action, the loan-token pull to MidnightBundlesV2 and the bundle authorization it needs, with no RPC read and no clock.
+ * @param params - The params passed to `prepareMidnightTakeLend`.
+ * @param now - The reference time in Unix seconds.
+ * @returns The plan resolution of the operation.
+ */
+export function resolveMidnightTakeLendPlan(
+  params: MidnightTakeLendPlanParams,
+  now: bigint,
+): PlanResolution<'midnightTakeLend'> & { readonly midnight: MidnightPlanPermissions } {
   const { chainId, account, marketData, target, nativeAmount } = params;
-  const now = params.now ?? Time.timestamp();
   // Reject a non-bigint clock before the deadline window sum can mix types.
   validateReferenceTime(now);
   const maxDeadline = now + MIDNIGHT_TAKE_MAX_DEADLINE_SECONDS;
@@ -182,61 +237,35 @@ export async function prepareMidnightTakeLend(
     maxContinuousFee: parsed.maxContinuousFee,
   });
 
-  const chainCheck = createChainCheck(client, chainId);
-  await chainCheck();
-  // Check deployments before allowance or authorization reads can fail decoding empty data.
-  await assertRegistryTargetsHaveCode(
-    client,
-    chainId,
-    [
-      { role: 'midnightBundlesV2', address: bundle },
-      { role: 'midnight', address: getChainAddress(chainId, 'midnight') },
-    ],
-    chainCheck,
-  );
-  const [{ approvals }, authorization] = await Promise.all([
-    getTokenRequirements(client, {
-      chainId,
-      token: parsed.market.loanToken,
-      owner: account,
-      spender: bundle,
-      amount: parsed.target.type === 'assets' ? parsed.target.assets : parsed.target.maxBuyerAssets,
-      approvalId: (index) => `midnightTakeLend:approval:${index}`,
-    }),
-    prepareMidnightBundleAuthorization(client, { chainId, account }),
-  ]);
-
-  return deepFreeze({
-    version: 2,
-    chainId,
-    account,
-    expiresAt: intent.expiresAt,
-    ...(intent.calldataOrigin && { calldataOrigin: intent.calldataOrigin }),
-    steps: [
-      ...approvals,
-      ...(authorization === undefined ? [] : [authorization]),
-      {
-        id: 'midnightTakeLend',
-        label: 'Lend on Midnight',
-        action: {
-          type: 'midnightTakeLend',
-          inputs: {
-            chainId,
-            account,
-            market: parsed.market,
-            target: parsed.target,
-            takeableOffers,
-            maxContinuousFee: parsed.maxContinuousFee,
-            ...(nativeAmount !== undefined && { nativeAssets: nativeAmount }),
-            deadline: parsed.deadline,
-            referralFeePct: parsed.referralFeePct,
-            referralFeeRecipient: parsed.referralFeeRecipient,
-          },
-        },
+  return {
+    intent,
+    action: {
+      type: 'midnightTakeLend',
+      inputs: {
+        chainId,
+        account,
+        market: parsed.market,
+        target: parsed.target,
+        takeableOffers,
+        maxContinuousFee: parsed.maxContinuousFee,
+        ...(nativeAmount !== undefined && { nativeAssets: nativeAmount }),
+        deadline: parsed.deadline,
+        referralFeePct: parsed.referralFeePct,
+        referralFeeRecipient: parsed.referralFeeRecipient,
       },
-    ],
-    signatureRequests: [],
-  });
+    },
+    midnight: {
+      tokenPulls: [
+        {
+          token: parsed.market.loanToken,
+          spender: bundle,
+          amount:
+            parsed.target.type === 'assets' ? parsed.target.assets : parsed.target.maxBuyerAssets,
+        },
+      ],
+      authorized: bundle,
+    },
+  };
 }
 
 type TakeLendAction = Extract<Action, { type: 'midnightTakeLend' }>;

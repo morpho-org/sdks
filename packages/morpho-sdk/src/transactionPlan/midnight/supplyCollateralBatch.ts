@@ -7,6 +7,7 @@ import {
 } from '@morpho-org/midnight-sdk';
 import { deepFreeze, getChainAddress, Time } from '@morpho-org/morpho-ts';
 
+import type { MidnightPlanPermissions, PlanResolution } from '../resolution.js';
 import type { Action, TransactionPlan } from '../types.js';
 
 import { parseMidnightSupplyCollateralBatchPreparation } from '../../actions/midnight/parseCollateralBatch.js';
@@ -140,10 +141,63 @@ export async function prepareMidnightSupplyCollateralBatch(
   client: Client,
   params: MidnightSupplyCollateralBatchPlanParams,
 ): Promise<TransactionPlan> {
+  const { account, chainId } = params;
+  const { intent, action, midnight } = resolveMidnightSupplyCollateralBatchPlan(
+    params,
+    params.now ?? Time.timestamp(),
+  );
+  const spender = getChainAddress(chainId, 'midnight');
+  const chainCheck = createChainCheck(client, chainId);
+  await chainCheck();
+  // A code-less core would accept the multicall as a silent no-op and keep the allowances.
+  await assertRegistryTargetsHaveCode(
+    client,
+    chainId,
+    [{ role: 'midnight', address: spender }],
+    chainCheck,
+  );
+  const prerequisites = await Promise.all(
+    midnight.tokenPulls.map(({ token, amount }, tokenIndex) =>
+      getTokenRequirements(client, {
+        chainId,
+        owner: account,
+        token,
+        spender,
+        amount,
+        approvalId: (index) => `${actionId}:approval:${tokenIndex}:${index}`,
+      }),
+    ),
+  );
+  return deepFreeze({
+    version: 2,
+    chainId,
+    account,
+    expiresAt: intent.expiresAt,
+    ...(intent.calldataOrigin && { calldataOrigin: intent.calldataOrigin }),
+    steps: [
+      ...prerequisites.flatMap(({ approvals }) => approvals),
+      { id: actionId, label: 'Supply Midnight collateral batch', action },
+    ],
+    signatureRequests: [],
+  });
+}
+
+/**
+ * @internal The pure part of {@link prepareMidnightSupplyCollateralBatch}: the intent, the batch
+ * step's action and one collateral pull to Midnight core per token, with no RPC read and no clock.
+ * @param params - The params passed to `prepareMidnightSupplyCollateralBatch`.
+ * @param now - The reference time in Unix seconds.
+ * @returns The plan resolution of the batch.
+ */
+export function resolveMidnightSupplyCollateralBatchPlan(
+  params: MidnightSupplyCollateralBatchPlanParams,
+  now: bigint,
+): PlanResolution<'midnightSupplyCollateralBatch'> & {
+  readonly midnight: MidnightPlanPermissions;
+} {
   const { account, chainId, market } = params;
-  const now = params.now ?? Time.timestamp();
   validateReferenceTime(now);
-  const { expiresAt, calldataOrigin } = resolveIntent(
+  const intent = resolveIntent(
     {
       account,
       chainId,
@@ -179,56 +233,25 @@ export async function prepareMidnightSupplyCollateralBatch(
   if ('error' in parsed.action) {
     throw parsed.action.error;
   }
-  // Store the tuple the parse step checked, not one read again after the awaits below.
-  const marketStruct = MarketUtils.toStruct(market);
   const spender = getChainAddress(chainId, 'midnight');
-  const chainCheck = createChainCheck(client, chainId);
-  await chainCheck();
-  // A code-less core would accept the multicall as a silent no-op and keep the allowances.
-  await assertRegistryTargetsHaveCode(
-    client,
-    chainId,
-    [{ role: 'midnight', address: spender }],
-    chainCheck,
-  );
-  const prerequisites = await Promise.all(
-    parsed.approvals.map(({ token, amount }, tokenIndex) =>
-      getTokenRequirements(client, {
+  return {
+    intent,
+    action: {
+      type: actionId,
+      inputs: {
+        account,
         chainId,
-        owner: account,
-        token,
-        spender,
-        amount,
-        approvalId: (index) => `${actionId}:approval:${tokenIndex}:${index}`,
-      }),
-    ),
-  );
-  return deepFreeze({
-    version: 2,
-    chainId,
-    account,
-    expiresAt,
-    ...(calldataOrigin && { calldataOrigin }),
-    steps: [
-      ...prerequisites.flatMap(({ approvals }) => approvals),
-      {
-        id: actionId,
-        label: 'Supply Midnight collateral batch',
-        action: {
-          type: actionId,
-          inputs: {
-            account,
-            chainId,
-            market: marketStruct,
-            collateralSupplies: parsed.action.collateralSupplies.map(
-              ({ collateralIndex, assets }) => ({ collateralIndex, assets }),
-            ),
-          },
-        },
+        market: MarketUtils.toStruct(market),
+        collateralSupplies: parsed.action.collateralSupplies.map(({ collateralIndex, assets }) => ({
+          collateralIndex,
+          assets,
+        })),
       },
-    ],
-    signatureRequests: [],
-  });
+    },
+    midnight: {
+      tokenPulls: parsed.approvals.map(({ token, amount }) => ({ token, spender, amount })),
+    },
+  };
 }
 
 /** @internal Encodes the stored direct collateral supply batch. */

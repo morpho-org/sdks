@@ -4,6 +4,7 @@ import { MathLib } from '@morpho-org/blue-sdk';
 import { AccrualPosition, type Market } from '@morpho-org/midnight-sdk';
 import { deepFreeze, getChainAddress, Time } from '@morpho-org/morpho-ts';
 
+import type { MidnightPlanPermissions, PlanResolution } from '../resolution.js';
 import type { Action, TransactionPlan } from '../types.js';
 
 import {
@@ -391,8 +392,92 @@ async function prepareBorrow(
     >;
   },
 ): Promise<TransactionPlan> {
+  const { chainId, account } = params;
+  const { intent, action, midnight } = resolveBorrowPlan(
+    { params, supply },
+    params.now ?? Time.timestamp(),
+  );
+  const bundle = getChainAddress(chainId, 'midnightBundlesV2');
+  const pulls = new Map(midnight.tokenPulls.map(({ token, amount }) => [token, amount]));
+  const requirement = { chainId, account, bundle, pulls };
+  const [approvals, authorization] = await prepareBorrowRequirements(client, requirement);
+  return deepFreeze({
+    version: 2,
+    chainId,
+    account,
+    expiresAt: intent.expiresAt,
+    ...(intent.calldataOrigin && { calldataOrigin: intent.calldataOrigin }),
+    steps: [
+      ...approvals,
+      ...(authorization === undefined ? [] : [authorization]),
+      action.type === supplyActionId
+        ? {
+            id: supplyActionId,
+            label: 'Supply collateral and borrow on Midnight',
+            action: action as Action,
+          }
+        : { id: 'midnightTakeBorrow', label: 'Borrow on Midnight', action: action as Action },
+    ],
+    signatureRequests: [],
+  });
+}
+
+/**
+ * @internal The pure part of {@link prepareMidnightTakeBorrow}: the intent, the borrow step's
+ * action and the MidnightBundlesV2 authorization it needs, with no RPC read and no clock.
+ * @param params - The params passed to `prepareMidnightTakeBorrow`.
+ * @param now - The reference time in Unix seconds.
+ * @returns The plan resolution of the borrow.
+ */
+export function resolveMidnightTakeBorrowPlan(
+  params: MidnightTakeBorrowPlanParams,
+  now: bigint,
+): PlanResolution<'midnightTakeBorrow'> & { readonly midnight: MidnightPlanPermissions } {
+  return resolveBorrowPlan({ params }, now) as PlanResolution<'midnightTakeBorrow'> & {
+    readonly midnight: MidnightPlanPermissions;
+  };
+}
+
+/**
+ * @internal The pure part of {@link prepareMidnightSupplyCollateralTakeBorrow}: the intent, the
+ * step's action, one collateral pull to MidnightBundlesV2 per token and the bundle authorization
+ * it needs, with no RPC read and no clock.
+ * @param params - The params passed to `prepareMidnightSupplyCollateralTakeBorrow`.
+ * @param now - The reference time in Unix seconds.
+ * @returns The plan resolution of the funded borrow.
+ */
+export function resolveMidnightSupplyCollateralTakeBorrowPlan(
+  params: MidnightSupplyCollateralTakeBorrowPlanParams,
+  now: bigint,
+): PlanResolution<typeof supplyActionId> & { readonly midnight: MidnightPlanPermissions } {
+  return resolveBorrowPlan(
+    {
+      params,
+      supply: {
+        collateralSupplies: params.collateralSupplies,
+        nativeAmount: params.nativeAmount,
+      },
+    },
+    now,
+  ) as PlanResolution<typeof supplyActionId> & { readonly midnight: MidnightPlanPermissions };
+}
+
+function resolveBorrowPlan(
+  {
+    params,
+    supply,
+  }: {
+    readonly params: MidnightTakeBorrowPlanParams;
+    readonly supply?: Pick<
+      MidnightSupplyCollateralTakeBorrowParams,
+      'collateralSupplies' | 'nativeAmount'
+    >;
+  },
+  now: bigint,
+): PlanResolution<'midnightTakeBorrow' | typeof supplyActionId> & {
+  readonly midnight: MidnightPlanPermissions;
+} {
   const { chainId, account, marketData, positionData, collateralPrices, target } = params;
-  const now = params.now ?? Time.timestamp();
   // Reject a non-bigint clock so the window sum below cannot throw a generic TypeError.
   validateReferenceTime(now);
   const maxDeadline = now + MIDNIGHT_TAKE_MAX_DEADLINE_SECONDS;
@@ -468,8 +553,6 @@ async function prepareBorrow(
   const takeableOffers = validateMidnightTakeFeasibility(feasibility);
   validateMidnightBorrowMaturity(feasibility);
 
-  const requirement = { chainId, account, bundle, pulls };
-  const [approvals, authorization] = await prepareBorrowRequirements(client, requirement);
   const inputs = {
     chainId,
     account,
@@ -481,43 +564,28 @@ async function prepareBorrow(
     referralFeePct: parsed.referralFeePct,
     referralFeeRecipient: parsed.referralFeeRecipient,
   };
-  return deepFreeze({
-    version: 2,
-    chainId,
-    account,
-    expiresAt: intent.expiresAt,
-    ...(intent.calldataOrigin && { calldataOrigin: intent.calldataOrigin }),
-    steps: [
-      ...approvals,
-      ...(authorization === undefined ? [] : [authorization]),
-      funded
-        ? {
-            id: supplyActionId,
-            label: 'Supply collateral and borrow on Midnight',
-            action: {
-              type: supplyActionId,
-              inputs: {
-                ...inputs,
-                collateralSupplies: funded.collateralSupplies.map(
-                  ({ collateralIndex, assets }) => ({
-                    collateralIndex,
-                    assets,
-                  }),
-                ),
-                ...(supply?.nativeAmount !== undefined && {
-                  nativeAssets: supply.nativeAmount,
-                }),
-              },
-            },
-          }
-        : {
-            id: 'midnightTakeBorrow',
-            label: 'Borrow on Midnight',
-            action: { type: 'midnightTakeBorrow', inputs },
-          },
-    ],
-    signatureRequests: [],
-  });
+  const midnight = {
+    tokenPulls: [...pulls].map(([token, amount]) => ({ token, spender: bundle, amount })),
+    authorized: bundle,
+  };
+  if (funded === undefined) {
+    return { intent, action: { type: 'midnightTakeBorrow', inputs }, midnight };
+  }
+  return {
+    intent,
+    action: {
+      type: supplyActionId,
+      inputs: {
+        ...inputs,
+        collateralSupplies: funded.collateralSupplies.map(({ collateralIndex, assets }) => ({
+          collateralIndex,
+          assets,
+        })),
+        ...(supply?.nativeAmount !== undefined && { nativeAssets: supply.nativeAmount }),
+      },
+    },
+    midnight,
+  };
 }
 
 async function prepareBorrowRequirements(

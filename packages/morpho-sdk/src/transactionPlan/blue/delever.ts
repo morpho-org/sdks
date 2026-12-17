@@ -3,6 +3,7 @@ import type { Client } from 'viem';
 
 import type { ReferenceTimestampParams } from '../../types/index.js';
 import type { IntentParams } from '../intent.js';
+import type { PlanResolution } from '../resolution.js';
 import type { Action, TransactionPlan } from '../types.js';
 
 import {
@@ -15,8 +16,12 @@ import { freezePlan, planHeader } from '../assemble.js';
 import { InvalidTransactionPlanError } from '../error.js';
 import { getPlanObject, validatePlanFields } from '../validation.js';
 import { normalizeZeroExPlanMarket } from './zeroExMarket.js';
-import { resolveZeroExPlanIntent, validateZeroExPlanInputs } from './zeroExPlan.js';
-import { getZeroExPlanPermissions } from './zeroExPlanRequirements.js';
+import {
+  resolveZeroExPlanIntent,
+  validateZeroExPlanInputs,
+  zeroExReferenceTime,
+} from './zeroExPlan.js';
+import { getZeroExPlanLeverage, getZeroExPlanPermissions } from './zeroExPlanRequirements.js';
 
 /**
  * Caller intent, one-block leverage snapshot, and an exact-input or exact-output 0x quote.
@@ -82,18 +87,13 @@ export async function prepareBlueDelever(
   client: Client,
   params: BlueDeleverPlanParams,
 ): Promise<TransactionPlan> {
-  const { chainId, account, marketParams } = params;
-  const intent = resolveZeroExPlanIntent(client, params);
-  const { onBehalf: _, ...inputs } = parseBlueDelever({
-    market: { chainId, marketParams },
-    args: { ...params, userAddress: account },
-  });
-  const bundle = getZeroExLeverageBundle(chainId);
+  const { chainId, account } = params;
+  const { intent, action } = resolveBlueDeleverPlan(params, zeroExReferenceTime(client, params));
   const permissions = await getZeroExPlanPermissions(client, {
     chainId,
     account,
-    bundle,
-    marketParams: inputs.marketParams,
+    bundle: action.inputs.bundle,
+    marketParams: action.inputs.marketParams,
     operation: { type: 'delever' },
   });
   return freezePlan(
@@ -101,25 +101,46 @@ export async function prepareBlueDelever(
       ...planHeader({ chainId, account }, intent),
       steps: [
         ...permissions.before,
-        {
-          id: 'blueDelever',
-          label: 'Repay Blue debt with collateral',
-          action: {
-            type: 'blueDelever',
-            inputs: {
-              ...inputs,
-              account,
-              bundle,
-              marketParams: normalizeZeroExPlanMarket(inputs.marketParams),
-            },
-          },
-        },
+        { id: 'blueDelever', label: 'Repay Blue debt with collateral', action },
         ...permissions.after,
       ],
       signatureRequests: [],
     },
     { detach: false },
   );
+}
+
+/**
+ * @internal The pure part of {@link prepareBlueDelever}: the intent, the Delever step's action and
+ * the bundle authorization it needs, with no RPC read and no clock.
+ * @param params - The params passed to `prepareBlueDelever`.
+ * @param now - The reference time in Unix seconds.
+ * @returns The plan resolution of the Delever.
+ */
+export function resolveBlueDeleverPlan(
+  params: BlueDeleverPlanParams,
+  now: bigint,
+): PlanResolution<'blueDelever'> {
+  const { chainId, account, marketParams } = params;
+  const intent = resolveZeroExPlanIntent(params, now);
+  const { onBehalf: _, ...inputs } = parseBlueDelever({
+    market: { chainId, marketParams },
+    args: { ...params, userAddress: account },
+  });
+  const bundle = getZeroExLeverageBundle(chainId);
+  const storedMarket = normalizeZeroExPlanMarket(inputs.marketParams);
+  return {
+    intent,
+    action: {
+      type: 'blueDelever',
+      inputs: { ...inputs, account, bundle, marketParams: storedMarket },
+    },
+    leverage: getZeroExPlanLeverage({
+      bundle,
+      marketParams: storedMarket,
+      operation: { type: 'delever' },
+    }),
+  };
 }
 
 /**

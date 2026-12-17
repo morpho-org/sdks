@@ -18,6 +18,7 @@ import {
   getPackageVersionSource,
   renderPackageVersionSource,
 } from './generate-package-versions.ts';
+import { isGoModulePackage } from './paths.ts';
 
 const MIDNIGHT_VERSION_SOURCE_PATH = 'packages/midnight-sdk/src/version.ts';
 
@@ -44,6 +45,7 @@ describe('generatePackageVersions', () => {
     for (const entry of readdirSync(join(root, 'packages'))) {
       const manifestPath = `packages/${entry}/package.json`;
       if (!existsSync(join(root, manifestPath))) continue;
+      if (isGoModulePackage(join(root, 'packages', entry))) continue;
       const expected = getPackageVersionSource({ cwd: root, manifestPath });
       expect(readFileSync(join(root, `packages/${entry}/src/version.ts`), 'utf8')).toBe(expected);
     }
@@ -72,6 +74,18 @@ describe('generatePackageVersions', () => {
     const root = createFixture('1.2.3');
     rmSync(join(root, 'packages/midnight-sdk'), { recursive: true });
     expect(generatePackageVersions({ cwd: root })).toEqual([]);
+  });
+
+  test('behavior: skips Go module packages', () => {
+    const root = createFixture('1.2.3');
+    mkdirSync(join(root, 'packages/calldata-verifier-go'), { recursive: true });
+    writeFileSync(
+      join(root, 'packages/calldata-verifier-go/package.json'),
+      JSON.stringify({ name: '@morpho-org/calldata-verifier-go', version: '0.9.0', private: true }),
+    );
+    writeFileSync(join(root, 'packages/calldata-verifier-go/go.mod'), 'module example.com/go\n');
+    expect(generatePackageVersions({ cwd: root })).toEqual([MIDNIGHT_VERSION_SOURCE_PATH]);
+    expect(existsSync(join(root, 'packages/calldata-verifier-go/src'))).toBe(false);
   });
 
   test('behavior: generates version sources for private packages', () => {

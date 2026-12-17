@@ -12,7 +12,8 @@
     "**/.vscode/**",
     "**/cache/**",
     "**/coverage/**",
-    "**/artifacts/**"
+    "**/artifacts/**",
+    "packages/calldata-verifier-go/**"
   ],
   "jsPlugins": ["./scripts/lint/oxlint-plugin.ts"],
   "rules": {
@@ -31,6 +32,30 @@
     {
       "files": ["packages/*/src/**/*.ts", "packages/*/src/**/*.tsx"],
       "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@morpho-org/*/src", "@morpho-org/*/src/**"],
+                "message": "Import the package entry point or a public subpath."
+              },
+              {
+                "group": [
+                  "react",
+                  "react/**",
+                  "redux",
+                  "redux/**",
+                  "wagmi",
+                  "wagmi/**",
+                  "ethers",
+                  "ethers/**"
+                ],
+                "message": "Keep the SDK framework-free."
+              }
+            ]
+          }
+        ],
         "eslint/max-lines-per-function": [
           "error",
           { "max": 165, "skipBlankLines": true, "skipComments": true, "IIFEs": true }
@@ -40,6 +65,50 @@
         "eslint/no-negated-condition": "error",
         "eslint/curly": "error",
         "typescript/no-non-null-assertion": "error"
+      }
+    },
+    {
+      "files": [
+        "packages/morpho-sdk/src/actions/**/*.ts",
+        "packages/morpho-sdk/src/actions/**/*.tsx"
+      ],
+      "rules": {
+        "morpho-sdk/pure-action": "error",
+        "eslint/no-restricted-globals": ["error", "Date", "fetch", "performance", "crypto"],
+        "eslint/no-restricted-properties": ["error", { "object": "Math", "property": "random" }]
+      }
+    },
+    {
+      "files": [
+        "packages/morpho-sdk/src/actions/requirements/**",
+        "packages/morpho-sdk/src/actions/**/*.test.ts",
+        "packages/morpho-sdk/src/actions/**/*.test.tsx",
+        "packages/morpho-sdk/src/actions/**/test/**"
+      ],
+      "rules": {
+        "morpho-sdk/pure-action": "off",
+        "eslint/no-restricted-globals": "off",
+        "eslint/no-restricted-properties": "off"
+      }
+    },
+    {
+      "files": ["packages/*/src/**/*.ts", "packages/*/src/**/*.tsx"],
+      "rules": {
+        "morpho-sdk/named-error": "error"
+      }
+    },
+    {
+      "files": [
+        "packages/test/src/**",
+        "packages/morpho-test/src/**",
+        "packages/*/src/**/__test__/**",
+        "packages/*/src/**/test-helpers/**",
+        "packages/*/src/**/test/**",
+        "packages/*/src/**/*.test.ts",
+        "packages/*/src/**/*.test.tsx"
+      ],
+      "rules": {
+        "morpho-sdk/named-error": "off"
       }
     },
     {

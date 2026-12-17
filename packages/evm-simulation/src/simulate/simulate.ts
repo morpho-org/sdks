@@ -17,7 +17,7 @@ import { runSimulation } from './run-simulation.js';
  *
  * @internal
  */
-function withCcipReadDisabled(client: SimulationClient): SimulationClient {
+export function withCcipReadDisabled(client: SimulationClient): SimulationClient {
   const copy: SimulationClient = { ...client, ccipRead: false };
   for (const [key, value] of Object.entries(copy)) {
     if (typeof value === 'function' && key !== 'request' && key !== 'extend') {
@@ -92,8 +92,8 @@ function withCcipReadDisabled(client: SimulationClient): SimulationClient {
  * **Funding.** Without caller balance overrides, `value` transfers are funded
  * by the sender's real native balance, so under-funded bundles revert exactly as
  * they would on-chain. `validation: false` keeps gas from being charged,
- * separating gas from economic effects. Monad nodes reject `false`, so Monad
- * simulations send `true`; its simulated block charges no gas either way.
+ * separating gas from economic effects. Monad requires a node that supports
+ * `validation: false` (v0.17.0 or later).
  *
  * **Failures.** SDK failures resolve, they do not reject: the report has
  * `ok: false` and lists every failure of the run in `failures`, flat, in

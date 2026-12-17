@@ -214,9 +214,7 @@ export const rpc = async <T>(label: RpcLabel, call: () => Promise<T>): Promise<T
  * 1. **`eth_simulateV1`** — one `blockStateCalls` entry carrying the planned
  *    calls with their per-call `from` and `chainId`, `traceTransfers: true`
  *    so the node synthesizes native-ETH moves as transfer logs, and `validation: false`
- *    (`true` on Monad, whose nodes reject `false` and charge no gas in the
- *    simulated block). Validation-off means gas is not charged, which is how
- *    gas is separated from economic effects. When `blockGasLimit` is set,
+ *    to exclude gas fees from economic effects. When `blockGasLimit` is set,
  *    it is sent as the block's `blockOverrides.gasLimit`; otherwise no block
  *    override is sent. When `callGasLimit` is set, it is sent as `gas` on every
  *    call; otherwise only SDK evidence reads carry `gas`
@@ -241,8 +239,8 @@ export const rpc = async <T>(label: RpcLabel, call: () => Promise<T>): Promise<T
  * is reported as a typed RPC failure, never retried with a number selector.
  *
  * @param params - Caller-owned viem client, execution plan (its request
- *   `chainId` is sent on every call), state block, the `validation` flag to
- *   send, the optional simulated block gas limit and per-call gas limit, and
+ *   `chainId` is sent on every call), state block, the optional
+ *   simulated block gas limit and per-call gas limit, and
  *   whether to check the successor `parentHash`.
  * @returns Frozen {@link SimulationExecution} data — per-transaction call
  *   results, collected assertion and state-read failures, and the resolved {@link ExecutionBlock}.
@@ -263,13 +261,11 @@ export async function executePlan(params: {
   client: Client;
   plan: ExecutionPlan;
   stateBlock: StateBlock & { readonly gasLimit?: bigint };
-  validation: boolean;
   blockGasLimit?: bigint | undefined;
   callGasLimit?: bigint | undefined;
   parentHashCheck: boolean;
 }): Promise<SimulationExecution> {
-  const { client, plan, stateBlock, validation, blockGasLimit, callGasLimit, parentHashCheck } =
-    params;
+  const { client, plan, stateBlock, blockGasLimit, callGasLimit, parentHashCheck } = params;
 
   const evidenceGas = evidenceReadGas(plan, stateBlock.gasLimit);
   const response = await rpc('eth_simulateV1', () =>
@@ -303,7 +299,7 @@ export async function executePlan(params: {
             },
           ],
           traceTransfers: true,
-          validation,
+          validation: false,
         },
         { blockHash: stateBlock.hash, requireCanonical: true },
       ],

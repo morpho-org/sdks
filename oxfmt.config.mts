@@ -19,5 +19,8 @@ export default {
     // Accepted ADRs are frozen records (AGENTS.md §6), so no formatter
     // rewrites them.
     'docs/adrs/**',
+    // The Go module keeps its own formatting (gofmt) and byte-exact parity
+    // fixtures; its README chain matrix is checked by a Go test.
+    'packages/calldata-verifier-go/**',
   ],
 };

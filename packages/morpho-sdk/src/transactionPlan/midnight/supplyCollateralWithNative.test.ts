@@ -19,6 +19,7 @@ import { base, mainnet } from 'viem/chains';
 import { assert, describe, expect, test } from 'vitest';
 
 import { midnightAddresses, midnightMarket } from '../../../test/fixtures/midnight.js';
+import { expectMidnightPlanResolution } from '../../../test/helpers/midnightPlanResolution.js';
 import { midnightSupplyCollateralWithNative } from '../../actions/midnight/supplyCollateralWithNative.js';
 import {
   ChainIdMismatchError,
@@ -38,6 +39,7 @@ import {
   type MidnightSupplyCollateralWithNativePlanParams,
   prepareMidnightSupplyCollateralWithNative,
   validateMidnightSupplyCollateralWithNativePlanAction,
+  resolveMidnightSupplyCollateralWithNativePlan,
 } from './supplyCollateralWithNative.js';
 
 const chainId = base.id;
@@ -656,5 +658,20 @@ describe('parseTransactionPlan with Midnight native collateral supply', () => {
     const parse = () => parseTransactionPlan(json);
     expect(parse).toThrow(InvalidTransactionPlanError);
     expect(parse).toThrow(expect.objectContaining({ path: `$.steps[0].action.inputs.${field}` }));
+  });
+});
+
+describe('resolveMidnightSupplyCollateralWithNativePlan', () => {
+  test('default: rebuilds the prepared deposit, its approval and the bundle authorization', async () => {
+    const plan = await prepare({ nativeAmount: 40n }, { allowance: 0n, authorized: false });
+    expect(plan.steps.map(({ action }) => action.type)).toEqual([
+      'erc20Approval',
+      'midnightAuthorization',
+      'midnightSupplyCollateralWithNative',
+    ]);
+    expectMidnightPlanResolution(
+      plan,
+      resolveMidnightSupplyCollateralWithNativePlan({ ...params, nativeAmount: 40n }, params.now),
+    );
   });
 });

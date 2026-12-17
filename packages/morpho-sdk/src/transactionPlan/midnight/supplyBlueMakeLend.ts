@@ -1,16 +1,30 @@
 import type { InputMarketParams } from '@morpho-org/blue-sdk';
+import type { Payload } from '@morpho-org/midnight-sdk';
 import type { Client, Hex } from 'viem';
 
 import { deepFreeze, getChainAddress } from '@morpho-org/morpho-ts';
 
+import type { MidnightPlanPermissions, PlanResolution } from '../resolution.js';
 import type { TransactionPlan } from '../types.js';
 
 import { parseMidnightApprovalRequirements } from '../../actions/requirements/midnight/getMidnightApprovalRequirements.js';
+import {
+  getMidnightBlueBuyCallbackAddress,
+  getMidnightBlueBuyCallbackData,
+} from '../../helpers/callback.js';
+import { wrapMidnightEncoding } from '../../helpers/encodeMidnightCalldata.js';
+import {
+  parseMidnightNativeFunding,
+  parseMidnightPositiveAmount,
+} from '../../helpers/parseMidnight.js';
+import { validateMidnightBytes32 } from '../../helpers/validateMidnightPublication.js';
+import { InvalidBigIntInputError } from '../../types/index.js';
 import { getTokenRequirements } from '../requirements.js';
 import { prepareMidnightBundleAuthorization } from './authorization.js';
 import {
   type MidnightMakerPublicationPlanParams,
   prepareMidnightMakerPublication,
+  resolveMidnightMakerPublicationPlan,
 } from './makerPublication.js';
 import { parseSupplyBlueMakeLendParams } from './prepare.js';
 
@@ -226,4 +240,58 @@ export async function prepareMidnightSupplyBlueMakeLend(
     ],
     signatureRequests: [],
   });
+}
+
+/**
+ * @internal The pure part of {@link prepareMidnightSupplyBlueMakeLend}: the lend publication's
+ * checks with no RPC read, with the Blue parking amount, salt, market and native funding checks,
+ * and the offers bound to the maker's BlueBuyCallback. Returns the step's action without
+ * `payload`, the parked loan-token pull to MidnightBundlesV2, the bundle authorization and the
+ * payload items. The Blue share preview needs the market at a pinned block, so it stays in the
+ * prepare function and in the simulator.
+ * @param params - The params passed to `prepareMidnightSupplyBlueMakeLend`.
+ * @param now - The reference time in Unix seconds.
+ * @returns The plan resolution of the publication.
+ */
+export function resolveMidnightSupplyBlueMakeLendPlan(
+  params: MidnightSupplyBlueMakeLendPlanParams,
+  now: bigint,
+): PlanResolution<typeof actionId> & {
+  readonly midnight: MidnightPlanPermissions;
+  readonly publication: { readonly items: readonly Payload.Item[] };
+} {
+  const { chainId, account, blueMarket, assetsToPark, callbackSalt, nativeAmount } = params;
+  validateMidnightBytes32('callbackSalt', callbackSalt);
+  if (typeof assetsToPark !== 'bigint') {
+    throw new InvalidBigIntInputError('assetsToPark', assetsToPark);
+  }
+  const assets = parseMidnightPositiveAmount('assetsToPark', assetsToPark);
+  const { loanToken, collateralToken, oracle, irm, lltv } = blueMarket;
+  if (typeof lltv !== 'bigint') {
+    throw new InvalidBigIntInputError('blueMarket.lltv', lltv);
+  }
+  const market = { loanToken, collateralToken, oracle, irm, lltv };
+  const callback = {
+    address: getMidnightBlueBuyCallbackAddress({ chainId, owner: account, salt: callbackSalt }),
+    data: wrapMidnightEncoding('blueMarket', () => getMidnightBlueBuyCallbackData(market)),
+  };
+  const publication = resolveMidnightMakerPublicationPlan(params, {
+    now,
+    type: 'midnightMakeLend',
+    blueFunding: { loanToken, assets, callback },
+  });
+  parseMidnightNativeFunding({ chainId, nativeAmount, pulls: [{ token: loanToken, assets }] });
+  return {
+    intent: publication.intent,
+    action: {
+      type: actionId,
+      inputs: {
+        ...publication.action.inputs,
+        blueSupply: { market, assets, callbackSalt },
+        ...(nativeAmount !== undefined && { nativeAssets: nativeAmount }),
+      },
+    },
+    midnight: publication.midnight,
+    publication: publication.publication,
+  };
 }

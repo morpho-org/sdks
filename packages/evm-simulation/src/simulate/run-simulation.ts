@@ -36,7 +36,7 @@ import { readLeverOraclePrices } from './backends/leverage-oracle.js';
 import { resolveAssets } from './backends/resolve-assets.js';
 import { resolvePinnedBlock } from './backends/resolve-pinned-block.js';
 import { readZeroExSettlerRegistry } from './backends/zero-ex-settler-registry.js';
-import { verifyControlCalls } from './control-calls.js';
+import { verifyControlCalls, verifyPublicationCalls } from './control-calls.js';
 import { decodeDerivationState, planDerivationReads } from './derivation-reads.js';
 import { deriveQuote } from './derive-quote.js';
 import { effectApprovals, verifyEffects } from './effects.js';
@@ -202,7 +202,8 @@ const PUBLIC_OPERATION_FIELDS = {
   fundingWithdrawal: true,
 } satisfies Record<PublicOperationField<CheckedInputOperationLimit | CheckedOperationLimit>, true>;
 
-const DEFAULT_TIMEOUT_MS = 5000;
+/** `options.timeoutMs` when the caller sets none. @internal */
+export const DEFAULT_TIMEOUT_MS = 5000;
 
 /**
  * Run the verified simulation pipeline in a single `eth_simulateV1` call:
@@ -241,7 +242,7 @@ export async function runSimulation(params: {
 
   const environment = resolveEnvironment(request);
   const context = { ...params, signal, withinDeadline, environment };
-  const { pinnedBlock, monad, assets } = await pinAndCheckTargets(context);
+  const { pinnedBlock, assets } = await pinAndCheckTargets(context);
 
   // A leverage swap should go through a Settler the 0x registry accepts at the
   // simulation block, not only at the block its leverage data was read at; each
@@ -371,7 +372,6 @@ export async function runSimulation(params: {
   try {
     const prepared = await planAndExecute(context, {
       pinnedBlock,
-      monad,
       assets,
       leverageRetention,
       leverageCall,
@@ -390,7 +390,7 @@ export async function runSimulation(params: {
 }
 
 /** Race each pending stage against the single whole-simulation deadline. @internal */
-function deadlineRunner(signal: AbortSignal) {
+export function deadlineRunner(signal: AbortSignal) {
   const withinDeadline = async <T>(call: Promise<T>): Promise<T> => {
     const timeoutError = () =>
       new RpcTransportError(
@@ -478,7 +478,9 @@ function resolveEnvironment(request: ParsedRequest) {
     (request.limits !== 'none' &&
       request.limits.effects?.some(
         (effect) =>
-          effect.type === 'midnightAuthorization' || effect.type === 'midnightCancelOffers',
+          effect.type === 'midnightAuthorization' ||
+          effect.type === 'midnightCancelOffers' ||
+          effect.type === 'midnightPublication',
       )) ||
     limits.operations.some(
       (operation) =>
@@ -535,9 +537,7 @@ function resolveEnvironment(request: ParsedRequest) {
 async function pinAndCheckTargets(context: PipelineContext) {
   const { client, request, signal, withinDeadline, environment } = context;
   const { limits, wNative, morpho, midnight } = environment;
-  // Monad nodes reject `validation: false` and charge no gas in the simulated
-  // block either way. Its `latest` block is not final and its pinned hash can
-  // be replaced, so default to `finalized`.
+  // Monad can replace the hash of its latest block before simulation.
   const monad = request.chainId === ChainId.MonadMainnet;
   const pinnedBlock = await withinDeadline(
     resolvePinnedBlock({
@@ -572,7 +572,7 @@ async function pinAndCheckTargets(context: PipelineContext) {
       }),
     }),
   );
-  return { pinnedBlock, monad, assets };
+  return { pinnedBlock, assets };
 }
 
 /** Await asset resolution, plan the checks and run `eth_simulateV1` at the pinned block. @internal */
@@ -580,14 +580,12 @@ async function planAndExecute(
   context: PipelineContext,
   {
     pinnedBlock,
-    monad,
     assets,
     leverageRetention,
     leverageCall,
     rollCall,
   }: {
     readonly pinnedBlock: StateBlock;
-    readonly monad: boolean;
     readonly assets: ReturnType<typeof resolveAssets>;
     readonly leverageRetention: LeverageRetention | undefined;
     readonly leverageCall: LeverageCall | undefined;
@@ -658,7 +656,6 @@ async function planAndExecute(
       client,
       plan,
       stateBlock: pinnedBlock,
-      validation: monad,
       blockGasLimit: options.blockOverrides?.gasLimit,
       callGasLimit: options.callGasLimit,
       parentHashCheck: options.parentHashCheck ?? request.chainId !== ChainId.StableMainnet,
@@ -1044,6 +1041,14 @@ function checkEventEvidence({
     ) {
       failures.push(
         ...verifyControlCalls({
+          effects: request.limits.effects ?? [],
+          transactions: request.transactions,
+          addresses: approvalLimits.eventAddresses,
+        }),
+      );
+    } else if (request.limits !== 'none') {
+      failures.push(
+        ...verifyPublicationCalls({
           effects: request.limits.effects ?? [],
           transactions: request.transactions,
           addresses: approvalLimits.eventAddresses,

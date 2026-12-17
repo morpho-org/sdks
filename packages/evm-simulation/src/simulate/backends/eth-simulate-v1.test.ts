@@ -114,7 +114,6 @@ beforeEach(() => {
       hash: `0x${'ab'.repeat(32)}`,
       timestamp: 1_700_000_000n,
     },
-    validation: false,
     parentHashCheck: true,
   };
 });
@@ -487,13 +486,6 @@ describe.sequential('executePlan', () => {
       '0x1c9c380',
       '0x1c9c380',
     ]);
-  });
-
-  test('behavior: request body carries the validation flag', async () => {
-    respondHappy(okCalls(3));
-    await executePlan({ ...params, validation: true });
-    const request: unknown = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
-    expect((request as { params: [{ validation: unknown }] }).params[0].validation).toBe(true);
   });
 
   test('error: InvalidSimulationResponseError when the result is not one block', async () => {

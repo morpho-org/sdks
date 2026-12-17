@@ -4,6 +4,7 @@ import { type AccrualPosition, type Market, MarketUtils } from '@morpho-org/midn
 import { deepFreeze, getChainAddress, Time } from '@morpho-org/morpho-ts';
 
 import type { MidnightCollateralTransfer, ReferenceTimestampParams } from '../../types/index.js';
+import type { MidnightPlanPermissions, PlanResolution } from '../resolution.js';
 import type { Action, TransactionPlan } from '../types.js';
 
 import { parseMidnightWithdrawCollateralBatchPreparation } from '../../actions/midnight/parseCollateralBatch.js';
@@ -163,10 +164,47 @@ export async function prepareMidnightWithdrawCollateralBatch(
   client: Client,
   params: MidnightWithdrawCollateralBatchPlanParams,
 ): Promise<TransactionPlan> {
+  const { account, chainId } = params;
+  const { intent, action } = resolveMidnightWithdrawCollateralBatchPlan(
+    params,
+    params.now ?? Time.timestamp(),
+  );
+  const chainCheck = createChainCheck(client, chainId);
+  await chainCheck();
+  // A code-less core would accept the multicall as a silent no-op.
+  await assertRegistryTargetsHaveCode(
+    client,
+    chainId,
+    [{ role: 'midnight', address: getChainAddress(chainId, 'midnight') }],
+    chainCheck,
+  );
+  return deepFreeze({
+    version: 2,
+    chainId,
+    account,
+    expiresAt: intent.expiresAt,
+    ...(intent.calldataOrigin && { calldataOrigin: intent.calldataOrigin }),
+    steps: [{ id: actionId, label: 'Withdraw Midnight collateral batch', action }],
+    signatureRequests: [],
+  });
+}
+
+/**
+ * @internal The pure part of {@link prepareMidnightWithdrawCollateralBatch}: the intent and the
+ * batch step's action, with no RPC read and no clock. It needs no permission.
+ * @param params - The params passed to `prepareMidnightWithdrawCollateralBatch`.
+ * @param now - The reference time in Unix seconds.
+ * @returns The plan resolution of the batch.
+ */
+export function resolveMidnightWithdrawCollateralBatchPlan(
+  params: MidnightWithdrawCollateralBatchPlanParams,
+  now: bigint,
+): PlanResolution<'midnightWithdrawCollateralBatch'> & {
+  readonly midnight: MidnightPlanPermissions;
+} {
   const { account, chainId, marketData, positionData } = params;
-  const now = params.now ?? Time.timestamp();
   validateReferenceTime(now);
-  const { expiresAt, calldataOrigin } = resolveIntent(
+  const intent = resolveIntent(
     {
       account,
       chainId,
@@ -200,43 +238,23 @@ export async function prepareMidnightWithdrawCollateralBatch(
     debt: positionData.debt,
     withdrawAmount,
   });
-  // Store the tuple the checks above used, not one read again after the awaits below.
-  const market = MarketUtils.toStruct(marketData.params);
-  const chainCheck = createChainCheck(client, chainId);
-  await chainCheck();
-  // A code-less core would accept the multicall as a silent no-op.
-  await assertRegistryTargetsHaveCode(
-    client,
-    chainId,
-    [{ role: 'midnight', address: getChainAddress(chainId, 'midnight') }],
-    chainCheck,
-  );
-  return deepFreeze({
-    version: 2,
-    chainId,
-    account,
-    expiresAt,
-    ...(calldataOrigin && { calldataOrigin }),
-    steps: [
-      {
-        id: actionId,
-        label: 'Withdraw Midnight collateral batch',
-        action: {
-          type: actionId,
-          inputs: {
-            account,
-            chainId,
-            market,
-            collateralWithdrawals: parsed.collateralWithdrawals.map(
-              ({ collateralIndex, assets }) => ({ collateralIndex, assets }),
-            ),
-            receiver: parsed.receiver,
-          },
-        },
+  return {
+    intent,
+    action: {
+      type: actionId,
+      inputs: {
+        account,
+        chainId,
+        market: MarketUtils.toStruct(marketData.params),
+        collateralWithdrawals: parsed.collateralWithdrawals.map(({ collateralIndex, assets }) => ({
+          collateralIndex,
+          assets,
+        })),
+        receiver: parsed.receiver,
       },
-    ],
-    signatureRequests: [],
-  });
+    },
+    midnight: { tokenPulls: [] },
+  };
 }
 
 /** @internal Encodes the stored direct withdrawal batch without retaining the snapshot. */

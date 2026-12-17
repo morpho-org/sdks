@@ -1,6 +1,11 @@
-import type { AccrualVault, InputMarketParams, MarketParams } from '@morpho-org/blue-sdk';
 import type { Client } from 'viem';
 
+import {
+  type AccrualVault,
+  type InputMarketParams,
+  type MarketParams,
+  MarketUtils,
+} from '@morpho-org/blue-sdk';
 import { Time } from '@morpho-org/morpho-ts';
 
 import type {
@@ -8,12 +13,17 @@ import type {
   Transaction,
   VaultV1InKindRedeemAction,
 } from '../../types/index.js';
+import type { PlanResolution } from '../resolution.js';
 import type { Action, SignatureRequest, TransactionPlan } from '../types.js';
 
 import { vaultV1InKindRedeem } from '../../actions/vaultV1/inKindRedeem.js';
 import { getVaultV1InKindRedeemRequirements } from '../../entities/requirements/getVaultV1InKindRedeemRequirements.js';
-import { computeVaultV1InKindRedeemQuote } from '../../entities/vaultV1/inKindRedeemQuote.js';
+import {
+  type InKindHolding,
+  quoteInKindRedeemPositions,
+} from '../../helpers/inKindRedeemProceeds.js';
 import { validateChainId } from '../../helpers/validate.js';
+import { computeVaultV1InKindRedeemQuote } from '../../helpers/vaultV1InKindRedeemQuote.js';
 import { freezePlan, planHeader } from '../assemble.js';
 import { type IntentParams, resolveIntent } from '../intent.js';
 import { selectVaultPermit } from '../permit.js';
@@ -113,32 +123,16 @@ export async function prepareVaultV1InKindRedeem(
 ): Promise<TransactionPlan> {
   const { chainId, account, vault } = params;
   const now = params.now ?? Time.timestamp();
-  const intent = resolveIntent(params, now);
+  resolveIntent(params, now);
   validateChainId(client.chain?.id, chainId);
-  const quote = computeVaultV1InKindRedeemQuote({
-    vaultData: vault,
-    chainId,
-    deadline: intent.deadline,
-    now,
-    amount: params.assets,
-    marketParamsList: params.marketParamsList,
-  });
-  const inputs = vaultV1InKindRedeem({
-    vault: { chainId, address: vault.address },
-    args: {
-      amount: params.assets,
-      marketParamsList: quote.marketParamsListSnapshot,
-      userAddress: account,
-      deadline: quote.deadline,
-    },
-  }).action.args;
+  const { intent, action, tokenPull } = resolveInKindRedeem(params, now);
   const requirements = await getVaultV1InKindRedeemRequirements(client, {
     vaultData: vault,
     vault: vault.address,
     userAddress: account,
     chainId,
-    deadline: quote.deadline,
-    requiredShareAllowance: quote.requiredShareAllowance,
+    deadline: action.inputs.deadline,
+    requiredShareAllowance: tokenPull.amount,
     supportSignature: intent.supportSignature,
     now,
     amount: params.assets,
@@ -161,14 +155,7 @@ export async function prepareVaultV1InKindRedeem(
           label: 'Redeem vault shares in kind',
           action: {
             type: 'vaultV1InKindRedeem',
-            inputs: {
-              chainId,
-              account,
-              vault: vault.address,
-              assets: inputs.amount,
-              deadline: inputs.deadline,
-              marketParamsList: inputs.marketParamsList,
-            },
+            inputs: action.inputs,
             signatureRequestIds,
           },
         },
@@ -177,6 +164,83 @@ export async function prepareVaultV1InKindRedeem(
     },
     { detach: true },
   );
+}
+
+/**
+ * @internal The pure part of {@link prepareVaultV1InKindRedeem}: validates the snapshot and
+ * routing, and returns the exit action, the share allowance it pulls through VaultExitBundlesV1,
+ * and its quote: the share allowance as a cap on the shares burned, and a floor on the Blue supply
+ * shares delivered per market (see `quoteInKindRedeemPositions`).
+ */
+export function resolveVaultV1InKindRedeemPlan(
+  params: VaultV1InKindRedeemPlanParams,
+  now: bigint,
+): PlanResolution<'vaultV1InKindRedeem'> {
+  const { vault } = params;
+  const { deadline, marketIds, ...resolution } = resolveInKindRedeem(params, now);
+  const holdings = new Map<string, InKindHolding>();
+  for (const [marketId, { config, position }] of vault.allocations) {
+    if (config.enabled) {
+      holdings.set(marketId, { market: position.market, supplyShares: position.supplyShares });
+    }
+  }
+  return {
+    ...resolution,
+    quote: {
+      sharesBurned: resolution.tokenPull.amount,
+      positions: quoteInKindRedeemPositions({
+        holdings,
+        marketIds,
+        assets: params.assets,
+        now,
+        deadline,
+      }),
+    },
+  };
+}
+
+/** The exit action and its share allowance, without the floors only simulation needs. */
+function resolveInKindRedeem(params: VaultV1InKindRedeemPlanParams, now: bigint) {
+  const { chainId, account, vault } = params;
+  const intent = resolveIntent(params, now);
+  const quote = computeVaultV1InKindRedeemQuote({
+    vaultData: vault,
+    chainId,
+    deadline: intent.deadline,
+    now,
+    amount: params.assets,
+    marketParamsList: params.marketParamsList,
+  });
+  const inputs = vaultV1InKindRedeem({
+    vault: { chainId, address: vault.address },
+    args: {
+      amount: params.assets,
+      marketParamsList: quote.marketParamsListSnapshot,
+      userAddress: account,
+      deadline: quote.deadline,
+    },
+  }).action.args;
+  return {
+    intent,
+    action: {
+      type: 'vaultV1InKindRedeem' as const,
+      inputs: {
+        chainId,
+        account,
+        vault: vault.address,
+        assets: inputs.amount,
+        deadline: inputs.deadline,
+        marketParamsList: inputs.marketParamsList,
+      },
+    },
+    tokenPull: {
+      token: vault.address,
+      spender: quote.vaultExitBundlesV1,
+      amount: quote.requiredShareAllowance,
+    },
+    deadline: quote.deadline,
+    marketIds: quote.marketParamsListSnapshot.map((market) => MarketUtils.getMarketId(market)),
+  };
 }
 
 /** @internal Encodes the fixed in-kind exit with its referenced permit. */

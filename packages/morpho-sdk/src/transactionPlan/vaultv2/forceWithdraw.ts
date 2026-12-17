@@ -1,14 +1,16 @@
 import type { AccrualVaultV2 } from '@morpho-org/blue-sdk';
 import type { Address, Client } from 'viem';
 
-import { Time } from '@morpho-org/morpho-ts';
+import { getChainAddress, Time } from '@morpho-org/morpho-ts';
 
+import type { PlanResolution } from '../resolution.js';
 import type { Action, SignatureRequest, TransactionPlan } from '../types.js';
 
 import { vaultV2ForceWithdraw } from '../../actions/vaultV2/forceWithdraw.js';
 import { getVaultV2ForceWithdrawRequirements } from '../../entities/requirements/getVaultV2ForceWithdrawRequirements.js';
-import { computeVaultV2ForceWithdrawQuote } from '../../entities/vaultV2/forceWithdrawQuote.js';
+import { previewVaultV2ForceWithdraw } from '../../helpers/previewVaultV2ForceWithdraw.js';
 import { validateChainId } from '../../helpers/validate.js';
+import { computeVaultV2ForceWithdrawQuote } from '../../helpers/vaultV2ForceWithdrawQuote.js';
 import {
   NonPositiveInputError,
   type ReferenceTimestampParams,
@@ -117,8 +119,61 @@ export async function prepareVaultV2ForceWithdraw(
 ): Promise<TransactionPlan> {
   const { chainId, account } = params;
   const now = params.now ?? Time.timestamp();
-  const intent = resolveIntent(params, now);
+  resolveIntent(params, now);
   validateChainId(client.chain?.id, chainId);
+  const { intent, action, requiredShareAllowance } = resolveForceWithdraw(params, now);
+  const requirements = await getVaultV2ForceWithdrawRequirements(client, {
+    vaultData: params.vault,
+    vault: params.vault.address,
+    userAddress: account,
+    chainId,
+    deadline: action.inputs.deadline,
+    requiredShareAllowance,
+    supportSignature: intent.supportSignature,
+    now,
+  });
+  const { approvals, signatureRequests, signatureRequestIds } = vaultRequirementSteps(
+    requirements,
+    {
+      id: 'vaultV2ForceWithdraw',
+      chainId,
+      account,
+    },
+  );
+  return freezePlan(
+    {
+      ...planHeader({ chainId, account }, intent),
+      steps: [
+        ...approvals,
+        {
+          id: 'vaultV2ForceWithdraw',
+          label: 'Force withdraw from vault',
+          action: { ...action, signatureRequestIds },
+        },
+      ],
+      signatureRequests,
+    },
+    { detach: true },
+  );
+}
+
+/**
+ * @internal The pure part of {@link prepareVaultV2ForceWithdraw}: validates the snapshot and
+ * derives the share-price floor, and returns the exit action, the share allowance it pulls through
+ * VaultExitBundlesV1, and its quote: the net assets `previewVaultV2ForceWithdraw` gives the account
+ * for this exit, a floor on its payout.
+ */
+export function resolveVaultV2ForceWithdrawPlan(
+  params: VaultV2ForceWithdrawPlanParams,
+  now: bigint,
+): PlanResolution<'vaultV2ForceWithdraw'> {
+  const { requiredShareAllowance: _, ...resolution } = resolveForceWithdraw(params, now);
+  return resolution;
+}
+
+function resolveForceWithdraw(params: VaultV2ForceWithdrawPlanParams, now: bigint) {
+  const { chainId, account } = params;
+  const intent = resolveIntent(params, now);
   const quote = computeVaultV2ForceWithdrawQuote({
     vaultData: params.vault,
     vault: params.vault.address,
@@ -147,43 +202,29 @@ export async function prepareVaultV2ForceWithdraw(
       referralFeeRecipient: intent.referralFeeRecipient,
     },
   }).action.args;
-  const requirements = await getVaultV2ForceWithdrawRequirements(client, {
-    vaultData: params.vault,
-    vault: params.vault.address,
+  const preview = previewVaultV2ForceWithdraw(params.vault, {
+    requestedExitAssets: params.assets,
+    timestamp: now,
+    adapter: quote.adapter,
     userAddress: account,
-    chainId,
-    deadline: quote.deadline,
-    requiredShareAllowance: quote.requiredShareAllowance,
-    supportSignature: intent.supportSignature,
-    now,
+    feeProjectionTimestamp: quote.deadline,
+    referralFeePct: intent.referralFeePct,
+    referralFeeRecipient: intent.referralFeeRecipient,
   });
-  const { approvals, signatureRequests, signatureRequestIds } = vaultRequirementSteps(
-    requirements,
-    {
-      id: 'vaultV2ForceWithdraw',
-      chainId,
-      account,
+  return {
+    intent,
+    action: {
+      type: 'vaultV2ForceWithdraw' as const,
+      inputs: { ...inputs, assets, chainId, account },
     },
-  );
-  return freezePlan(
-    {
-      ...planHeader({ chainId, account }, intent),
-      steps: [
-        ...approvals,
-        {
-          id: 'vaultV2ForceWithdraw',
-          label: 'Force withdraw from vault',
-          action: {
-            type: 'vaultV2ForceWithdraw',
-            inputs: { ...inputs, assets, chainId, account },
-            signatureRequestIds,
-          },
-        },
-      ],
-      signatureRequests,
+    tokenPull: {
+      token: params.vault.address,
+      spender: getChainAddress(chainId, 'bundles.vaultExitBundlesV1'),
+      amount: quote.requiredShareAllowance,
     },
-    { detach: true },
-  );
+    ...(preview !== undefined && { quote: { assetsReceived: preview.netAssets } }),
+    requiredShareAllowance: quote.requiredShareAllowance,
+  };
 }
 
 /** @internal Encodes the forced exit from fixed inputs and its referenced vault-share permit. */

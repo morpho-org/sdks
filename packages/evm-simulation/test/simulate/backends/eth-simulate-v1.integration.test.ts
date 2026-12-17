@@ -77,7 +77,6 @@ describe.sequential('executePlan — pinned execution on a mainnet fork', () => 
         client,
         plan,
         stateBlock: await pin(client),
-        validation: false,
         parentHashCheck: true,
       }),
     ).rejects.toBeInstanceOf(RpcTransportError);
@@ -94,7 +93,6 @@ describe.sequential('executePlan — pinned execution on a mainnet fork', () => 
       client,
       plan,
       stateBlock,
-      validation: false,
       parentHashCheck: true,
     });
 
@@ -111,7 +109,6 @@ describe.sequential('executePlan — pinned execution on a mainnet fork', () => 
       client,
       plan,
       stateBlock,
-      validation: false,
       parentHashCheck: true,
     });
     expect(again.block).toEqual(execution.block);
@@ -128,7 +125,6 @@ describe.sequential('executePlan — pinned execution on a mainnet fork', () => 
       client,
       plan: planFor([{ to: RECIPIENT, data: '0x', value: amount }], client.account.address),
       stateBlock,
-      validation: false,
       parentHashCheck: true,
     });
     expect(execution.calls).toHaveLength(1);
@@ -167,7 +163,6 @@ describe.sequential('executePlan — pinned execution on a mainnet fork', () => 
         client.account.address,
       ),
       stateBlock,
-      validation: false,
       parentHashCheck: true,
     });
     expect(execution.calls).toHaveLength(2);

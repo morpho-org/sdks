@@ -31,6 +31,7 @@ import {
   SimulationLogAssertError,
   SimulationPackageError,
   SimulationRevertedError,
+  TransactionPlanSimulationError,
   SimulationSafetyError,
   SimulationValidationError,
   SLIPPAGE_CHECK_UNAVAILABLE_REASONS,
@@ -90,6 +91,7 @@ const ERROR_GROUP_BY_CODE = {
   MISSING_EXPECTED_QUOTE: SimulationInvalidRequestError,
   AMBIGUOUS_EXPECTED_QUOTE: SimulationInvalidRequestError,
   UNSUPPORTED_LIMIT_ACTION: SimulationInvalidRequestError,
+  INVALID_TRANSACTION_PLAN: SimulationInvalidRequestError,
   SLIPPAGE_CHECK_UNAVAILABLE: SimulationInfrastructureError,
   APPROVAL_CHECK_UNAVAILABLE: SimulationInfrastructureError,
   RPC_TRANSPORT_ERROR: SimulationInfrastructureError,
@@ -126,6 +128,7 @@ const SEVERITY_BY_CLASS = {
   MissingExpectedQuoteError: 'error',
   AmbiguousExpectedQuoteError: 'error',
   UnsupportedLimitActionError: 'error',
+  TransactionPlanSimulationError: 'error',
   RpcTransportError: 'error',
   InvalidSimulationResponseError: 'error',
   SlippageCheckUnavailableError: 'error',
@@ -258,6 +261,7 @@ const errors = [
     operations: 2,
   }),
   new UnsupportedLimitActionError('unknownAction'),
+  new TransactionPlanSimulationError({ reason: 'invalidPlan', message: 'invalid plan' }),
   new UnexpectedTokenTransferError({ token: A, sender: A, recipients: [A] }),
   new UnexpectedPositionChangeError({
     protocol: 'Blue',
@@ -400,6 +404,7 @@ describe('SimulationPackageError', () => {
         "ADAPTER_VAULT_MISMATCH",
         "MIDNIGHT_ROLL_MISMATCH",
         "UNEXPECTED_MIDNIGHT_ROLL_CONFIG",
+        "INVALID_TRANSACTION_PLAN",
       ]
     `);
     expectTypeOf<keyof typeof ERROR_GROUP_BY_CODE>().toEqualTypeOf<SimulationErrorCode>();
@@ -446,6 +451,7 @@ describe('SimulationPackageError', () => {
         "SimulationInvalidRequestError": [
           "AMBIGUOUS_EXPECTED_QUOTE",
           "AUTHORIZATION_REQUEST_MISMATCH",
+          "INVALID_TRANSACTION_PLAN",
           "LIMIT_ACCOUNT_MISMATCH",
           "MISSING_EXPECTED_QUOTE",
           "UNSUPPORTED_CHAIN",
@@ -651,7 +657,7 @@ describe('severity', () => {
     const severities: SimulationErrorSeverity[] = Object.values(SEVERITY_BY_CLASS);
     const count = (level: SimulationErrorSeverity) =>
       severities.filter((severity) => severity === level).length;
-    expect([count('fatal'), count('error'), count('warn')]).toEqual([14, 14, 5]);
+    expect([count('fatal'), count('error'), count('warn')]).toEqual([14, 15, 5]);
   });
 
   test('behavior: groups set the default and only UnusedAuthorizationError overrides it', () => {

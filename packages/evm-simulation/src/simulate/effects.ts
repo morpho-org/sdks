@@ -1,5 +1,5 @@
 import { blueAbi, midnightBlueFallbackRollingAbi } from '@morpho-org/morpho-sdk/abis';
-import { midnightEventsAbi } from '@morpho-org/morpho-sdk/midnight/abis';
+import { midnightEventsAbi, priceRatifierV1Abi } from '@morpho-org/morpho-sdk/midnight/abis';
 import {
   type Address,
   concat,
@@ -65,6 +65,14 @@ export function effectApprovals(
         case 'midnightCancelOffers':
         case 'midnightBlueFallbackRollingSetConfig':
           return [];
+        case 'midnightPublication':
+          return [
+            {
+              type: 'midnightAuthorization',
+              onBehalf: effect.onBehalf,
+              authorized: effect.ratifier,
+            },
+          ];
       }
     });
 }
@@ -151,16 +159,38 @@ function expectedEvents(
       ];
     }
     case 'midnightCancelOffers':
-      return effect.groups.map((group) => ({
-        address: addresses.midnight,
-        topics: encodeEventTopics({
-          abi: midnightEventsAbi,
-          eventName: 'SetConsumed',
-          args: { onBehalf: effect.onBehalf, group },
-        }),
-        data: encodeAbiParameters([{ type: 'uint256' }], [maxUint128]),
-      }));
+      return consumedEvents({ onBehalf: effect.onBehalf, groups: effect.groups }, addresses);
+    case 'midnightPublication':
+      return [
+        ...consumedEvents({ onBehalf: effect.onBehalf, groups: effect.cancelledGroups }, addresses),
+        {
+          address: addresses.midnightRatifiers?.find((ratifier) =>
+            isAddressEqual(ratifier, effect.ratifier),
+          ),
+          topics: encodeEventTopics({
+            abi: priceRatifierV1Abi,
+            eventName: 'SetIsRootRatified',
+            args: { maker: effect.onBehalf, root: effect.root },
+          }),
+          data: encodeAbiParameters([{ type: 'bool' }], [true]),
+        },
+      ];
   }
+}
+
+function consumedEvents(
+  { onBehalf, groups }: { readonly onBehalf: Address; readonly groups: readonly Hex[] },
+  addresses: ApprovalEventAddresses,
+): readonly ExpectedEvent[] {
+  return groups.map((group) => ({
+    address: addresses.midnight,
+    topics: encodeEventTopics({
+      abi: midnightEventsAbi,
+      eventName: 'SetConsumed',
+      args: { onBehalf, group },
+    }),
+    data: encodeAbiParameters([{ type: 'uint256' }], [maxUint128]),
+  }));
 }
 
 function matchesPair(log: RawLog, event: ExpectedEvent): boolean {

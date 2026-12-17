@@ -18,6 +18,7 @@ import {
   midnightMarket,
   midnightTwoCollateralMarket,
 } from '../../../test/fixtures/midnight.js';
+import { expectMidnightPlanResolution } from '../../../test/helpers/midnightPlanResolution.js';
 import { midnightWithdrawCollateralBatch } from '../../actions/midnight/withdrawCollateralBatch.js';
 import {
   AccrualPositionUserMismatchError,
@@ -41,6 +42,7 @@ import {
   type MidnightWithdrawCollateralBatchPlanParams,
   prepareMidnightWithdrawCollateralBatch,
   validateMidnightWithdrawCollateralBatchPlanAction,
+  resolveMidnightWithdrawCollateralBatchPlan,
 } from './withdrawCollateralBatch.js';
 
 const chainId = base.id;
@@ -817,5 +819,15 @@ describe('parseTransactionPlan with Midnight collateral withdrawal batches', () 
     const parse = () => parseTransactionPlan(json);
     expect(parse).toThrow(InvalidTransactionPlanError);
     expect(parse).toThrow(expect.objectContaining({ path: `$.steps[0].action.inputs.${field}` }));
+  });
+});
+
+describe('resolveMidnightWithdrawCollateralBatchPlan', () => {
+  test('default: rebuilds the prepared batch withdrawal, with no permission', async () => {
+    const plan = await prepare({ receiver });
+    expectMidnightPlanResolution(
+      plan,
+      resolveMidnightWithdrawCollateralBatchPlan(inputs({ receiver }), 1_000n),
+    );
   });
 });

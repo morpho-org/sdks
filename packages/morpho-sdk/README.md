@@ -897,6 +897,15 @@ binds the signature to its chain. Only low-s ECDSA permits encodable as `v/r/s` 
 should use `supportSignature: false` for direct approvals: deployed bundles do not consume
 arbitrary ERC-1271 or ERC-6492 signatures.
 
+`planTransactionPlanIntent({ type, params })` (experimental) rebuilds, with no RPC read and no
+clock, the terms a plan prepared from that intent must hold: its header, operation action, and the
+token pull and Morpho authorization it needs, and for a Lever, Delever or Close the leverage bundle,
+the tokens it pulls and whether it must be authorized on Morpho, and for a direct Midnight operation the tokens it pulls with their spender and the address it must authorize on Midnight. `type` is the prepare function's name without
+`prepare`, and `params` must include `now`, the time the plan was prepared. It covers the Vault V1
+and V2 deposit, withdraw and redeem, V1-to-V2 migration and Blue supply, withdraw, collateral,
+borrow, repay and combined intents, the Blue Lever, Delever and Close intents, and the Midnight collateral supply, collateral withdrawal, redeem, repay-and-withdraw-collateral, offer-cancellation and take (lend, borrow, collateral-supply-and-borrow, credit withdrawal and repay-and-withdraw-collateral) intents, and the unfunded lend, borrow, repay and withdraw maker publications and the collateral-funded borrow publication, whose action omits `payload` and whose `publication.items` give the payload's decoded items, and the Blue refinance, BlueBuyCallback withdrawal, Vault V1 and V2 in-kind exits and Vault V2 force withdrawal, whose `quote` gives the shares, payout and delivered positions their snapshots quote; other types throw `InvalidTransactionPlanError` at `$.type`.
+A simulator compares its result with a plan to check the plan was prepared from the intent.
+
 `parseTransactionPlan` revives bigint tags and validates supported versions/actions, field shapes
 and uint256 ranges, unique IDs, references, action chain/account agreement and permit consistency,
 including requests with existing signatures. It allows extra keys. Malformed JSON, shapes or

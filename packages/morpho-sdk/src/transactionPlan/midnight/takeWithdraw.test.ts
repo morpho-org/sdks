@@ -17,6 +17,7 @@ import {
   midnightMarket,
   midnightOtherMarket,
 } from '../../../test/fixtures/midnight.js';
+import { expectMidnightPlanResolution } from '../../../test/helpers/midnightPlanResolution.js';
 import {
   AccrualPositionUserMismatchError,
   buildTransaction,
@@ -42,6 +43,7 @@ import {
   type Step,
   serializeTransactionPlan,
 } from '../../index.js';
+import { resolveMidnightTakeWithdrawPlan } from './takeWithdraw.js';
 
 const chainId = base.id;
 const account = midnightAddresses.taker;
@@ -512,4 +514,12 @@ describe('prepareMidnightTakeWithdraw', () => {
       expect(request.mock.calls.filter(([call]) => call.method === 'eth_chainId')).toHaveLength(1);
     },
   );
+});
+
+describe('resolveMidnightTakeWithdrawPlan', () => {
+  test('default: rebuilds the prepared withdrawal to another receiver and its bundle authorization', async () => {
+    const params = { ...inputs(), receiver };
+    const plan = await prepareMidnightTakeWithdraw(clientWithAuthorization(false).client, params);
+    expectMidnightPlanResolution(plan, resolveMidnightTakeWithdrawPlan(params, params.now));
+  });
 });

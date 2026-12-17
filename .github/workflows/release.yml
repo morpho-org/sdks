@@ -8,9 +8,16 @@ name: Release
 #
 #   pack     unprivileged: install, build and pack the exact bytes to publish
 #   publish  npm trusted publishing (OIDC) with provenance; runs no dependency code
+#   go-release  read-only: whether this commit sets a Go module version
+#   go-parity  unprivileged, only when go-release says so: replay the Go module's
+#            parity fixtures against the TypeScript verifier built from this
+#            commit; gates Go module tags only
 #   prepare-release  read-only: compute package tags and release notes as data
-#   release  package tags and GitHub Releases for every current package version;
-#            runs no repository code
+#   release  package tags and GitHub Releases for every current package version,
+#            and Go module tags (`packages/<dir>/vX.Y.Z`, never on npm) for the
+#            modules this commit releases when go-parity passed; runs no
+#            repository code
+#   go-tags  read-only: fails while a current Go module version has no tag
 #
 # Repository settings this workflow relies on (a workflow file can't enforce them,
 # since a pull request could edit it):
@@ -34,7 +41,9 @@ env:
   RELEASE_CHANNEL: ${{ github.ref_name == 'next' && 'next' || 'latest' }}
 
 # Queue every push and never cancel a running release: a replaced run would skip
-# the versions it alone declares. `queue` is newer than actionlint's schema.
+# the versions it alone declares. Runs are serialized, so a push queued behind a run
+# that releases a Go module starts, npm publishing included, only once that run ends,
+# go-parity (up to 15 minutes) included. `queue` is newer than actionlint's schema.
 concurrency:
   group: release
   cancel-in-progress: false
@@ -154,9 +163,95 @@ jobs:
       - name: Publish packages
         run: node scripts/publish/publish-packages.ts --tag "$RELEASE_CHANNEL" --already-published "$RUNNER_TEMP/already-published.tsv" "$RUNNER_TEMP/to-publish.tsv"
 
+  # Only the run of the commit that sets a Go module version can tag it, so the
+  # replay runs only there: TypeScript drift can't turn an npm-only release red.
+  # pack.ts decides, as `prepare-release` does with --go-tags. A failed check
+  # skips go-parity, which lists no Go tag; go-tags then reports the missing tag.
+  go-release:
+    name: Go module release check
+    if: github.repository == 'morpho-org/sdks'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # checkout
+    outputs:
+      release: ${{ steps.go-release.outputs.release }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          # Full history, to find the commit that set each Go module version.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - id: go-release
+        name: Check whether this commit sets a Go module version
+        run: node scripts/publish/pack.ts --go-release --channel "$RELEASE_CHANNEL" >> "$GITHUB_OUTPUT"
+
+  # Its result only decides whether prepare-release lists Go module tags. This
+  # run's npm publishing never waits for it; npm tags and GitHub Releases wait for
+  # it to finish, not to pass. A later push waits for this whole run in the
+  # release queue (see concurrency above). Skipped unless go-release succeeded and found a Go
+  # module version set by this commit.
+  go-parity:
+    name: Go TypeScript parity
+    needs: go-release
+    if: needs.go-release.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read # checkout
+    env:
+      CI: true
+      HUSKY: 0
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+          no-cache: true
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Check dependency release age before install
+        run: node scripts/check-release-age.ts --all
+
+      - run: bun install --frozen-lockfile
+
+      - name: Build the TypeScript verifier and the workspace packages it imports
+        run: >-
+          bun run
+          --filter '@morpho-org/morpho-ts'
+          --filter '@morpho-org/blue-sdk'
+          --filter '@morpho-org/blue-sdk-viem'
+          --filter '@morpho-org/midnight-sdk'
+          --filter '@morpho-org/morpho-sdk'
+          --filter '@morpho-org/calldata-verifier'
+          build
+
+      - name: Replay the Go parity fixtures offline
+        run: node --permission --allow-fs-read="$GITHUB_WORKSPACE" packages/calldata-verifier-go/replay-parity.mjs
+
   prepare-release:
     name: Prepare tags & release notes
-    needs: publish
+    needs: [publish, go-parity]
+    # Also runs when go-release or go-parity failed or was skipped: that only leaves
+    # out Go module tags.
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -181,17 +276,27 @@ jobs:
       # runner (PATH, git config, env files) reaches the job that holds the token.
       - name: Prepare tags and release notes
         shell: bash
+        env:
+          GO_PARITY: ${{ needs.go-parity.result }}
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/release-plan"
           mkdir -p "$out/notes"
-          # Not process substitution: a failing command must fail the step.
           # On next, only prereleases: main tags and releases the stable versions.
+          tag_args=(--tags)
           if [ "$RELEASE_CHANNEL" = "next" ]; then
-            node scripts/publish/pack.ts --tags --prereleases > "$out/tags.txt"
-          else
-            node scripts/publish/pack.ts --tags > "$out/tags.txt"
+            tag_args+=(--prereleases)
           fi
+          # Go module tags only after this commit's replay passed; a failed, skipped
+          # or cancelled replay leaves them out. pack.ts lists only the modules this
+          # commit releases, so no later run tags a version this replay didn't check.
+          if [ "$GO_PARITY" = "success" ]; then
+            tag_args+=(--go-tags)
+          else
+            echo "::warning::Go TypeScript parity is ${GO_PARITY:-unknown}: no Go module tag this run."
+          fi
+          # Not process substitution: a failing command must fail the step.
+          node scripts/publish/pack.ts "${tag_args[@]}" > "$out/tags.txt"
           if [ ! -s "$out/tags.txt" ]; then
             if [ "$RELEASE_CHANNEL" = "next" ]; then
               echo "No prerelease version on next: nothing to tag."
@@ -207,13 +312,17 @@ jobs:
       - id: release-plan
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release-plan
+          # Unique per attempt: re-running failed jobs re-runs this one, and an
+          # artifact name can't be reused within a run.
+          name: release-plan-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/release-plan
           if-no-files-found: error
 
   release:
     name: Tags & GitHub Releases
     needs: prepare-release
+    # Explicit, since a failed or skipped go-parity upstream would otherwise skip this job.
+    if: ${{ !cancelled() && needs.prepare-release.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -249,7 +358,9 @@ jobs:
 
       # Every current package version is on npm once publish succeeds, so any
       # missing tag or release is created, whichever run or commit skipped it, on
-      # the mainline commit that first set that version. npm provenance records
+      # the mainline commit that first set that version. Go module tags are the
+      # exception: only the run of the commit that sets a module's version lists
+      # it, and only when that run's go-parity passed. npm provenance records
       # the commit of the run that published it, which differs from the tag only
       # when an earlier run failed before publishing.
       # Each row is checked before use: a package tag, a commit on this run's
@@ -275,7 +386,7 @@ jobs:
           set -euo pipefail
           plan="$RUNNER_TEMP/release-plan"
           while IFS=$'\t' read -r -u 3 tag commit; do
-            if ! [[ "$tag" =~ ^@morpho-org/[a-z0-9-]+-v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] \
+            if ! [[ "$tag" =~ ^(@morpho-org/[a-z0-9-]+-v|packages/[a-z0-9-]+/v)[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] \
               || ! [[ "$commit" =~ ^[0-9a-f]{40}$ ]] \
               || [ ! -f "$plan/notes/${tag//\//__}.md" ] \
               || ! /usr/bin/git merge-base --is-ancestor "$commit" "$GITHUB_SHA"; then
@@ -322,8 +433,43 @@ jobs:
             fi
             # A prerelease version never becomes the repository's latest Release.
             prerelease=()
-            if [[ "$tag" =~ -v[0-9]+\.[0-9]+\.[0-9]+-[0-9A-Za-z.-]+$ ]]; then
+            if [[ "$tag" =~ [-/]v[0-9]+\.[0-9]+\.[0-9]+-[0-9A-Za-z.-]+$ ]]; then
               prerelease=(--prerelease --latest=false)
             fi
             /usr/bin/gh release create "$tag" --title "$tag" --notes-file "$plan/notes/${tag//\//__}.md" --verify-tag "${prerelease[@]}"
           done 3< "$plan/tags.txt"
+
+  # Keeps an incomplete Go module release visible: fails while a Go module the
+  # channel tags has no tag at its current version, or a tag without a published
+  # GitHub Release (the release job pushes the tag first), so this run, and every
+  # later one until both exist, ends red and the public sync watch keeps alerting. Runs on every
+  # release, whether or not go-parity ran. Nothing needs it, so npm tags and
+  # GitHub Releases still go out. A transient failure of the version commit's run
+  # is fixed by re-running that run's failed jobs.
+  go-tags:
+    name: Go module tags
+    needs: release
+    if: ${{ !cancelled() && github.repository == 'morpho-org/sdks' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # checkout, and read GitHub Releases
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      # pack.ts fails closed: a failed module listing, tag lookup or Release lookup
+      # other than "release not found" fails the step.
+      - name: Require a tag and a GitHub Release for every current Go module version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: node scripts/publish/pack.ts --missing-go-tags --channel "$RELEASE_CHANNEL"

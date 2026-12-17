@@ -24,6 +24,7 @@ import {
   savedSupplyBorrow,
   supplyBorrowTransactions,
 } from '../../../test/fixtures/midnightSupplyCollateralTakeBorrow.js';
+import { expectMidnightPlanResolution } from '../../../test/helpers/midnightPlanResolution.js';
 import {
   AccrualPositionUserMismatchError,
   BorrowExceedsSafeLtvError,
@@ -54,6 +55,10 @@ import {
   prepareMidnightTakeBorrow,
   serializeTransactionPlan,
 } from '../../index.js';
+import {
+  resolveMidnightSupplyCollateralTakeBorrowPlan,
+  resolveMidnightTakeBorrowPlan,
+} from './takeBorrow.js';
 
 const chainId = base.id;
 const account = midnightAddresses.taker;
@@ -136,6 +141,15 @@ describe('prepareMidnightSupplyCollateralTakeBorrow', () => {
     nativeAmount: 80n,
     takeableOffers: [midnightApiTake({ market, buy: true, tick: MAX_TICK })],
   };
+
+  test('behavior: resolveMidnightSupplyCollateralTakeBorrowPlan rebuilds the prepared step, its summed pull and grant', async () => {
+    const handle = clientWithAuthorization(false);
+    mockRead(handle, { address: token, abi: erc20Abi, functionName: 'allowance', result: 0n });
+    const plan = await prepareMidnightSupplyCollateralTakeBorrow(handle.client, combined);
+    const resolution = resolveMidnightSupplyCollateralTakeBorrowPlan(combined, combined.now);
+    expectMidnightPlanResolution(plan, resolution);
+    expect(resolution.midnight.tokenPulls).toEqual([{ token, spender: bundle, amount: 100n }]);
+  });
 
   test.for([
     {
@@ -1099,5 +1113,12 @@ describe('prepareMidnightTakeBorrow', () => {
     );
     expect(() => buildTransactions(tamperedPlan)).toThrow(InvalidTransactionPlanError);
     expect(() => buildTransaction(tamperedPlan, tampered)).toThrow(InvalidTransactionPlanError);
+  });
+});
+
+describe('resolveMidnightTakeBorrowPlan', () => {
+  test('default: rebuilds the prepared borrow and its bundle authorization', async () => {
+    const plan = await prepareMidnightTakeBorrow(clientWithAuthorization(false).client, params);
+    expectMidnightPlanResolution(plan, resolveMidnightTakeBorrowPlan(params, params.now));
   });
 });

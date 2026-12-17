@@ -14,6 +14,7 @@ import { base } from 'viem/chains';
 import { afterEach, assert, describe, expect, test, vi } from 'vitest';
 
 import { midnightAddresses, midnightMarket } from '../../../test/fixtures/midnight.js';
+import { expectMidnightPublicationResolution } from '../../../test/helpers/midnightPlanResolution.js';
 import {
   buildTransactions,
   ChainIdMismatchError,
@@ -28,6 +29,7 @@ import {
   parseTransactionPlan,
   prepareMidnightMakeWithdraw,
 } from '../../index.js';
+import { resolveMidnightMakerPublicationPlan } from './makerPublication.js';
 import { fetchMidnightMakerOfferStatesBeforeDeadline } from './publicationState.js';
 
 vi.mock('./publicationState.js', () => ({
@@ -154,6 +156,22 @@ describe.sequential('prepareMidnightMakeWithdraw', () => {
     });
     return handle;
   };
+
+  test('behavior: the resolver rebuilds the prepared publication, its payload items and grants', async () => {
+    const handle = mockAuthorization(false);
+    const intent = {
+      ...params,
+      cancellations: [{ group: padHex('0x33', { size: 32 }), maxConsumed: 42n }],
+    };
+    const plan = await prepareMidnightMakeWithdraw(handle.client, intent);
+    await expectMidnightPublicationResolution(
+      plan,
+      resolveMidnightMakerPublicationPlan(intent, {
+        now: intent.now,
+        type: 'midnightMakeWithdraw',
+      }),
+    );
+  });
 
   test('default', async () => {
     const handle = mockAuthorization(false);

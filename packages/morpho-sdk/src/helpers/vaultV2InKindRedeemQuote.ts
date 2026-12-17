@@ -8,7 +8,6 @@ import {
 import { Time } from '@morpho-org/morpho-ts';
 import { type Address, isAddressEqual } from 'viem';
 
-import { validateDeadline } from '../../helpers/validate.js';
 import {
   AdapterNotPartOfVaultError,
   EmptyMarketParamsListError,
@@ -19,7 +18,8 @@ import {
   NonPositiveInputError,
   VaultV2SingleAdapterRequiredError,
   VaultV2UnsupportedExitAdapterError,
-} from '../../types/index.js';
+} from '../types/index.js';
+import { validateDeadline } from './validate.js';
 
 /**
  * @internal Computes the fixed exit quote from a snapshot without reads or signing.

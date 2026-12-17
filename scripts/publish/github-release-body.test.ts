@@ -241,6 +241,24 @@ describe('buildGitHubReleaseBody', () => {
     ).toBe('## 1.2.3\n\n### Patch Changes\n\n- current\n');
   });
 
+  test('behavior: reads a Go module release from its module tag', () => {
+    const packagesDir = createPackagesDir();
+    writePackage({
+      changelog: changelogFor('0.9.0', '### Minor Changes\n\n- go\n'),
+      dir: 'calldata-verifier-go',
+      manifest: { name: '@morpho-org/calldata-verifier-go', version: '0.9.0', private: true },
+      packagesDir,
+    });
+    writeFileSync(join(packagesDir, 'calldata-verifier-go', 'go.mod'), 'module x\n');
+
+    expect(
+      buildGitHubReleaseBody({ packagesDir, tag: 'packages/calldata-verifier-go/v0.9.0' }),
+    ).toBe('## 0.9.0\n\n### Minor Changes\n\n- go\n');
+    expect(() =>
+      buildGitHubReleaseBody({ packagesDir, tag: 'packages/calldata-verifier-go/v0.8.0' }),
+    ).toThrow('Cannot map tag "packages/calldata-verifier-go/v0.8.0" to a package.');
+  });
+
   test('behavior: duplicates shared changelog content per package release', () => {
     const packagesDir = createPackagesDir();
     const sharedBody = '### Patch Changes\n\n- Shared changeset entry\n';

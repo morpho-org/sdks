@@ -41,6 +41,8 @@ export interface ApprovalEventAddresses {
   readonly morpho: Address;
   readonly midnight?: Address;
   readonly ecrecoverAuthorizer?: Address;
+  readonly midnightBundlesV2?: Address;
+  readonly midnightRatifiers?: readonly Address[];
   /** The chain's registered BlueFallbackRolling, emitter of `SetConfig` effects. */
   readonly blueFallbackRolling?: Address;
 }

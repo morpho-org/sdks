@@ -44,6 +44,8 @@ import {
   validateReferenceTime,
   validateVaultDepositDeadline,
 } from '../../helpers/validate.js';
+import { computeVaultV1InKindRedeemQuote } from '../../helpers/vaultV1InKindRedeemQuote.js';
+import { computeVaultV1MigrateToV2Quote } from '../../helpers/vaultV1MigrateToV2Quote.js';
 import {
   type ActionOutput,
   type ActionRequirement,
@@ -76,8 +78,6 @@ import {
 } from '../requirements/getVaultBundlesSharesRequirements.js';
 import { getVaultV1InKindRedeemRequirements } from '../requirements/getVaultV1InKindRedeemRequirements.js';
 import { validateNativeRequirements } from '../requirements/validateNativeRequirements.js';
-import { computeVaultV1InKindRedeemQuote } from './inKindRedeemQuote.js';
-import { computeVaultV1MigrateToV2Quote } from './migrateToV2Quote.js';
 
 /** Action surface for Vault V1 reads and writes; writes route through VaultBundlesV1 and VaultExitBundlesV1. */
 export interface VaultV1Actions {

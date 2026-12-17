@@ -3,6 +3,7 @@ import type { Client } from 'viem';
 
 import type { ReferenceTimestampParams } from '../../types/index.js';
 import type { IntentParams } from '../intent.js';
+import type { PlanResolution } from '../resolution.js';
 import type { Action, TransactionPlan } from '../types.js';
 
 import { encodeBlueLever, parseBlueLever } from '../../actions/blue/lever.js';
@@ -16,8 +17,9 @@ import {
   resolveZeroExPlanIntent,
   validateZeroExMarketParams,
   validateZeroExPlanInputs,
+  zeroExReferenceTime,
 } from './zeroExPlan.js';
-import { getZeroExPlanPermissions } from './zeroExPlanRequirements.js';
+import { getZeroExPlanLeverage, getZeroExPlanPermissions } from './zeroExPlanRequirements.js';
 
 /**
  * Caller intent, one-block leverage snapshot, and exact-output 0x Lever quote.
@@ -92,19 +94,14 @@ export async function prepareBlueLever(
   client: Client,
   params: BlueLeverPlanParams,
 ): Promise<TransactionPlan> {
-  const { chainId, account, marketParams } = params;
-  const intent = resolveZeroExPlanIntent(client, params);
-  const { onBehalf: _, ...inputs } = parseBlueLever({
-    market: { chainId, marketParams },
-    args: resolveLeverArgs(marketParams, { ...params, userAddress: account }),
-  });
-  const { collateralAssets, loanAssets, maxBorrowAssets } = inputs;
-  const storedMarket = normalizeZeroExPlanMarket(inputs.marketParams);
+  const { chainId, account } = params;
+  const { intent, action } = resolveBlueLeverPlan(params, zeroExReferenceTime(client, params));
+  const { collateralAssets, loanAssets, maxBorrowAssets } = action.inputs;
   const permissions = await getZeroExPlanPermissions(client, {
     chainId,
     account,
-    bundle: inputs.bundle,
-    marketParams: storedMarket,
+    bundle: action.inputs.bundle,
+    marketParams: action.inputs.marketParams,
     operation: { type: 'lever', collateralAssets, loanAssets, maxBorrowAssets },
   });
   return freezePlan(
@@ -112,29 +109,55 @@ export async function prepareBlueLever(
       ...planHeader({ chainId, account }, intent),
       steps: [
         ...permissions.before,
-        {
-          id: 'blueLever',
-          label: 'Increase Blue leverage with collateral',
-          action: {
-            type: 'blueLever',
-            inputs: {
-              ...inputs,
-              account,
-              marketParams: storedMarket,
-              allocations: inputs.allocations.map((allocation) => ({
-                ...allocation,
-                marketParams: normalizeZeroExPlanMarket(allocation.marketParams),
-                sourceMarketParams: normalizeZeroExPlanMarket(allocation.sourceMarketParams),
-              })),
-            },
-          },
-        },
+        { id: 'blueLever', label: 'Increase Blue leverage with collateral', action },
         ...permissions.after,
       ],
       signatureRequests: [],
     },
     { detach: false },
   );
+}
+
+/**
+ * @internal The pure part of {@link prepareBlueLever}: the intent, the Lever step's action and the
+ * token pulls and bundle authorization it needs, with no RPC read and no clock.
+ * @param params - The params passed to `prepareBlueLever`.
+ * @param now - The reference time in Unix seconds.
+ * @returns The plan resolution of the Lever.
+ */
+export function resolveBlueLeverPlan(
+  params: BlueLeverPlanParams,
+  now: bigint,
+): PlanResolution<'blueLever'> {
+  const { chainId, account, marketParams } = params;
+  const intent = resolveZeroExPlanIntent(params, now);
+  const { onBehalf: _, ...inputs } = parseBlueLever({
+    market: { chainId, marketParams },
+    args: resolveLeverArgs(marketParams, { ...params, userAddress: account }),
+  });
+  const { collateralAssets, loanAssets, maxBorrowAssets } = inputs;
+  const storedMarket = normalizeZeroExPlanMarket(inputs.marketParams);
+  return {
+    intent,
+    action: {
+      type: 'blueLever',
+      inputs: {
+        ...inputs,
+        account,
+        marketParams: storedMarket,
+        allocations: inputs.allocations.map((allocation) => ({
+          ...allocation,
+          marketParams: normalizeZeroExPlanMarket(allocation.marketParams),
+          sourceMarketParams: normalizeZeroExPlanMarket(allocation.sourceMarketParams),
+        })),
+      },
+    },
+    leverage: getZeroExPlanLeverage({
+      bundle: inputs.bundle,
+      marketParams: storedMarket,
+      operation: { type: 'lever', collateralAssets, loanAssets, maxBorrowAssets },
+    }),
+  };
 }
 
 /**

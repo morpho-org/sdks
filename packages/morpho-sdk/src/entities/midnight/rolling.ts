@@ -9,7 +9,7 @@ import type {
   MidnightSetBlueFallbackRollingOutput,
   RollParams,
   SetBlueFallbackRollingParams,
-} from './types.js';
+} from '../../types/midnightParams.js';
 
 import {
   encodeBlueFallbackRollingBlueAuthorization,

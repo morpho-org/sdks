@@ -42,6 +42,8 @@ import { parseTransactionPlan, serializeTransactionPlan } from '../serde.js';
 import {
   prepareMidnightRoll,
   prepareMidnightSetBlueFallbackRolling,
+  resolveMidnightRollPlan,
+  resolveMidnightSetBlueFallbackRollingPlan,
   validateMidnightBlueFallbackRollingRollPlanAction,
   validateMidnightBlueFallbackRollingSetConfigPlanAction,
 } from './blueFallbackRolling.js';
@@ -439,6 +441,71 @@ describe('prepareMidnightRoll', () => {
     await expect(
       prepareMidnightRoll(codeless(clientWith()).client, rollParams),
     ).rejects.toBeInstanceOf(MissingContractCodeError);
+  });
+});
+
+describe('resolveMidnightSetBlueFallbackRollingPlan', () => {
+  test('default: rebuilds the prepared setConfig action and names BlueFallbackRolling to authorize', async () => {
+    const plan = await prepareMidnightSetBlueFallbackRolling(
+      clientWith({ midnight: false, blue: false }).client,
+      setParams,
+    );
+    const resolution = resolveMidnightSetBlueFallbackRollingPlan(setParams, now);
+    expect(resolution.action).toEqual(plan.steps.at(-1)?.action);
+    expect(resolution.rolling).toEqual({ authorized: rolling });
+    expect(resolution.intent.expiresAt).toBe(plan.expiresAt);
+  });
+
+  test('behavior: disabling needs no authorization', () => {
+    expect(
+      resolveMidnightSetBlueFallbackRollingPlan({ ...setParams, enabled: false }, now).rolling,
+    ).toBeUndefined();
+  });
+
+  test.each([
+    ['enabled is not a boolean', { enabled: 1 }, InvalidTransactionPlanError],
+    ['the account is zero', { account: zeroAddress }, ZeroAccountError],
+    ['a market id is not bytes32', { blueMarket: '0x01' }, InvalidMidnightHexInputError],
+    [
+      'the configuration reverts',
+      { config: { ...config, start: 3_000n } },
+      InvalidBlueFallbackRollingConfigError,
+    ],
+  ])('error: rejects like the prepare function when %s', async (_, override, error) => {
+    const params = { ...setParams, ...override } as typeof setParams;
+    expect(() => resolveMidnightSetBlueFallbackRollingPlan(params, now)).toThrow(error);
+    await expect(
+      prepareMidnightSetBlueFallbackRolling(
+        clientWith({ midnight: true, blue: true }).client,
+        params,
+      ),
+    ).rejects.toBeInstanceOf(error);
+  });
+});
+
+describe('resolveMidnightRollPlan', () => {
+  test('default: rebuilds the prepared roll action with no permission', async () => {
+    const plan = await prepareMidnightRoll(clientWith().client, rollParams);
+    const resolution = resolveMidnightRollPlan(rollParams, now);
+    expect(resolution.action).toEqual(plan.steps[0]?.action);
+    expect(resolution).not.toHaveProperty('rolling');
+    expect(resolution.intent.expiresAt).toBe(plan.expiresAt);
+  });
+
+  test('behavior: a third-party roll stores the borrower as user', () => {
+    expect(
+      resolveMidnightRollPlan({ ...rollParams, account: keeper, user: account }, now).action.inputs,
+    ).toMatchObject({ account: keeper, user: account });
+  });
+
+  test.each([
+    ['assets is not a bigint', { assets: 1 }, InvalidBigIntInputError],
+    ['assets is zero', { assets: 0n }, NonPositiveInputError],
+    ['the account is zero', { account: zeroAddress }, ZeroAccountError],
+  ])('error: rejects like the prepare function when %s', async (_, override, error) => {
+    const params = { ...rollParams, ...override } as typeof rollParams;
+    expect(() => resolveMidnightRollPlan(params, now)).toThrow(error);
+    await expect(prepareMidnightRoll(clientWith().client, params)).rejects.toBeInstanceOf(error);
   });
 });
 

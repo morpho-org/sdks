@@ -1,7 +1,7 @@
 export * from './actions/index.js';
 export { validateClientChainId } from './actions/requirements/validateClientChainId.js';
 export * from './client/index.js';
-export type { SupplyCollateralWithNativeParams } from './entities/midnight/types.js';
+export type { SupplyCollateralWithNativeParams } from './types/midnightParams.js';
 export * from './entities/requirements/index.js';
 export * from './helpers/index.js';
 export { fetchZeroExQuote, ZERO_EX_LEVERAGE_EXCLUDED_SOURCES } from './reads/fetchZeroExQuote.js';
@@ -50,6 +50,9 @@ export type {
   SignatureRequest,
   Step,
   TransactionPlan,
+  TransactionPlanIntent,
+  TransactionPlanIntentParams,
+  TransactionPlanIntentResolution,
   VaultV1DepositPlanParams,
   VaultV1InKindRedeemPlanParams,
   VaultV1MigrateToV2PlanParams,
@@ -75,6 +78,7 @@ export {
   MidnightTakeCreditInsufficientError,
   NonIntegerInputError,
   parseTransactionPlan,
+  planTransactionPlanIntent,
   prepareBlueBorrow,
   prepareBlueClose,
   prepareBlueLever,

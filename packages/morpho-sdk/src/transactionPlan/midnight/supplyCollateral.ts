@@ -3,6 +3,7 @@ import type { Client } from 'viem';
 
 import { deepFreeze, getChainAddress, Time } from '@morpho-org/morpho-ts';
 
+import type { MidnightPlanPermissions, PlanResolution } from '../resolution.js';
 import type { Action, TransactionPlan } from '../types.js';
 
 import {
@@ -115,7 +116,52 @@ export async function prepareMidnightSupplyCollateral(
   params: MidnightSupplyCollateralPlanParams,
 ): Promise<TransactionPlan> {
   const { account, chainId } = params;
-  const now = params.now ?? Time.timestamp();
+  const { intent, action, midnight } = resolveMidnightSupplyCollateralPlan(
+    params,
+    params.now ?? Time.timestamp(),
+  );
+  const [pull] = midnight.tokenPulls as readonly [MidnightPlanPermissions['tokenPulls'][number]];
+  const spender = pull.spender;
+  const chainCheck = createChainCheck(client, chainId);
+  await chainCheck();
+  // A code-less core makes the deposit a no-op and leaves an allowance to it.
+  await assertRegistryTargetsHaveCode(
+    client,
+    chainId,
+    [{ role: 'midnight', address: spender }],
+    chainCheck,
+  );
+  const { approvals } = await getTokenRequirements(client, {
+    token: pull.token,
+    spender,
+    amount: pull.amount,
+    owner: account,
+    chainId,
+    approvalId: (index) => `${actionId}:approval:${index}`,
+  });
+  return deepFreeze({
+    version: 2,
+    chainId,
+    account,
+    expiresAt: intent.expiresAt,
+    ...(intent.calldataOrigin && { calldataOrigin: intent.calldataOrigin }),
+    steps: [...approvals, { id: actionId, label: 'Supply Midnight collateral', action }],
+    signatureRequests: [],
+  });
+}
+
+/**
+ * @internal The pure part of {@link prepareMidnightSupplyCollateral}: the intent, the deposit
+ * step's action and the collateral pull to Midnight core, with no RPC read and no clock.
+ * @param params - The params passed to `prepareMidnightSupplyCollateral`.
+ * @param now - The reference time in Unix seconds.
+ * @returns The plan resolution of the deposit.
+ */
+export function resolveMidnightSupplyCollateralPlan(
+  params: MidnightSupplyCollateralPlanParams,
+  now: bigint,
+): PlanResolution<'midnightSupplyCollateral'> & { readonly midnight: MidnightPlanPermissions } {
+  const { account, chainId } = params;
   validateReferenceTime(now);
   const intent = resolveIntent(
     {
@@ -142,49 +188,28 @@ export async function prepareMidnightSupplyCollateral(
   if ('error' in parsed) {
     throw parsed.error;
   }
-  const spender = getChainAddress(chainId, 'midnight');
-  const chainCheck = createChainCheck(client, chainId);
-  await chainCheck();
-  // A code-less core makes the deposit a no-op and leaves an allowance to it.
-  await assertRegistryTargetsHaveCode(
-    client,
-    chainId,
-    [{ role: 'midnight', address: spender }],
-    chainCheck,
-  );
-  const { approvals } = await getTokenRequirements(client, {
-    token: parsed.token,
-    spender,
-    amount: parsed.assets,
-    owner: account,
-    chainId,
-    approvalId: (index) => `${actionId}:approval:${index}`,
-  });
-  return deepFreeze({
-    version: 2,
-    chainId,
-    account,
-    expiresAt: intent.expiresAt,
-    ...(intent.calldataOrigin && { calldataOrigin: intent.calldataOrigin }),
-    steps: [
-      ...approvals,
-      {
-        id: actionId,
-        label: 'Supply Midnight collateral',
-        action: {
-          type: actionId,
-          inputs: {
-            account,
-            chainId,
-            market: parsed.market.struct,
-            collateralIndex: parsed.collateralIndex,
-            collateralAssets: parsed.assets,
-          },
-        },
+  return {
+    intent,
+    action: {
+      type: actionId,
+      inputs: {
+        account,
+        chainId,
+        market: parsed.market.struct,
+        collateralIndex: parsed.collateralIndex,
+        collateralAssets: parsed.assets,
       },
-    ],
-    signatureRequests: [],
-  });
+    },
+    midnight: {
+      tokenPulls: [
+        {
+          token: parsed.token,
+          spender: getChainAddress(chainId, 'midnight'),
+          amount: parsed.assets,
+        },
+      ],
+    },
+  };
 }
 
 /** @internal Encodes a stored direct Midnight collateral deposit. */

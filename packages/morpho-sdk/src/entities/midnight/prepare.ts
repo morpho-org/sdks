@@ -17,7 +17,7 @@ import type {
   OffersData,
   SupplyBlueMakeLendParams,
   SupplyCollateralMakeBorrowParams,
-} from './types.js';
+} from '../../types/midnightParams.js';
 
 import { parseMidnightCancelAndMake } from '../../actions/midnight/cancelAndMake.js';
 import { type ChainCheck, createChainCheck } from '../../actions/requirements/chainCheck.js';

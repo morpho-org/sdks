@@ -13,6 +13,7 @@ import { base } from 'viem/chains';
 import { afterEach, assert, describe, expect, test, vi } from 'vitest';
 
 import { midnightAddresses, midnightMarket } from '../../../test/fixtures/midnight.js';
+import { expectMidnightPublicationResolution } from '../../../test/helpers/midnightPlanResolution.js';
 import {
   buildTransactions,
   ChainIdMismatchError,
@@ -28,6 +29,7 @@ import {
   parseTransactionPlan,
   prepareMidnightMakeRepay,
 } from '../../index.js';
+import { resolveMidnightMakerPublicationPlan } from './makerPublication.js';
 import { fetchMidnightMakerOfferStatesBeforeDeadline } from './publicationState.js';
 
 vi.mock('./publicationState.js', () => ({
@@ -169,6 +171,19 @@ describe.sequential('prepareMidnightMakeRepay', () => {
     });
     return handle;
   };
+
+  test('behavior: the resolver rebuilds the prepared publication, its payload items and grants', async () => {
+    const handle = mockReads({ allowance: 119n, isAuthorized: false });
+    const intent = {
+      ...params,
+      cancellations: [{ group: padHex('0x33', { size: 32 }), maxConsumed: 42n }],
+    };
+    const plan = await prepareMidnightMakeRepay(handle.client, intent);
+    await expectMidnightPublicationResolution(
+      plan,
+      resolveMidnightMakerPublicationPlan(intent, { now: intent.now, type: 'midnightMakeRepay' }),
+    );
+  });
 
   test('default', async () => {
     const handle = mockReads({ allowance: 119n, isAuthorized: false });

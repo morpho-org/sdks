@@ -18,6 +18,7 @@ import {
   midnightMarket,
   midnightOtherMarket,
 } from '../../../test/fixtures/midnight.js';
+import { expectMidnightPlanResolution } from '../../../test/helpers/midnightPlanResolution.js';
 import {
   ChainIdMismatchError,
   ExpiredDeadlineError,
@@ -32,7 +33,11 @@ import {
 import { InvalidTransactionPlanError } from '../error.js';
 import { buildTransaction, buildTransactions, getPendingSignatureRequests } from '../plan.js';
 import { parseTransactionPlan, serializeTransactionPlan } from '../serde.js';
-import { type MidnightTakeLendPlanParams, prepareMidnightTakeLend } from './takeLend.js';
+import {
+  type MidnightTakeLendPlanParams,
+  prepareMidnightTakeLend,
+  resolveMidnightTakeLendPlan,
+} from './takeLend.js';
 
 const chainId = base.id;
 const account = midnightAddresses.taker;
@@ -904,5 +909,20 @@ describe('prepareMidnightTakeLend', () => {
         }),
       );
     }
+  });
+});
+
+describe('resolveMidnightTakeLendPlan', () => {
+  test('default: rebuilds the prepared take, its loan approval and the bundle authorization', async () => {
+    const plan = await prepareMidnightTakeLend(
+      clientWithState({ allowance: 0n, authorized: false }),
+      params,
+    );
+    expect(plan.steps.map(({ action }) => action.type)).toEqual([
+      'erc20Approval',
+      'midnightAuthorization',
+      'midnightTakeLend',
+    ]);
+    expectMidnightPlanResolution(plan, resolveMidnightTakeLendPlan(params, now));
   });
 });

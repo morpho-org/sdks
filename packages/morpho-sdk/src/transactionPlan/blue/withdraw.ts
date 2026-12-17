@@ -4,6 +4,7 @@ import {
   type MarketId,
   MarketUtils,
 } from '@morpho-org/blue-sdk';
+import { Time } from '@morpho-org/morpho-ts';
 import { type Client, zeroAddress } from 'viem';
 
 import type {
@@ -12,6 +13,7 @@ import type {
   VaultV2BlueReallocation,
 } from '../../types/index.js';
 import type { IntentParams } from '../intent.js';
+import type { PlanResolution } from '../resolution.js';
 import type { Action, SignatureRequest, Step, TransactionPlan } from '../types.js';
 
 import { getBlueBundlesV1PenaltyAssets } from '../../actions/blue/common.js';
@@ -31,7 +33,13 @@ import { freezePlan, planHeader } from '../assemble.js';
 import { IncompleteTransactionPlanError, TransactionPlanSignatureMismatchError } from '../error.js';
 import { getPlanObject, validatePlanField, validatePlanFields } from '../validation.js';
 import { validateMorphoAuthorizationRequest } from './authorization.js';
-import { type BlueMarketSnapshot, type BluePositionSnapshot, prepareBlue } from './prepare.js';
+import {
+  type BlueMarketSnapshot,
+  type BluePositionSnapshot,
+  getBluePermissions,
+  prepareBlueRequirements,
+  resolveBlueIntent,
+} from './prepare.js';
 import {
   BUNDLES_COMMON_FIELDS,
   validateStoredBlueMarketParams,
@@ -72,6 +80,126 @@ export type BlueWithdrawPlanParams = IntentParams &
     readonly maxPenalty?: bigint;
     readonly now?: bigint;
   };
+
+/**
+ * @internal The pure part of a Blue withdrawal plan: its intent, withdraw action and authorization.
+ * Shared by `prepareBlueWithdraw` and simulators that rebuild the operation from its params.
+ */
+export function resolveBlueWithdrawPlan(
+  params: BlueWithdrawPlanParams,
+  now: bigint,
+): PlanResolution<'blueWithdraw'> {
+  return resolveCapturedWithdraw({ params, operation: captureWithdrawOperation(params) }, now);
+}
+
+function captureWithdrawOperation(params: BlueWithdrawPlanParams) {
+  const { maxPenalty, chainId, account } = params;
+  const supplied = params.reallocations ?? [];
+  let reallocations: readonly VaultV2BlueReallocation[];
+  try {
+    reallocations = structuredClone(
+      Array.isArray(supplied)
+        ? supplied.map((entry: unknown) => {
+            if (
+              entry === null ||
+              typeof entry !== 'object' ||
+              'withdrawals' in entry ||
+              'fee' in entry
+            ) {
+              return entry as VaultV2BlueReallocation;
+            }
+            const { vault, from, to, assets, penalty } = entry as VaultV2BlueReallocation;
+            return { vault, from, to, assets, penalty };
+          })
+        : supplied,
+    );
+  } catch (cause) {
+    throw new InvalidVaultV2BlueReallocationShapeError({ cause });
+  }
+  return { maxPenalty, chainId, account, reallocations };
+}
+
+function resolveCapturedWithdraw(
+  {
+    params,
+    operation,
+  }: {
+    readonly params: BlueWithdrawPlanParams;
+    readonly operation: ReturnType<typeof captureWithdrawOperation>;
+  },
+  now: bigint,
+): PlanResolution<'blueWithdraw'> {
+  const { maxPenalty, chainId, account, reallocations } = operation;
+  const { positionData: snapshot } = params;
+  if (snapshot == null) {
+    throw new MissingAccrualPositionError(params.marketId);
+  }
+  const captured = {
+    chainId,
+    account,
+    marketId: params.marketId,
+    marketData: params.marketData,
+    positionData: snapshot,
+    now: params.now,
+    expiresAt: params.expiresAt,
+    supportSignature: params.supportSignature,
+    referralFee: params.referralFee,
+    calldataOrigin: params.calldataOrigin,
+    deployless: params.deployless,
+  };
+  const intent = resolveBlueIntent(captured, now);
+  const inputs = {
+    chainId,
+    account,
+    marketParams: {
+      loanToken: captured.marketData.market.params.loanToken,
+      collateralToken: captured.marketData.market.params.collateralToken,
+      oracle: captured.marketData.market.params.oracle,
+      irm: captured.marketData.market.params.irm,
+      lltv: captured.marketData.market.params.lltv,
+    },
+    withdrawAssets: 'assets' in params ? (params.assets ?? 0n) : 0n,
+    withdrawShares: 'shares' in params ? (params.shares ?? 0n) : 0n,
+    reallocations,
+    ...(maxPenalty !== undefined && { maxPenalty }),
+    deadline: intent.deadline,
+    referralFeePct: intent.referralFeePct,
+    referralFeeRecipient: intent.referralFeeRecipient ?? zeroAddress,
+  };
+  // Validate all encoding constraints before authorization reads.
+  buildBlueWithdraw({
+    type: 'blueWithdraw',
+    inputs,
+    signatureRequestIds: {},
+  });
+  const max =
+    inputs.withdrawAssets > 0n
+      ? inputs.withdrawAssets
+      : snapshot.position.market.toSupplyAssets(inputs.withdrawShares, 'Down');
+  const penalty = getBlueBundlesV1PenaltyAssets(inputs.reallocations);
+  if (penalty > max) {
+    throw new InputExceedsMaxError({
+      field: 'reallocationPenaltyAssets',
+      value: penalty,
+      max,
+    });
+  }
+  const positionData = new AccrualPosition(snapshot.position, snapshot.position.market);
+  const validateWithdrawal =
+    inputs.withdrawShares > 0n ? validateWithdrawShares : validateWithdrawAmount;
+  // Reject over-withdrawals before requesting Morpho authorization.
+  validateWithdrawal({
+    positionData,
+    withdrawShares: inputs.withdrawShares,
+    withdrawAssets: inputs.withdrawAssets,
+    marketId: captured.marketId,
+  });
+  return {
+    intent,
+    action: { type: 'blueWithdraw', inputs },
+    ...getBluePermissions(chainId, { needsAuthorization: true }),
+  };
+}
 
 /**
  * Prepares a BlueBundlesV1 withdrawal with only Morpho authorization prerequisites, never token approvals.
@@ -164,131 +292,41 @@ export async function prepareBlueWithdraw(
   client: Client,
   params: BlueWithdrawPlanParams,
 ): Promise<TransactionPlan> {
-  const { maxPenalty, chainId, account } = params;
-  const supplied = params.reallocations ?? [];
-  let reallocations: readonly VaultV2BlueReallocation[];
-  try {
-    reallocations = structuredClone(
-      Array.isArray(supplied)
-        ? supplied.map((entry: unknown) => {
-            if (
-              entry === null ||
-              typeof entry !== 'object' ||
-              'withdrawals' in entry ||
-              'fee' in entry
-            ) {
-              return entry as VaultV2BlueReallocation;
-            }
-            const { vault, from, to, assets, penalty } = entry as VaultV2BlueReallocation;
-            return { vault, from, to, assets, penalty };
-          })
-        : supplied,
-    );
-  } catch (cause) {
-    throw new InvalidVaultV2BlueReallocationShapeError({ cause });
-  }
+  const operation = captureWithdrawOperation(params);
+  const { chainId, account } = operation;
   await validateClientChainId(client, chainId);
-  const { positionData: snapshot } = params;
-  if (snapshot == null) {
-    throw new MissingAccrualPositionError(params.marketId);
-  }
-  const withdrawals: Step<Extract<Action, { type: 'blueWithdraw' }>>[] = [];
-  const captured = {
-    chainId,
-    account,
-    marketId: params.marketId,
-    marketData: params.marketData,
-    positionData: snapshot,
-    now: params.now,
-    expiresAt: params.expiresAt,
-    supportSignature: params.supportSignature,
-    referralFee: params.referralFee,
-    calldataOrigin: params.calldataOrigin,
-    deployless: params.deployless,
+  const now = params.now ?? Time.timestamp();
+  const resolution = resolveCapturedWithdraw({ params, operation }, now);
+  const { steps, signatureRequests } = await prepareBlueRequirements(
+    { client, chainId, account, now, id: 'blueWithdraw' },
+    resolution,
+  );
+  const step: Step<Extract<Action, { type: 'blueWithdraw' }>> = {
+    id: 'blueWithdraw',
+    label: 'Withdraw from Blue',
+    action: { ...resolution.action, signatureRequestIds: {} },
   };
-  const {
-    intent: resolvedIntent,
-    steps,
-    signatureRequests,
-  } = await prepareBlue({ client, params: captured }, (intent) => {
-    const inputs = {
-      chainId,
-      account,
-      marketParams: {
-        loanToken: captured.marketData.market.params.loanToken,
-        collateralToken: captured.marketData.market.params.collateralToken,
-        oracle: captured.marketData.market.params.oracle,
-        irm: captured.marketData.market.params.irm,
-        lltv: captured.marketData.market.params.lltv,
-      },
-      withdrawAssets: 'assets' in params ? (params.assets ?? 0n) : 0n,
-      withdrawShares: 'shares' in params ? (params.shares ?? 0n) : 0n,
-      reallocations,
-      ...(maxPenalty !== undefined && { maxPenalty }),
-      deadline: intent.deadline,
-      referralFeePct: intent.referralFeePct,
-      referralFeeRecipient: intent.referralFeeRecipient ?? zeroAddress,
-    };
-    // Validate all encoding constraints before authorization reads.
-    buildBlueWithdraw({
-      type: 'blueWithdraw',
-      inputs,
-      signatureRequestIds: {},
-    });
-    const max =
-      inputs.withdrawAssets > 0n
-        ? inputs.withdrawAssets
-        : snapshot.position.market.toSupplyAssets(inputs.withdrawShares, 'Down');
-    const penalty = getBlueBundlesV1PenaltyAssets(inputs.reallocations);
-    if (penalty > max) {
-      throw new InputExceedsMaxError({
-        field: 'reallocationPenaltyAssets',
-        value: penalty,
-        max,
-      });
-    }
-    const positionData = new AccrualPosition(snapshot.position, snapshot.position.market);
-    const validateWithdrawal =
-      inputs.withdrawShares > 0n ? validateWithdrawShares : validateWithdrawAmount;
-    // Reject over-withdrawals before requesting Morpho authorization.
-    validateWithdrawal({
-      positionData,
-      withdrawShares: inputs.withdrawShares,
-      withdrawAssets: inputs.withdrawAssets,
-      marketId: captured.marketId,
-    });
-    withdrawals.push({
-      id: 'blueWithdraw',
-      label: 'Withdraw from Blue',
-      action: { type: 'blueWithdraw', inputs, signatureRequestIds: {} },
-    });
-    return { id: 'blueWithdraw', needsAuthorization: true };
-  });
+  const authorization = signatureRequests.find((request) => request.kind === 'morphoAuthorization');
   return freezePlan(
     {
-      ...planHeader({ chainId, account }, resolvedIntent),
+      ...planHeader({ chainId, account }, resolution.intent),
       steps: [
         ...steps,
-        ...withdrawals.map((step) => {
-          const authorization = signatureRequests.find(
-            (request) => request.kind === 'morphoAuthorization',
-          );
-          return authorization === undefined
-            ? step
-            : {
-                ...step,
-                action: {
-                  ...step.action,
-                  inputs: {
-                    ...step.action.inputs,
-                    authorizationNonce: authorization.args.nonce,
-                  },
-                  signatureRequestIds: {
-                    morphoAuthorization: authorization.id,
-                  },
+        authorization === undefined
+          ? step
+          : {
+              ...step,
+              action: {
+                ...step.action,
+                inputs: {
+                  ...step.action.inputs,
+                  authorizationNonce: authorization.args.nonce,
                 },
-              };
-        }),
+                signatureRequestIds: {
+                  morphoAuthorization: authorization.id,
+                },
+              },
+            },
       ],
       signatureRequests,
     },

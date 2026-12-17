@@ -31,7 +31,7 @@ No PGP key or `security.txt` is published for this repository; use email.
 
 ### SDK or protocol?
 
-This policy covers the off-chain TypeScript code in this repository. If the root cause is in a deployed Morpho smart contract (Morpho Blue, Vaults, periphery and bundler contracts), report it through the [Morpho bug bounty on Immunefi](https://immunefi.com/bug-bounty/morpho/information/) instead. If you are not sure which side the bug is on, email security@morpho.org and we will route it.
+This policy covers the off-chain TypeScript and Go code in this repository. If the root cause is in a deployed Morpho smart contract (Morpho Blue, Vaults, periphery and bundler contracts), report it through the [Morpho bug bounty on Immunefi](https://immunefi.com/bug-bounty/morpho/information/) instead. If you are not sure which side the bug is on, email security@morpho.org and we will route it.
 
 ## Severity and response targets
 
@@ -86,10 +86,11 @@ If you are unsure whether an activity is covered, ask security@morpho.org first.
 | [`@morpho-org/midnight-sdk`](./packages/midnight-sdk)                                       | Yes      | Midnight offers, signatures and bundles.                                                                                   |
 | [`@morpho-org/evm-simulation`](./packages/evm-simulation)                                   | Yes      | Transaction simulation and balance-change checks.                                                                          |
 | [`@morpho-org/calldata-verifier`](./packages/calldata-verifier)                             | Yes      | Local checks that calldata matches the requested action before signing.                                                    |
+| [`calldata-verifier-go`](./packages/calldata-verifier-go)                                   | Yes      | Go port of the calldata verifier, released as the Go module `github.com/morpho-org/sdks/packages/calldata-verifier-go`.    |
 | [`@morpho-org/wdk-protocol-lending-morpho-evm`](./packages/wdk-protocol-lending-morpho-evm) | Yes      | WDK lending module, including ERC-4337 and paymaster flows.                                                                |
 | [`@morpho-org/test`](./packages/test), [`@morpho-org/morpho-test`](./packages/morpho-test)  | No       | Test fixtures and harnesses, not meant for production. Supply-chain issues in their published tarballs are still in scope. |
 | `@morpho-org/consumer-sdk`                                                                  | No       | Legacy predecessor of `@morpho-org/morpho-sdk`; not maintained in this repository.                                         |
-| CI/CD, release scripts and workflows in this repository                                     | Yes      | Anything that could change what is published to npm.                                                                       |
+| CI/CD, release scripts and workflows in this repository                                     | Yes      | Anything that could change what is published to npm or tagged as a Go module.                                              |
 
 ### Vulnerability classes in scope
 
@@ -162,6 +163,7 @@ Security fixes ship only in the latest major line of each maintained package. Pr
 | `@morpho-org/midnight-sdk`                    | Latest major                      |
 | `@morpho-org/evm-simulation`                  | Latest major                      |
 | `@morpho-org/calldata-verifier`               | Latest major                      |
+| Go module `packages/calldata-verifier-go`     | Latest minor (v0)                 |
 | `@morpho-org/wdk-protocol-lending-morpho-evm` | Latest major                      |
 | `@morpho-org/test`, `@morpho-org/morpho-test` | Test utilities; not covered       |
 | `@morpho-org/consumer-sdk`                    | Not maintained in this repository |
@@ -175,11 +177,11 @@ Packages are developed in a private repository. Each release is published to thi
 1. A release snapshot pushed to `main` or `next` runs [`release.yml`](./.github/workflows/release.yml). On `next`, it publishes only prereleases, under the `next` dist-tag.
 2. An unprivileged **Pack** job installs dependencies, builds every package and packs the tarballs, with read-only permissions.
 3. A privileged **Publish** job, in the `npm` GitHub environment and the only job with `id-token: write`, takes those tarballs as untrusted input. It downloads npm 11.21.2 through `scripts/publish/setup-npm.ts`, verifies its hard-coded SHA-512 before extraction or execution, installs no workspace dependencies and runs no install lifecycle scripts. It re-checks tarball digests, checks each tarball's name and version against the source tree with npm's own manifest reader, rejects entries that would collide on a consumer's filesystem, and pins `publishConfig` to the npm registry. After verifying tarballs and planning the whole release, it uses **npm trusted publishing (OIDC)** to promote eligible existing stable versions from `next` to `latest` on `main` with `npm dist-tag add`, respecting explicit rollback pins, then runs `npm publish --provenance --ignore-scripts` for new versions. Promotions require **Allow npm dist-tag** on each package's trusted publisher. No long-lived npm token is stored for publishing.
-4. Package git tags and GitHub releases are created only after npm accepts the publish, on the commit that set each version.
+4. Package git tags and GitHub releases are created only after npm accepts the publish, on the commit that set each version. Go module tags (`packages/<dir>/vX.Y.Z`) are created the same way; they aren't published to npm.
 
 ### Verifying a release
 
-Every version published by this pipeline carries an SLSA provenance attestation signed through Sigstore, tying it to the commit and workflow that built it.
+Every npm package version published by this pipeline carries an SLSA provenance attestation signed through Sigstore, tying it to the commit and workflow that built it. Go module versions have none; see [Verifying a Go module release](#verifying-a-go-module-release).
 
 `npm audit signatures` checks registry signatures, and provenance attestations where they exist, for an npm-installed `node_modules` tree. It does not fail on a version that has no provenance and does not show which repository built it. Bun and Yarn have no equivalent command.
 
@@ -192,7 +194,11 @@ curl -s "$(npm view "@morpho-org/morpho-sdk@$VERSION" dist.attestations.url)" \
   | base64 -d | jq '.predicate.buildDefinition.externalParameters.workflow'
 ```
 
-For a version published by this pipeline, the output should show `"repository": "https://github.com/morpho-org/sdks"` and `"path": ".github/workflows/release.yml"`, on `refs/heads/main`, or on `refs/heads/next` for prereleases under the `next` dist-tag. Versions published before this repository became release-only were built from the same repository by `.github/workflows/push.yml`, on `refs/heads/main`, or `refs/heads/next` for prereleases. This command only decodes the attestation: it does not verify the Sigstore signature or check that the attestation belongs to the published tarball. For an authenticated check, use `npm audit signatures` on an npm-installed tree or the "Provenance" panel on the package's npmjs.com page, which shows the same information after npm has verified it. Treat a version without provenance, or with provenance from any other repository or workflow, as suspect and report it.
+For a version published by this pipeline, the output should show `"repository": "https://github.com/morpho-org/sdks"` and `"path": ".github/workflows/release.yml"`, on `refs/heads/main`, or on `refs/heads/next` for prereleases under the `next` dist-tag. Versions published before this repository became release-only were built from the same repository by `.github/workflows/push.yml`, on `refs/heads/main`, or `refs/heads/next` for prereleases. This command only decodes the attestation: it does not verify the Sigstore signature or check that the attestation belongs to the published tarball. For an authenticated check, use `npm audit signatures` on an npm-installed tree or the "Provenance" panel on the package's npmjs.com page, which shows the same information after npm has verified it. Treat an npm version without provenance, or with provenance from any other repository or workflow, as suspect and report it.
+
+### Verifying a Go module release
+
+The Go module `github.com/morpho-org/sdks/packages/calldata-verifier-go` is released as the git tag `packages/calldata-verifier-go/vX.Y.Z` on [morpho-org/sdks](https://github.com/morpho-org/sdks), created by `release.yml` on the signed snapshot commit that set the version; it isn't published to npm and carries no provenance attestation. A tag ruleset blocks moving or deleting these tags. `go get` and `go mod download` check every module version against the Go checksum database (`sum.golang.org`, on by default unless `GOSUMDB=off`, `GONOSUMDB` or `GOPRIVATE` disable it for the module), so a tag that changed after its first fetch is rejected. To check a release by hand, confirm that its GitHub Release was created by `github-actions[bot]` and that the tag's commit is a GitHub-verified commit on `main` for a stable version, or on `next` for a prerelease.
 
 ## Dependency policy
 

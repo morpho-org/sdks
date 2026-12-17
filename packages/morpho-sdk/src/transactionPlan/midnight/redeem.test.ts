@@ -8,10 +8,18 @@ import {
 } from '@morpho-org/midnight-sdk';
 import { getChainAddress } from '@morpho-org/morpho-ts';
 import { createMockClient } from '@morpho-org/test/mock';
-import { decodeFunctionData, maxUint128, numberToHex, zeroAddress, zeroHash } from 'viem';
+import {
+  type Address,
+  decodeFunctionData,
+  maxUint128,
+  numberToHex,
+  zeroAddress,
+  zeroHash,
+} from 'viem';
 import { base, mainnet } from 'viem/chains';
 import { assert, describe, expect, test } from 'vitest';
 
+import { expectMidnightPlanResolution } from '../../../test/helpers/midnightPlanResolution.js';
 import {
   AccrualPositionUserMismatchError,
   applySignatures,
@@ -33,6 +41,7 @@ import {
   serializeTransactionPlan,
   type TransactionPlan,
 } from '../../index.js';
+import { resolveMidnightRedeemPlan } from './redeem.js';
 
 const account = '0x0000000000000000000000000000000000001000';
 const receiver = '0x0000000000000000000000000000000000001001';
@@ -362,6 +371,21 @@ describe('prepareMidnightRedeem', () => {
       expect.objectContaining({
         path: `$.steps[0].action.inputs.${field}`,
       }),
+    );
+  });
+});
+
+describe('resolveMidnightRedeemPlan', () => {
+  test('default: rebuilds the prepared redemption to another receiver, with no permission', async () => {
+    const params = {
+      ...intent,
+      positionData: position(),
+      receiver: receiver as Address,
+      units: 50n,
+    };
+    expectMidnightPlanResolution(
+      await prepareMidnightRedeem(client, params),
+      resolveMidnightRedeemPlan(params, intent.now),
     );
   });
 });

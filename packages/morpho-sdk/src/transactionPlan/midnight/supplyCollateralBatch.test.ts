@@ -14,6 +14,7 @@ import { base, mainnet } from 'viem/chains';
 import { assert, describe, expect, test } from 'vitest';
 
 import { midnightAddresses, midnightTwoCollateralMarket } from '../../../test/fixtures/midnight.js';
+import { expectMidnightPlanResolution } from '../../../test/helpers/midnightPlanResolution.js';
 import { midnightSupplyCollateralBatch } from '../../actions/midnight/supplyCollateralBatch.js';
 import {
   ChainIdMismatchError,
@@ -33,6 +34,7 @@ import {
   type MidnightSupplyCollateralBatchPlanParams,
   prepareMidnightSupplyCollateralBatch,
   validateMidnightSupplyCollateralBatchPlanAction,
+  resolveMidnightSupplyCollateralBatchPlan,
 } from './supplyCollateralBatch.js';
 
 const chainId = base.id;
@@ -747,5 +749,15 @@ describe('parseTransactionPlan with Midnight collateral supply batches', () => {
     const parse = () => parseTransactionPlan(json);
     expect(parse).toThrow(InvalidTransactionPlanError);
     expect(parse).toThrow(expect.objectContaining({ path: `$.steps[0].action.inputs.${field}` }));
+  });
+});
+
+describe('resolveMidnightSupplyCollateralBatchPlan', () => {
+  test('default: rebuilds the prepared batch and one approval per collateral token', async () => {
+    const plan = await prepare({}, { first: 0n, second: 0n });
+    expectMidnightPlanResolution(
+      plan,
+      resolveMidnightSupplyCollateralBatchPlan(params, params.now),
+    );
   });
 });

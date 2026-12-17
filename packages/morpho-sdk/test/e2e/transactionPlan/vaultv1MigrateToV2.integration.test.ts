@@ -2,8 +2,8 @@ import { getChainAddress } from '@morpho-org/morpho-ts';
 import { erc20Abi, maxUint256, parseUnits } from 'viem';
 import { describe, expect } from 'vitest';
 
-import { computeVaultV1MigrateToV2Quote } from '../../../src/entities/vaultV1/migrateToV2Quote.js';
 import { fetchAccrualVault, fetchAccrualVaultV2 } from '../../../src/fetch.js';
+import { computeVaultV1MigrateToV2Quote } from '../../../src/helpers/vaultV1MigrateToV2Quote.js';
 import {
   applySignatures,
   buildTransactions,

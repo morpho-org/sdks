@@ -127,6 +127,20 @@ describe('workspacePackages', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  test('behavior: skips Go module packages', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'workspace-packages-'));
+    try {
+      mkdirSync(join(dir, 'packages', 'a'), { recursive: true });
+      writeFileSync(join(dir, 'packages', 'a', 'package.json'), '{}');
+      mkdirSync(join(dir, 'packages', 'a-go'));
+      writeFileSync(join(dir, 'packages', 'a-go', 'package.json'), '{}');
+      writeFileSync(join(dir, 'packages', 'a-go', 'go.mod'), 'module example.com/a\n');
+      expect(workspacePackages(dir)).toEqual(['a']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('unfencedExamples', () => {

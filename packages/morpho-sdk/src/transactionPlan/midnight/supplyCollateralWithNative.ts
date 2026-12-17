@@ -3,6 +3,7 @@ import type { Client } from 'viem';
 
 import { deepFreeze, getChainAddress, Time } from '@morpho-org/morpho-ts';
 
+import type { MidnightPlanPermissions, PlanResolution } from '../resolution.js';
 import type { Action, TransactionPlan } from '../types.js';
 
 import {
@@ -140,7 +141,65 @@ export async function prepareMidnightSupplyCollateralWithNative(
   params: MidnightSupplyCollateralWithNativePlanParams,
 ): Promise<TransactionPlan> {
   const { account, chainId } = params;
-  const now = params.now ?? Time.timestamp();
+  const { intent, action, midnight } = resolveMidnightSupplyCollateralWithNativePlan(
+    params,
+    params.now ?? Time.timestamp(),
+  );
+  const [pull] = midnight.tokenPulls as readonly [MidnightPlanPermissions['tokenPulls'][number]];
+  const chainCheck = createChainCheck(client, chainId);
+  await chainCheck();
+  const spender = pull.spender;
+  // Check deployments before an allowance or authorization read can fail decoding empty data.
+  await assertRegistryTargetsHaveCode(
+    client,
+    chainId,
+    [
+      { role: 'midnightBundlesV2', address: spender },
+      { role: 'midnight', address: getChainAddress(chainId, 'midnight') },
+    ],
+    chainCheck,
+  );
+  const [{ approvals }, authorization] = await Promise.all([
+    getTokenRequirements(client, {
+      chainId,
+      token: pull.token,
+      owner: account,
+      spender,
+      amount: pull.amount,
+      approvalId: (index) => `${actionId}:approval:${index}`,
+    }),
+    prepareMidnightBundleAuthorization(client, { chainId, account }),
+  ]);
+  return deepFreeze({
+    version: 2,
+    chainId,
+    account,
+    expiresAt: intent.expiresAt,
+    ...(intent.calldataOrigin && { calldataOrigin: intent.calldataOrigin }),
+    steps: [
+      ...approvals,
+      ...(authorization === undefined ? [] : [authorization]),
+      { id: actionId, label: 'Supply Midnight collateral with native currency', action },
+    ],
+    signatureRequests: [],
+  });
+}
+
+/**
+ * @internal The pure part of {@link prepareMidnightSupplyCollateralWithNative}: the intent, the
+ * deposit step's action, the collateral pull to MidnightBundlesV2 and the bundle authorization it
+ * needs, with no RPC read and no clock.
+ * @param params - The params passed to `prepareMidnightSupplyCollateralWithNative`.
+ * @param now - The reference time in Unix seconds.
+ * @returns The plan resolution of the deposit.
+ */
+export function resolveMidnightSupplyCollateralWithNativePlan(
+  params: MidnightSupplyCollateralWithNativePlanParams,
+  now: bigint,
+): PlanResolution<'midnightSupplyCollateralWithNative'> & {
+  readonly midnight: MidnightPlanPermissions;
+} {
+  const { account, chainId } = params;
   validateReferenceTime(now);
   const intent = resolveIntent(
     {
@@ -169,58 +228,26 @@ export async function prepareMidnightSupplyCollateralWithNative(
     },
     'collateralAssets',
   );
-  const chainCheck = createChainCheck(client, chainId);
-  await chainCheck();
   const spender = getChainAddress(chainId, 'midnightBundlesV2');
-  // Check deployments before an allowance or authorization read can fail decoding empty data.
-  await assertRegistryTargetsHaveCode(
-    client,
-    chainId,
-    [
-      { role: 'midnightBundlesV2', address: spender },
-      { role: 'midnight', address: getChainAddress(chainId, 'midnight') },
-    ],
-    chainCheck,
-  );
-  const [{ approvals }, authorization] = await Promise.all([
-    getTokenRequirements(client, {
-      chainId,
-      token: parsed.token,
-      owner: account,
-      spender,
-      amount: parsed.assets,
-      approvalId: (index) => `${actionId}:approval:${index}`,
-    }),
-    prepareMidnightBundleAuthorization(client, { chainId, account }),
-  ]);
-  return deepFreeze({
-    version: 2,
-    chainId,
-    account,
-    expiresAt: intent.expiresAt,
-    ...(intent.calldataOrigin && { calldataOrigin: intent.calldataOrigin }),
-    steps: [
-      ...approvals,
-      ...(authorization === undefined ? [] : [authorization]),
-      {
-        id: actionId,
-        label: 'Supply Midnight collateral with native currency',
-        action: {
-          type: actionId,
-          inputs: {
-            account,
-            chainId,
-            market: parsed.market,
-            collateralIndex: parsed.collateralIndex,
-            collateralAssets: parsed.assets,
-            nativeAssets: parsed.value,
-            deadline: parsed.deadline,
-          },
-        },
+  return {
+    intent,
+    action: {
+      type: actionId,
+      inputs: {
+        account,
+        chainId,
+        market: parsed.market,
+        collateralIndex: parsed.collateralIndex,
+        collateralAssets: parsed.assets,
+        nativeAssets: parsed.value,
+        deadline: parsed.deadline,
       },
-    ],
-    signatureRequests: [],
-  });
+    },
+    midnight: {
+      tokenPulls: [{ token: parsed.token, spender, amount: parsed.assets }],
+      authorized: spender,
+    },
+  };
 }
 
 /** @internal Encodes only the persisted inputs; no client or clock is needed. */

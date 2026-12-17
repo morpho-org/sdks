@@ -1,3 +1,4 @@
+import { UnsupportedMarketIrmError } from '@morpho-org/blue-sdk';
 import { blueAbi, erc2612Abi, metaMorphoAbi } from '@morpho-org/blue-sdk-viem';
 import { getChainAddress, Time } from '@morpho-org/morpho-ts';
 import { createMockClient, mockRead } from '@morpho-org/test/mock';
@@ -18,6 +19,7 @@ import { vaultV1InKindRedeem } from '../../actions/vaultV1/inKindRedeem.js';
 import * as sdk from '../../index.js';
 import {
   EmptyMarketParamsListError,
+  InKindRedeemCoverageError,
   InsufficientBlueBalanceForInKindRedeemError,
 } from '../../types/index.js';
 import {
@@ -28,7 +30,7 @@ import {
 import { getVaultPermit } from '../permit.js';
 import { applySignatures, buildTransactions, getPendingSignatureRequests } from '../plan.js';
 import { parseTransactionPlan, serializeTransactionPlan } from '../serde.js';
-import { prepareVaultV1InKindRedeem } from './inKindRedeem.js';
+import { prepareVaultV1InKindRedeem, resolveVaultV1InKindRedeemPlan } from './inKindRedeem.js';
 
 function setup(allowance = 0n, balance = 1000n) {
   const handle = createMockClient(mainnet);
@@ -291,5 +293,50 @@ describe('prepareVaultV1InKindRedeem', () => {
     expect(() => parseTransactionPlan(malformed)).toThrow(InvalidTransactionPlanError);
     const valid = serializeTransactionPlan(plan).replace(inKindMarketParams.oracle, zeroAddress);
     expect(() => parseTransactionPlan(valid)).not.toThrow();
+  });
+});
+
+describe('resolveVaultV1InKindRedeemPlan', () => {
+  test('behavior: rebuilds the prepared exit, pulls the share allowance through the exit bundle and floors each delivered position', async () => {
+    const input = { ...params(), now: Time.timestamp() };
+    const plan = await prepareVaultV1InKindRedeem(setup(), input);
+    const resolution = resolveVaultV1InKindRedeemPlan(input, input.now);
+    const { signatureRequestIds: _, ...action } = plan.steps.at(-1)!.action as {
+      readonly signatureRequestIds: unknown;
+    };
+    expect(resolution.action).toEqual(action);
+    expect(resolution.intent.expiresAt).toBe(plan.expiresAt);
+    const approval = plan.steps[0]?.action;
+    assert(approval?.type === 'erc20Approval');
+    expect(resolution.tokenPull).toEqual({
+      token: IN_KIND_VAULT,
+      spender: approval.inputs.spender,
+      amount: resolution.quote?.sharesBurned,
+    });
+    const market = input.vault.allocations.get(inKindMarketParams.id)!.position.market;
+    expect(resolution.quote?.positions).toEqual([
+      {
+        marketId: inKindMarketParams.id,
+        supplyShares: market
+          .accrueInterest(BigInt(plan.expiresAt))
+          .toSupplyShares(input.assets, 'Down'),
+      },
+    ]);
+  });
+
+  test('behavior: a market without rate data at the snapshot time still prepares; only the simulation floors need its projection', async () => {
+    const now = BigInt(Time.timestamp());
+    const vault = inKindVaultV1Data({ lastUpdate: now, withoutRateData: true });
+    const input = { ...params(), vault, now };
+    await expect(prepareVaultV1InKindRedeem(setup(), input)).resolves.toMatchObject({
+      steps: expect.any(Array),
+    });
+    expect(() => resolveVaultV1InKindRedeemPlan(input, now)).toThrow(UnsupportedMarketIrmError);
+  });
+
+  test('error: rejects an exit its markets cannot cover without a client', () => {
+    expect(() =>
+      resolveVaultV1InKindRedeemPlan({ ...params(), assets: 10n ** 30n }, Time.timestamp()),
+    ).toThrow(InKindRedeemCoverageError);
   });
 });

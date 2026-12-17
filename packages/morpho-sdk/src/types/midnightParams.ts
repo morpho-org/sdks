@@ -11,11 +11,11 @@ import type {
 } from '@morpho-org/midnight-sdk';
 import type { Address, Hex } from 'viem';
 
-import type { MidnightMakeBorrowCollateral } from '../../actions/midnight/cancelAndMake.js';
+import type { MidnightMakeBorrowCollateral } from '../actions/midnight/cancelAndMake.js';
 import type {
   MidnightReferralFeeParams,
   MidnightTakeableOffer,
-} from '../../actions/midnight/types.js';
+} from '../actions/midnight/types.js';
 import type {
   ActionOutput,
   BaseAction,
@@ -29,7 +29,7 @@ import type {
   MidnightRepay,
   MidnightSellTarget,
   ReferenceTimestampParams,
-} from '../../types/action.js';
+} from './action.js';
 
 /** Optional Midnight API validation controls for make-offer flows. */
 export type OfferValidationParams = Omit<TreeMempoolValidateParams, 'chainId' | 'ratification'>;

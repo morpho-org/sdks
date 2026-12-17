@@ -88,6 +88,10 @@
         "viem": "^2.9.2",
       },
     },
+    "packages/calldata-verifier-go": {
+      "name": "@morpho-org/calldata-verifier-go",
+      "version": "0.9.0",
+    },
     "packages/evm-simulation": {
       "name": "@morpho-org/evm-simulation",
       "version": "9.6.1",
@@ -379,6 +383,8 @@
     "@morpho-org/blue-sdk-viem": ["@morpho-org/blue-sdk-viem@workspace:packages/blue-sdk-viem"],
 
     "@morpho-org/calldata-verifier": ["@morpho-org/calldata-verifier@workspace:packages/calldata-verifier"],
+
+    "@morpho-org/calldata-verifier-go": ["@morpho-org/calldata-verifier-go@workspace:packages/calldata-verifier-go"],
 
     "@morpho-org/evm-simulation": ["@morpho-org/evm-simulation@workspace:packages/evm-simulation"],
 

@@ -1,18 +1,29 @@
 import type { Address, Client } from 'viem';
 
+import { MarketParams, MarketUtils, type Payload } from '@morpho-org/midnight-sdk';
 import { deepFreeze, getChainAddress } from '@morpho-org/morpho-ts';
 
 import type { MidnightMakeBorrowCollateral } from '../../types/midnightCancelAndMake.js';
+import type { MidnightPlanPermissions, PlanResolution } from '../resolution.js';
 import type { TransactionPlan } from '../types.js';
 
 import { parseMidnightApprovalRequirements } from '../../actions/requirements/midnight/getMidnightApprovalRequirements.js';
+import { encodeMidnightMarketId } from '../../helpers/encodeMidnightCalldata.js';
+import { parseMidnightNativeFunding } from '../../helpers/parseMidnight.js';
+import { MarketIdMismatchError } from '../../types/index.js';
 import { getTokenRequirements } from '../requirements.js';
 import { prepareMidnightBundleAuthorization } from './authorization.js';
 import {
   type MidnightMakerPublicationPlanParams,
   prepareMidnightMakerPublication,
+  resolveMidnightMakerPublicationPlan,
 } from './makerPublication.js';
-import { parseSupplyCollateralMakeBorrowParams } from './prepare.js';
+import { validateCollateralIndexTypes } from './market.js';
+import {
+  parseMidnightCollateralPulls,
+  parseSupplyCollateralMakeBorrowParams,
+  validateCollateralAssetsTypes,
+} from './prepare.js';
 
 const actionId = 'midnightSupplyCollateralMakeBorrow';
 
@@ -204,4 +215,72 @@ export async function prepareMidnightSupplyCollateralMakeBorrow(
     ],
     signatureRequests: [],
   });
+}
+
+/**
+ * @internal The pure part of {@link prepareMidnightSupplyCollateralMakeBorrow}: the borrow
+ * publication's checks with no RPC read, then the collateral market, offer market, supply and
+ * native funding checks. Returns the step's action without `payload`, each collateral token's
+ * summed pull to MidnightBundlesV2, the bundle authorization and the payload items.
+ * @param params - The params passed to `prepareMidnightSupplyCollateralMakeBorrow`.
+ * @param now - The reference time in Unix seconds.
+ * @returns The plan resolution of the publication.
+ */
+export function resolveMidnightSupplyCollateralMakeBorrowPlan(
+  params: MidnightSupplyCollateralMakeBorrowPlanParams,
+  now: bigint,
+): PlanResolution<typeof actionId> & {
+  readonly midnight: MidnightPlanPermissions;
+  readonly publication: { readonly items: readonly Payload.Item[] };
+} {
+  const { chainId, collateral, nativeAmount } = params;
+  const publication = resolveMidnightMakerPublicationPlan(params, {
+    now,
+    type: 'midnightMakeBorrow',
+  });
+  const market =
+    collateral.market instanceof MarketParams
+      ? collateral.market
+      : MarketParams.from(collateral.market);
+  const marketId = encodeMidnightMarketId(market);
+  for (const { offer } of publication.publication.items) {
+    const offerMarketId = encodeMidnightMarketId(offer.market);
+    if (offerMarketId.toLowerCase() !== marketId.toLowerCase()) {
+      throw new MarketIdMismatchError(offerMarketId, marketId);
+    }
+  }
+  validateCollateralIndexTypes('collateral.supplies', collateral.supplies);
+  validateCollateralAssetsTypes(collateral.supplies);
+  const pulls = parseMidnightCollateralPulls({
+    collateral: { market, supplies: collateral.supplies },
+    chainId,
+  });
+  parseMidnightNativeFunding({ chainId, nativeAmount, pulls });
+  const summed = new Map<Address, bigint>();
+  for (const { token, assets } of pulls) {
+    summed.set(token, (summed.get(token) ?? 0n) + assets);
+  }
+  const spender = getChainAddress(chainId, 'midnightBundlesV2');
+  return {
+    intent: publication.intent,
+    action: {
+      type: actionId,
+      inputs: {
+        ...publication.action.inputs,
+        collateral: {
+          market: MarketUtils.toStruct(market),
+          supplies: collateral.supplies.map(({ collateralIndex, assets }) => ({
+            collateralIndex,
+            assets,
+          })),
+        },
+        ...(nativeAmount !== undefined && { nativeAssets: nativeAmount }),
+      },
+    },
+    midnight: {
+      tokenPulls: [...summed].map(([token, amount]) => ({ token, spender, amount })),
+      authorized: spender,
+    },
+    publication: publication.publication,
+  };
 }

@@ -68,7 +68,7 @@ failure the SDK did not classify (a bug or a foreign error).
 
 Every call inside `eth_simulateV1`, including preparation calls, state reads and assertions, carries `client.chain.id` as a hex quantity, so nodes that check it (geth, Anvil, Monad and Stable do) reject an endpoint on another chain; that rejection is reported as `RpcTransportError`. The SDK sends no `eth_chainId`: pointing the client at the right chain is your obligation.
 
-The client's transport must reach a JSON-RPC endpoint that supports `eth_simulateV1`. Requests send `validation: false` so gas is not charged. Monad (chain 143) is handled internally: its nodes reject `false`, so it sends `true` (its simulated block charges no gas either way), and it pins to the `finalized` block by default because its `latest` block is not final — supply a finalized block when passing `block`. On Monad, `gasUsed` reports the call's gas limit, not the gas consumed. Set `blockOverrides.gasLimit` in `options` to send that gas limit as the simulated block's `blockOverrides.gasLimit`; without it, no block override is sent. Set `callGasLimit` in `options` to send it as `gas` on every simulated call, including state reads and assertions. Without it, user transactions, preparations and assertions carry no `gas`, while the read-only balance and position reads the SDK inserts carry at most 1,000,000 gas each and, split equally, 15,000,000 or half the pinned block's gas limit together, whichever is less; a node whose block response omits `gasLimit` gets the 15,000,000 budget (none when `blockOverrides.gasLimit` is set, or when the reads would get under 100,000 each, as with more than 150 reads in a 30M block or more than 15 in HyperEVM's 3M small blocks, which leaves them at the node default as before). Three cases can still fail the request or a call, never pass a bad bundle: on reth-style nodes, which split the leftover block gas among calls without `gas`, the reads' explicit gas (up to half the block) leaves less for user transactions, preparations and assertions than before, and the added retention reads shrink each call's share in plans whose reads carry no SDK gas; on geth-style nodes, explicit read gas above the gas left after near-block-filling transactions gets the request rejected. Split such bundles or set `callGasLimit` or `blockOverrides.gasLimit`. Nodes such as Monad, which reserve 150M gas per call without `gas`, keep room for user transactions, and reth-style nodes, which reject a block whose explicit call gas exceeds its gas limit, keep half of a 30M block for them. `callGasLimit` applies to every call, including the retention reads, so size it to fit the node's total: on Monad, calls × `callGasLimit` must stay under its 1.6B simulation cap. A call that needs more gas than `callGasLimit` runs out of gas and fails as a revert or a read/assertion failure, so set it above the heaviest expected call. On geth-style nodes, it must also fit in the gas left in the simulated block. Set `parentHashCheck` in `options` to turn on or off the check that the simulated block's `parentHash` is the pinned block hash. It defaults to off on Stable (chain 988), whose nodes report a `parentHash` that never matches the pinned block, and on for every other chain. The block number and timestamp checks always apply. `options.timeoutMs` (default 5000) is one deadline for the whole simulation: after it passes, no further read starts and the report fails with `RpcTransportError`. It cannot abort a request your transport has already sent, so set the transport's `timeout` (viem's default is 10 s) to at most `timeoutMs`. viem reports an HTTP error reply whose body is not JSON but is labeled `application/json` as a status-less parse failure, which the SDK reports as `InvalidSimulationResponseError`; to keep such replies an `RpcTransportError`, pass a `fetchFn` that drops `content-type` from non-2xx responses. RPC failures, timeouts and reverts are reported as typed failures. Parsing and retention diagnostics are returned in `report.warnings`; the SDK performs no logging.
+The client's transport must reach a JSON-RPC endpoint that supports `eth_simulateV1`. Requests send `validation: false` so gas is not charged. Monad (chain 143) requires a node supporting `validation: false` (v0.17.0 or later). With validation enabled the node can charge the sender for the full gas limit of every simulated read and reject a valid transaction. The SDK pins Monad simulations to the `finalized` block by default because its `latest` block is not final — supply a finalized block when passing `block`. On Monad, `gasUsed` reports the call's gas limit, not the gas consumed. Set `blockOverrides.gasLimit` in `options` to send that gas limit as the simulated block's `blockOverrides.gasLimit`; without it, no block override is sent. Set `callGasLimit` in `options` to send it as `gas` on every simulated call, including state reads and assertions. Without it, user transactions, preparations and assertions carry no `gas`, while the read-only balance and position reads the SDK inserts carry at most 1,000,000 gas each and, split equally, 15,000,000 or half the pinned block's gas limit together, whichever is less; a node whose block response omits `gasLimit` gets the 15,000,000 budget (none when `blockOverrides.gasLimit` is set, or when the reads would get under 100,000 each, as with more than 150 reads in a 30M block or more than 15 in HyperEVM's 3M small blocks, which leaves them at the node default as before). Three cases can still fail the request or a call, never pass a bad bundle: on reth-style nodes, which split the leftover block gas among calls without `gas`, the reads' explicit gas (up to half the block) leaves less for user transactions, preparations and assertions than before, and the added retention reads shrink each call's share in plans whose reads carry no SDK gas; on geth-style nodes, explicit read gas above the gas left after near-block-filling transactions gets the request rejected. Split such bundles or set `callGasLimit` or `blockOverrides.gasLimit`. Nodes such as Monad, which reserve 150M gas per call without `gas`, keep room for user transactions, and reth-style nodes, which reject a block whose explicit call gas exceeds its gas limit, keep half of a 30M block for them. `callGasLimit` applies to every call, including the retention reads, so size it to fit the node's total: on Monad, calls × `callGasLimit` must stay under its 1.6B simulation cap. A call that needs more gas than `callGasLimit` runs out of gas and fails as a revert or a read/assertion failure, so set it above the heaviest expected call. On geth-style nodes, it must also fit in the gas left in the simulated block. Set `parentHashCheck` in `options` to turn on or off the check that the simulated block's `parentHash` is the pinned block hash. It defaults to off on Stable (chain 988), whose nodes report a `parentHash` that never matches the pinned block, and on for every other chain. The block number and timestamp checks always apply. `options.timeoutMs` (default 5000) is one deadline for the whole simulation: after it passes, no further read starts and the report fails with `RpcTransportError`. It cannot abort a request your transport has already sent, so set the transport's `timeout` (viem's default is 10 s) to at most `timeoutMs`. viem reports an HTTP error reply whose body is not JSON but is labeled `application/json` as a status-less parse failure, which the SDK reports as `InvalidSimulationResponseError`; to keep such replies an `RpcTransportError`, pass a `fetchFn` that drops `content-type` from non-2xx responses. RPC failures, timeouts and reverts are reported as typed failures. Parsing and retention diagnostics are returned in `report.warnings`; the SDK performs no logging.
 
 Use one trusted RPC backend on the configured chain for the entire simulation.
 The endpoint must accept `{ blockHash, requireCanonical: true }` on
@@ -179,8 +179,7 @@ code checks use an explicit code override when supplied and reject code-less
 EIP-7702 delegates. Metadata lookups outside
 `eth_simulateV1` still read the pinned onchain state.
 
-For example, a caller can model a contract sender through an EIP-7702 delegation
-on Monad, whose `validation: true` otherwise rejects contract senders:
+For example, a caller can model a contract sender through an EIP-7702 delegation:
 
 ```ts
 await simulate(client, {
@@ -216,6 +215,180 @@ Upgrading from v8? Read [Migrating to 9.0](#migrating-to-90). Older guides, to a
 [v4 → v5](../../docs/migrations/evm-simulation-v4-to-v5.md), [v5 → v6](../../docs/migrations/evm-simulation-v5-to-v6.md),
 [v6 → v7](../../docs/migrations/evm-simulation-v6-to-v7.md), [v7 → v8](../../docs/migrations/evm-simulation-v7-to-v8.md).
 
+### Simulating a TransactionPlan
+
+`simulateTransactionPlan(client, { plan, intent, limits?, preview?, reads?, readsBefore?, block?, blockNumber? }, options?)`
+(experimental) simulates every step of a morpho-sdk `TransactionPlan`, in order, from
+`plan.account`, and returns what it did. The plan stays as prepared. `intent` is the original
+intent the plan was prepared from: the morpho-sdk prepare function's name without `prepare`, and
+the `params` passed to it (`TransactionPlanIntent`), with `params.now` set to the time it was
+prepared. The intent is required. Before any RPC request, the plan must hold exactly the terms
+morpho-sdk's `planTransactionPlanIntent` rebuilds from the intent, or it fails as `intentMismatch`.
+The `simulate` limits are then derived from that intent with `toTransactionPlanIntentLimits(intent)`,
+never from the plan's steps. `limits` only tighten them. Checks of the plan itself (`invalidPlan`,
+such as a signature request no step uses) run before the intent match.
+
+```ts
+import { prepareVaultV2Deposit } from "@morpho-org/morpho-sdk";
+import { normalizeTransactionPlanIntent, simulateTransactionPlan } from "@morpho-org/evm-simulation";
+
+const intent = normalizeTransactionPlanIntent(
+  { type: "vaultV2Deposit", params: { chainId, account, vault, assets } }, // the user's intent
+  now, // the latest block's timestamp
+);
+const plan = await prepareVaultV2Deposit(client, intent.params);
+const preview = await simulateTransactionPlan(client, { plan, intent, preview: true }); // unsigned plan
+if (!preview.ok) throw preview.failures[0];
+if (preview.warnings.length > 0) throw new Error("Review the simulation warnings before signing.");
+console.log(preview.outcome.tokenDeltas, preview.outcome.grants);
+// ...sign with applySignatures, then run the same call with the signed plan and without
+// `preview`, and check `ok` and `warnings` again before sending.
+```
+
+- **Outcome.** `outcome` holds net token deltas per account, Blue position deltas per market and
+  account (from Morpho's events), the signer's Midnight credit, debt and collateral deltas in
+  every Midnight market the steps name, the allowances and authorizations the plan tracks (those
+  its approval and authorization steps and its signature requests grant) with their value before
+  and after, and each executed step with its logs. A grant made inside another call is not
+  tracked: the Midnight authorization of the ratifier that a maker publication through
+  MidnightBundlesV2 gives is absent from `outcome.grants`.
+- **Intent match.** The plan must have the intent's expiry and calldata origin, one operation step
+  whose signed inputs (amounts, price and LTV caps, fees, recipients, markets, vaults) equal the
+  intent's, nothing after it, before it only approvals of the token the intent pulls to its
+  spender and the Morpho authorizations it needs, and only signature requests its operation uses
+  with the same token, spender or authorized address. A Lever, Delever or Close may also approve
+  each token its leverage bundle pulls to that bundle, and authorize the bundle on Morpho before the
+  operation when it needs to, in which case exactly one revocation of the same bundle follows it.
+  A direct Midnight operation may approve each token it pulls to its spender (Midnight core, or
+  MidnightBundlesV2 for a native collateral supply and a repayment), and authorize
+  MidnightBundlesV2 on Midnight before the operation when it needs to. The first difference fails as
+  `intentMismatch` with `field` and `stepIndex`, even when the run would deliver the same amounts
+  at the simulated block (a looser `maxSharePrice`, say). Addresses compare in any casing.
+- **Intent limits.** Vault deposit, withdraw, redeem and V1-to-V2 migration intents, and Blue
+  supply, withdraw, collateral, borrow, repay and their combined intents, derive typed-input
+  limits from their amounts, referral fee (`bps`) and allocator legs, the same limits `simulate`
+  gets for the entity-built transaction; `simulate` checks the plan's approval and authorization
+  steps against the allowlist for that operation. The intent's chain and account must be the
+  plan's (`chainMismatch`, `invalidPlan`). Lever, Delever and Close intents derive the
+  `LeverageOperationLimit` of the swap bounds, Settler and fee morpho-sdk rebuilds from the
+  intent's quote and leverage snapshot, the limit `toSimulationLimits({ intent })` gives an
+  entity-built transaction; the quote is trusted as the caller's input, as on the entity path.
+  Midnight collateral supply (ERC-20, native and batch), collateral withdrawal (single and batch),
+  redeem, repay-and-withdraw-collateral, offer-cancellation and take (lend, borrow,
+  collateral-supply-and-borrow, credit withdrawal and repay-and-withdraw-collateral) intents derive the limits
+  `toSimulationLimits(action, options)` gives the operation morpho-sdk rebuilds from the intent,
+  with its receiver and market struct taken from that rebuilt action: a cancellation gets its exact
+  cancellation effect and no operation, and a `maxUint256` collateral withdrawal is quoted at the
+  intent's position snapshot balance. A BlueFallbackRolling `setConfig` intent gets its exact
+  `midnightBlueFallbackRollingSetConfig` effect and no operation; when it enables a configuration,
+  the plan may authorize BlueFallbackRolling on Midnight and on Morpho Blue before it, and each of
+  those steps gets its exact authorization effect. A roll intent of the account's own position gets
+  the `midnightBlueFallbackRollingRoll` operation `toMidnightRollSimulationLimits(action, { owner })`
+  gives its rebuilt action; a roll of another borrower's position has no limit form and fails as
+  `unsupportedLimits`. The unfunded maker publications (lend, borrow, repay and
+  withdraw offers, on either ratifier) get the exact `midnightPublication` effect, and their
+  compressed payload must decode to the `(offer, ratifierData)` items of the intent's offer tree.
+  A collateral-funded borrow publication gets the `midnightSupplyCollateralMakeBorrow` operation
+  `toSimulationLimits(action, { owner, market })` gives its rebuilt action, with the same payload
+  check: the plan's supplies must equal the intent's exactly, while the simulated collateral credit
+  per index and the per-token pulls are checked against those quotes within the slippage tolerance.
+  A Blue refinance gets the `blueRefinance` operation of its rebuilt action, quoted from the
+  intent's snapshots as an entity caller quotes it: every source borrow share burned, and the
+  destination borrow shares capped at the source debt projected to the plan's expiry (two hours
+  past the snapshots when the expiry is more than 365 days out, so simulate such a plan soon after
+  preparing it) plus the referral fee and allocator penalties, converted up at the destination's
+  snapshot share price. The cap is a snapshot estimate: activity on the destination market can move
+  its share price, so a refinance failing on `sharesMinted` needs fresh snapshots and a new plan.
+  The collateral it moves is not checked, as on the entity path. A
+  BlueBuyCallback withdrawal gets the `blueWithdraw` operation on the callback's position, burning
+  every snapshot share and paying the owner the snapshot assets. Both quotes are checked within the
+  default slippage tolerance; pass an additive `tokenDeltas` bound for an exact minimum payout.
+  A Vault V1 or V2 in-kind exit gets its operation's limits with the share allowance as the burn
+  cap, the vault's idle assets as the wallet payout, and a floor on the Blue supply shares
+  delivered per market: each market's position at the snapshot, less what earlier positions may
+  grow to by the expiry, converted down at the market's expiry share price. Other activity on the
+  vault (deposits raising its idle balance, other exits) can move the split between the wallet and
+  the markets, which fails the run closed; prepare a fresh plan then. The cap and floors are
+  checked within the default slippage tolerance, as for the Blue quotes.
+  A Vault V2 force withdrawal gets its operation's limits, whose burn cap comes from the signed
+  share-price floor, with `previewVaultV2ForceWithdraw`'s net assets for the exit as the payout.
+  The Blue-funded Midnight lend publication gets its operation's limits with the exact parked
+  amount as `assetsPaid` and, as `sharesMinted`, the Blue supply shares the parked amount converts
+  to (rounded down) in the market read and accrued at the block the run is pinned to, the same
+  floor its prepare function checks; `simulateTransactionPlan` reads that market, so
+  `toTransactionPlanIntentLimits` fails it as `unsupportedLimits`. The floor is checked within the
+  default slippage tolerance, as for the Blue quotes.
+  A Vault V2 force redeem, whose intent carries no vault snapshot to quote its penalty burns,
+  fails as `unsupportedLimits` until its derivation lands; simulate its built transactions with
+  `simulate` and limits of your own. Pass `reallocations` and a Lever's `reallocationOptions.reallocatableVaults` as arrays (`normalizeTransactionPlanIntent` copies other iterables into arrays), so the intent can be read
+  again after preparing the plan. Limits are checked against whole-bundle balances, so a
+  typed-input operation that shares a wallet measurement with any other operation (two deposits of
+  one token, say) fails `simulate`'s request validation.
+- **Additive limits.** `limits` (`TransactionPlanConstraints`) only add bounds: `tokenDeltas`
+  bounds the account's net change of a token (`{ token, min?, max? }`, `ethAddress` for native ETH,
+  negative is a payment), and `bluePosition` its supply-share, borrow-share or collateral change in a Blue
+  intent's market. They are checked against the outcome of a run that passed `simulate`'s checks;
+  a broken bound fails as `constraintViolated` with the outcome kept. `"none"`, `simulate`'s own
+  limits, unknown keys, a token bounded twice and a Blue bound for another intent fail
+  as `SimulationValidationError`.
+
+  ```ts
+  const report = await simulateTransactionPlan(client, {
+    plan,
+    intent,
+    limits: { tokenDeltas: [{ token: asset, min: -assets }] }, // pay at most `assets`
+  });
+  ```
+
+- **Safety** comes from the intent match and `simulate`'s own checks on the intent's limits: reverts, operation
+  limits, the approval and authorization allowlist, sender outflows and bundler retention. An
+  undeclared sender outflow is a warning on an `ok` report, so refuse to sign while `warnings` is
+  not empty. A run whose logs or transfer evidence are incomplete fails as
+  `InvalidSimulationResponseError`, or as `ApprovalCheckUnavailableError` when `simulate`'s
+  approval check cannot read a step's logs.
+- **Signature requests** are passed to `simulate` as authorizations: a permit as `erc2612Permit`,
+  a Morpho authorization as `blueAuthorizationSignature`. A final run uses `mode: "final"`, which
+  requires each signed request to be used by the steps.
+- **Preview.** `preview: true` builds every step without its signature references and runs
+  `simulate` with `mode: "preview"`, which prepares each request as a simulated approval or
+  `setAuthorization` call from the signer before the steps, checks those grants against the
+  approval allowlist, and lists them in `result.verification.authorizations`. Grant reads run
+  after the preparations, so a request's grant reports the prepared value as its `before`.
+  Preparations run before every step, so a step that relies on a grant only a later step's
+  signature opens can pass in preview and revert once signed. Preview does not validate a future
+  signature; simulate the signed plan before sending.
+- **Reads.** `reads` and `readsBefore` (at most 64 each, `{ to, data }` only, no `value` or
+  `from`) are view calls for review screens, such as a Morpho `position` or `market`. `reads` run
+  after the last step at the simulated state; `readsBefore` run before the first step, after the
+  plan's grant reads and, in preview, after `simulate`'s preparations. Each list runs as one
+  Multicall3 `aggregate3` call with `allowFailure`, so `msg.sender` is Multicall3, and a reverting
+  read reports `success: false` with its revert data instead of failing the run. The report returns
+  `reads` and `readsBefore` as `{ success, returnData }[]` in input order, on `ok` reports and on
+  failed reports that reached them. View calls take no part in limits, the outcome or the approval
+  allowlist. A call that writes state is not prevented: a `readsBefore` call is seen by the steps,
+  and a `reads` call runs before `simulate`'s after-bundle balance, position and retention reads,
+  so either can change what the limits measure. Pass only trusted view calls.
+
+  ```ts
+  const position = { to: morpho, data: encodeFunctionData({ abi: blueAbi, functionName: "position", args: [marketId, account] }) };
+  const report = await simulateTransactionPlan(client, { plan, intent, reads: [position], readsBefore: [position] });
+  if (report.ok && report.reads?.[0]?.success) {
+    const [, borrowShares, collateral] = decodeFunctionResult({ abi: blueAbi, functionName: "position", data: report.reads[0].returnData });
+  }
+  ```
+
+- **Rejections before any RPC request** are `TransactionPlanSimulationError`: `invalidPlan` (also
+  for a step referencing a request the plan does not hold, or an intent for another account),
+  `chainMismatch` (also for an intent on another chain), `intentMismatch` (a plan that differs
+  from its intent), `unsupportedLimits` (an intent without a derivation yet) and, outside preview,
+  `pendingSignatures`; malformed `reads`, `readsBefore` or `limits`, a malformed intent or one
+  without `params.now`, and a call without `intent` are `SimulationValidationError`.
+- **Expiry** is checked against the simulated block. A plan whose `expiresAt` is before that
+  block's timestamp fails as `expired`, unless one of its steps enforces a deadline equal to
+  `expiresAt` onchain first, in which case it reverts and fails as `SimulationRevertedError`.
+  Only some steps carry an onchain deadline (a direct Midnight collateral supply has none), so
+  `expiresAt` alone does not stop a signed plan from being included late.
+
 ### API surface
 
 For deprecated, ignored logging callbacks and the new signing gate, see the
@@ -224,6 +397,7 @@ For deprecated, ignored logging callbacks and the new signing gate, see the
 All symbols below are re-exported from the package root.
 
 - `simulate(client, params, options?)` — run a bundle through the simulation pipeline.
+- `simulateTransactionPlan(client, params, options?)` (experimental) — simulate a morpho-sdk `TransactionPlan` and decode its outcome; see [Simulating a TransactionPlan](#simulating-a-transactionplan). `toTransactionPlanIntentLimits(intent)` (experimental) compiles the terms and limits it checks from the intent (`TransactionPlanIntent`, `TransactionPlanIntentParams`, `IntentSimulationLimits`), and `normalizeTransactionPlanIntent(intent, now)` fixes the intent's `now` before preparing and returns it as a `NormalizedTransactionPlanIntent`, with any iterable `reallocations` as an array. Types: `TransactionPlanConstraints`, `TransactionPlanBound`, `TransactionPlanSimulationParams`, `TransactionPlanSimulationReport`, `TransactionPlanOutcome`, `BluePositionDelta`, `MidnightPositionDelta`, `TransactionPlanGrant`, `TransactionPlanCall`, `TransactionPlanReadCall`, `TransactionPlanReadResult`; error `TransactionPlanSimulationError` (`TransactionPlanSimulationReason`).
 - Client, option and diagnostic types: `SimulationClient`, `SimulationOptions`, `SimulationWarning`, `SimulationReportVerification`; deprecated `SimulationLogger` remains exported.
 - Input types: `SimulateParams` (`mode`, `SimulationAuthorization` requests, `SimulationLimits`), `SimulationMode`, `SimulationTransaction`, `Assertion`, `LogAssertion`, `AssertionBounds`, `StateBlock` (the optional `SimulateParams.block`: `{ number, hash, timestamp }`), `SimulationStateOverrides` (the optional `SimulateParams.stateOverrides` account map), and `SimulationAccountOverride` (per-account `code`, `balance`, `nonce`, `state` and `stateDiff`).
 - Assertion helpers: `erc20BalanceAssertion` (token balance), `nativeBalanceAssertion` (native balance), and `maxDepositAssertion` (vault deposit cap); all use inclusive `min`/`max` bounds.
@@ -231,6 +405,7 @@ All symbols below are re-exported from the package root.
 - Authorizations and limits: `SimulationAuthorization` and its members (`Erc20ApprovalAuthorization`, `Erc2612PermitAuthorization`, `Permit2TransferAuthorization`, `BlueAuthorization`, `BlueAuthorizationSignature`, `MidnightAuthorizationSignature`) with their EIP-712 payloads (`Eip712Domain`, `Eip712Field`, `Erc2612PermitTypedData`, `Permit2TransferTypedData`, `BlueAuthorizationTypedData`); `SimulationLimits`, `ApprovalLimit`, `OperationLimit`, and the shared `SlippageLimits`, `CheckedSlippageLimits` (the checked result carrying the applied `slippageTolerance`), `CheckedOperationLimit` and `CheckedSimulationLimits` (the type of `verification.limits` on a checked run), `SlippageQuote`, `SharePriceLimit`, `InKindPositionQuote`, `ForceExitDeallocationQuote`, `BluePositionBounds`, `MidnightPositionBounds`, `MidnightDebtPositionBounds`, `MidnightMarketStruct`, and `MidnightCollateralAmount`.
 - `toSimulationLimits(action, { owner, onBehalf?, receiver?, slippageTolerance?, market?, expected? })` — build the `SimulationLimits` of a morpho-sdk action transaction (`tx.action`), deriving quote sides the encoded args fix and merging the caller's `expected` quote over them.
 - `toMidnightRollSimulationLimits(action, { owner })` — build the `SimulationInputLimits` of a morpho-sdk `midnightBlueFallbackRollingRoll` transaction (see [Midnight BlueFallbackRolling](#midnight-bluefallbackrolling)).
+- `toSimulationLimits({ intent })` — build the `SimulationInputLimits` of a transaction from the caller's `TransactionPlanIntent` instead of its action: the one operation limit `simulateTransactionPlan` derives for that intent. A Lever, Delever or Close intent gives the `LeverageOperationLimit` of the swap bounds, Settler and fee morpho-sdk rebuilds from the intent's quote and leverage snapshot; a direct Midnight intent gives the limits of its rebuilt action, an offer cancellation or a BlueFallbackRolling `setConfig` its exact effect, and a self-roll its roll limit; intents without a derivation throw `TransactionPlanSimulationError` (`unsupportedLimits`).
   `market` is forwarded for `midnightSupplyCollateral`, `midnightTakeLend`,
   `midnightTakeBorrow`, and `midnightSupplyCollateralTakeBorrow`; it is also
   forwarded for `midnightCancelAndMake` with collateral supplies and no
@@ -429,13 +604,14 @@ caller transaction, after SDK requirements. Out-of-range indices are rejected.
 Successful reports include the frozen checked effects in `verification.limits.effects`,
 with every `txIdx` resolved to its caller transaction index.
 
-| Effect `type`                          | Required fields                                                        | Evidence required in the bound transaction                                                                                                        |
-| -------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `erc20Approval`                        | `token`, `owner`, `spender`, `amount`                                  | Exact `Approval` from `token`, including amount `0n`                                                                                              |
-| `blueAuthorization`                    | `authorizer`, `authorized`, `isAuthorized`                             | Exact `SetAuthorization` from registered Blue, including revocation                                                                               |
-| `midnightAuthorization`                | `onBehalf`, `authorized`, `isAuthorized`                               | Exact `SetIsAuthorized` from registered Midnight, including revocation                                                                            |
-| `midnightCancelOffers`                 | `onBehalf`, non-empty unique bytes32 `groups`                          | Matching `SetConsumed` from registered Midnight with `maxUint128` for every group                                                                 |
-| `midnightBlueFallbackRollingSetConfig` | `user`, bytes32 `midnightMarket` and `blueMarket`, `config`, `enabled` | Matching `SetConfig` from the registered BlueFallbackRolling: the last event for that configuration must carry `enabled` and the sender as caller |
+| Effect `type`                          | Required fields                                                                   | Evidence required in the bound transaction                                                                                                                                                                                                                                                                                                                        |
+| -------------------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `erc20Approval`                        | `token`, `owner`, `spender`, `amount`                                             | Exact `Approval` from `token`, including amount `0n`                                                                                                                                                                                                                                                                                                              |
+| `blueAuthorization`                    | `authorizer`, `authorized`, `isAuthorized`                                        | Exact `SetAuthorization` from registered Blue, including revocation                                                                                                                                                                                                                                                                                               |
+| `midnightAuthorization`                | `onBehalf`, `authorized`, `isAuthorized`                                          | Exact `SetIsAuthorized` from registered Midnight, including revocation                                                                                                                                                                                                                                                                                            |
+| `midnightCancelOffers`                 | `onBehalf`, non-empty unique bytes32 `groups`                                     | Matching `SetConsumed` from registered Midnight with `maxUint128` for every group                                                                                                                                                                                                                                                                                 |
+| `midnightBlueFallbackRollingSetConfig` | `user`, bytes32 `midnightMarket` and `blueMarket`, `config`, `enabled`            | Matching `SetConfig` from the registered BlueFallbackRolling: the last event for that configuration must carry `enabled` and the sender as caller                                                                                                                                                                                                                 |
+| `midnightPublication`                  | `onBehalf`, `ratifier`, non-zero bytes32 `root`, unique bytes32 `cancelledGroups` | `SetIsRootRatified(maker, root, true)` from that registered PriceRatifierV1 or RateRatifierV1, and `SetConsumed` with `maxUint128` for every cancelled group; the transaction must be one unfunded `midnightBundlesV2CancelAndMake` to registered MidnightBundlesV2 for that ratifier, root and cancelled groups, and may authorize only the ratifier on Midnight |
 
 The last event for each permission pair or cancellation group in the bound
 transaction must match; an earlier matching event cannot mask a later change.
@@ -1527,8 +1703,9 @@ what to compute. Supported Midnight actions are `midnightSupplyCollateral`,
 `blueSupply`, or a `blueSupply` and no collateral supplies (which emits
 `midnightSupplyBlueMakeLend`). `erc20Approval`, `blueAuthorization`,
 `midnightAuthorization`, `midnightCancelOffers` and
-`midnightBlueFallbackRollingSetConfig` derive exact control `effects`
-instead of operations. `midnightBlueFallbackRollingRoll` throws
+`midnightBlueFallbackRollingSetConfig` derive exact control `effects`, and an unfunded
+`midnightCancelAndMake` that publishes a root (`midnightPublication`) derives one too; the payload
+is calldata only and is not checked. `midnightBlueFallbackRollingRoll` throws
 `UnsupportedLimitActionError` with `use: "toMidnightRollSimulationLimits"`: build its
 input-form limits with that function instead (see [Midnight BlueFallbackRolling](#midnight-bluefallbackrolling)).
 Other action types without a supported operation or effect
@@ -1733,6 +1910,12 @@ const limits: SimulationInputLimits = {
   ],
 };
 ```
+
+The same limit can be derived from the caller's intent rather than written by
+hand: `toSimulationLimits({ intent: { type: "blueLever", params } })`, with the
+params passed to `prepareBlueLever` (or `blueDelever` / `blueClose`) and
+`params.now` set, rebuilds the action with morpho-sdk and returns its
+`LeverageOperationLimit`, bound to `params.account`.
 
 Set the simulated direct bundle call's `from` to the immediate caller. For a
 Safe or ERC-4337 wallet, this is the smart account, not its owner, a bundler, or

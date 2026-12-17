@@ -5,20 +5,21 @@ import {
   Eip5267Domain,
   Token,
 } from '@morpho-org/blue-sdk';
-import { Time } from '@morpho-org/morpho-ts';
+import { getChainAddress, Time } from '@morpho-org/morpho-ts';
 import { type Address, type Client, isAddressEqual } from 'viem';
 
+import type { PlanResolution } from '../resolution.js';
 import type { Action, SignatureRequest, TransactionPlan } from '../types.js';
 
 import { normalizeBundlesCommonParams } from '../../actions/bundles/common.js';
 import { vaultV1MigrateToV2 } from '../../actions/vaultV1/migrateToV2.js';
-import { computeVaultV1MigrateToV2Quote } from '../../entities/vaultV1/migrateToV2Quote.js';
 import {
   validateReferenceTime,
   validateSlippageTolerance,
   validateUint256Field,
   validateVaultDepositDeadline,
 } from '../../helpers/validate.js';
+import { computeVaultV1MigrateToV2Quote } from '../../helpers/vaultV1MigrateToV2Quote.js';
 import {
   AmountAndSharesExclusiveError,
   NonPositiveInputError,
@@ -105,6 +106,73 @@ export type VaultV1MigrateToV2PlanParams = Omit<IntentParams, 'deployless'> &
   };
 
 /**
+ * @internal The pure part of a Vault V1 to V2 migration plan: its intent, migration action and
+ * source-share pull. Shared by `prepareVaultV1MigrateToV2` and `planTransactionPlanIntent`.
+ */
+export function resolveVaultV1MigrateToV2Plan(
+  params: VaultV1MigrateToV2PlanParams,
+  now: bigint,
+): PlanResolution<'vaultV1MigrateToV2'> {
+  const { sourceVault, targetVault, chainId, account } = params;
+  // Reject a non-bigint clock before deriving the default expiry.
+  validateReferenceTime(now);
+  const intent = resolveIntent(params, now);
+  // Report the plan's public expiry field before computing the shared quote.
+  validateVaultDepositDeadline(intent.deadline, { now, field: 'expiresAt' });
+  const slippageTolerance = params.slippageTolerance ?? DEFAULT_SLIPPAGE_TOLERANCE;
+  validateSlippageTolerance(slippageTolerance);
+  if (!isAddressEqual(sourceVault.asset, targetVault.asset)) {
+    throw new VaultAssetMismatchError(sourceVault.asset, targetVault.asset);
+  }
+  if (isAddressEqual(sourceVault.address, targetVault.address)) {
+    throw new SameVaultMigrationError(sourceVault.address);
+  }
+  const { assets, shares } = params;
+  if ((assets == null) === (shares == null)) {
+    throw new AmountAndSharesExclusiveError();
+  }
+  const selectedAmount = assets ?? shares ?? 0n;
+  if (selectedAmount <= 0n) {
+    throw new NonPositiveInputError(assets == null ? 'shares' : 'assets', selectedAmount);
+  }
+  // Reject ABI overflow before any RPC request.
+  validateUint256Field(assets == null ? 'shares' : 'assets', selectedAmount);
+  const common = normalizeBundlesCommonParams(intent);
+  const { maxSharePriceVaultV2, requiredShareAllowance } = computeVaultV1MigrateToV2Quote({
+    sourceVault,
+    targetVault,
+    ...(assets == null ? { shares: shares ?? 0n } : { assets }),
+    referralFeePct: common.referralFeePct,
+    deadline: intent.deadline,
+    slippageTolerance,
+    now,
+  });
+  return {
+    intent,
+    action: {
+      type: 'vaultV1MigrateToV2',
+      inputs: {
+        chainId,
+        account,
+        vault: sourceVault.address,
+        sourceVault: sourceVault.address,
+        targetVault: targetVault.address,
+        asset: sourceVault.asset,
+        ...(assets == null ? { shares: shares ?? 0n } : { assets }),
+        maxSharePrice: maxSharePriceVaultV2,
+        requiredShareAllowance,
+        ...common,
+      },
+    },
+    tokenPull: {
+      token: sourceVault.address,
+      spender: getChainAddress(chainId, 'bundles.vaultBundlesV1'),
+      amount: requiredShareAllowance,
+    },
+  };
+}
+
+/**
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
  * Prepares a migration with fixed destination price and source share allowance quotes.
  * @param client - Viem client for the intended chain, used for code, allowance and nonce reads.
@@ -165,41 +233,10 @@ export async function prepareVaultV1MigrateToV2(
   client: Client,
   params: VaultV1MigrateToV2PlanParams,
 ): Promise<TransactionPlan> {
-  const { sourceVault, targetVault, chainId, account } = params;
+  const { sourceVault, chainId, account } = params;
   const now = params.now ?? Time.timestamp();
-  // Reject a non-bigint clock before deriving the default expiry.
-  validateReferenceTime(now);
-  const intent = resolveIntent(params, now);
-  // Report the plan's public expiry field before computing the shared quote.
-  validateVaultDepositDeadline(intent.deadline, { now, field: 'expiresAt' });
-  const slippageTolerance = params.slippageTolerance ?? DEFAULT_SLIPPAGE_TOLERANCE;
-  validateSlippageTolerance(slippageTolerance);
-  if (!isAddressEqual(sourceVault.asset, targetVault.asset)) {
-    throw new VaultAssetMismatchError(sourceVault.asset, targetVault.asset);
-  }
-  if (isAddressEqual(sourceVault.address, targetVault.address)) {
-    throw new SameVaultMigrationError(sourceVault.address);
-  }
-  const { assets, shares } = params;
-  if ((assets == null) === (shares == null)) {
-    throw new AmountAndSharesExclusiveError();
-  }
-  const selectedAmount = assets ?? shares ?? 0n;
-  if (selectedAmount <= 0n) {
-    throw new NonPositiveInputError(assets == null ? 'shares' : 'assets', selectedAmount);
-  }
-  // Reject ABI overflow before any RPC request.
-  validateUint256Field(assets == null ? 'shares' : 'assets', selectedAmount);
-  const common = normalizeBundlesCommonParams(intent);
-  const { maxSharePriceVaultV2, requiredShareAllowance } = computeVaultV1MigrateToV2Quote({
-    sourceVault,
-    targetVault,
-    ...(assets == null ? { shares: shares ?? 0n } : { assets }),
-    referralFeePct: common.referralFeePct,
-    deadline: intent.deadline,
-    slippageTolerance,
-    now,
-  });
+  const { intent, action } = resolveVaultV1MigrateToV2Plan(params, now);
+  const { requiredShareAllowance } = action.inputs;
   const domain = sourceVault.eip5267Domain;
   const { approvals, signatureRequests, tokenPermitRequestId } =
     await getVaultShareSpendingRequirements(client, {
@@ -231,19 +268,7 @@ export async function prepareVaultV1MigrateToV2(
           id: 'vaultV1MigrateToV2',
           label: 'Migrate to Vault V2',
           action: {
-            type: 'vaultV1MigrateToV2',
-            inputs: {
-              chainId,
-              account,
-              vault: sourceVault.address,
-              sourceVault: sourceVault.address,
-              targetVault: targetVault.address,
-              asset: sourceVault.asset,
-              ...(assets == null ? { shares: shares ?? 0n } : { assets }),
-              maxSharePrice: maxSharePriceVaultV2,
-              requiredShareAllowance,
-              ...common,
-            },
+            ...action,
             signatureRequestIds:
               signatureRequests.length > 0 ? { tokenPermit: tokenPermitRequestId } : {},
           },

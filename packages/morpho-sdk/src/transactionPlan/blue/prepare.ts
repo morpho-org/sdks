@@ -6,6 +6,8 @@ import { getChainAddress, isHexEqual, Time } from '@morpho-org/morpho-ts';
 import { isAddressEqual } from 'viem';
 import { readContract } from 'viem/actions';
 
+import type { Intent } from '../intent.js';
+import type { PlanResolution } from '../resolution.js';
 import type { SignatureRequest, Step } from '../types.js';
 
 import { validateClientChainId } from '../../actions/requirements/validateClientChainId.js';
@@ -129,6 +131,39 @@ function validateSnapshots(params: BluePrepareParams): void {
 }
 
 /**
+ * @internal Validates supplied snapshots, then resolves the shared intent. Pure: no client,
+ * no clock and no RPC read, so every snapshot and intent error precedes chain reads.
+ */
+export function resolveBlueIntent(params: BluePrepareParams, now: bigint): Intent {
+  // Reject mismatched snapshots before deriving operation inputs or reading chain state.
+  validateSnapshots(params);
+  return resolveIntent(params, now);
+}
+
+/**
+ * @internal Maps an operation's token pull and authorization need to the BlueBundlesV1
+ * spender and operator that a plan resolution names.
+ */
+export function getBluePermissions(
+  chainId: number,
+  {
+    tokenPull,
+    needsAuthorization,
+  }: {
+    readonly tokenPull?: { readonly token: Address; readonly amount: bigint };
+    readonly needsAuthorization?: boolean;
+  },
+): Pick<PlanResolution, 'tokenPull' | 'authorization'> {
+  const bundler = getChainAddress(chainId, 'bundles.blueBundlesV1');
+  return {
+    ...(tokenPull !== undefined && {
+      tokenPull: { token: tokenPull.token, spender: bundler, amount: tokenPull.amount },
+    }),
+    ...(needsAuthorization === true && { authorization: { authorized: bundler } }),
+  };
+}
+
+/**
  * @internal Validates supplied snapshots and the registered Blue targets, then resolves only
  * the prerequisites requested by the operation. The callback derives funding from the
  * validated inputs before any RPC read.
@@ -143,12 +178,43 @@ export async function prepareBlue(
     readonly needsAuthorization?: boolean;
   },
 ) {
-  // Reject mismatched snapshots before deriving operation inputs or reading chain state.
-  validateSnapshots(params);
   const now = params.now ?? Time.timestamp();
-  const intent = resolveIntent(params, now);
-  const { id, tokenPull, needsAuthorization } = resolve(intent);
+  const intent = resolveBlueIntent(params, now);
+  const { id, ...permissions } = resolve(intent);
   const { chainId, account } = params;
+  return prepareBlueRequirements(
+    { client, chainId, account, now, id },
+    { intent, ...getBluePermissions(chainId, permissions) },
+  );
+}
+
+/**
+ * @internal Reads the registered Blue targets, the token allowance and the Morpho
+ * authorization a resolved operation needs, and returns their steps and signature requests.
+ * An operation that receives a morphoAuthorizationRequestId must reference it
+ * in its action and encode the signed authorization in the BlueBundlesV1 call.
+ */
+export async function prepareBlueRequirements(
+  {
+    client,
+    chainId,
+    account,
+    now,
+    id,
+  }: {
+    readonly client: Client;
+    readonly chainId: number;
+    readonly account: Address;
+    readonly now: bigint;
+    readonly id: string;
+  },
+  {
+    intent,
+    tokenPull,
+    authorization,
+  }: Pick<PlanResolution, 'intent' | 'tokenPull' | 'authorization'>,
+) {
+  const needsAuthorization = authorization !== undefined;
   const { deadline, supportSignature, deployless } = intent;
   const spender = getChainAddress(chainId, 'bundles.blueBundlesV1');
   const morpho = getChainAddress(chainId, 'blue');
@@ -163,7 +229,8 @@ export async function prepareBlue(
   if (tokenPull !== undefined) {
     await validateClientChainId(client, chainId);
     const { approvals, permit } = await getTokenRequirements(client, {
-      ...tokenPull,
+      token: tokenPull.token,
+      amount: tokenPull.amount,
       spender,
       owner: account,
       chainId,

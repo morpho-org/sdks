@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 
 import { isPathInside } from '../paths.ts';
 import { getErrorMessage } from './helpers.ts';
+import { findVersionHeading } from './pack.ts';
 
 const DEFAULT_PACKAGES_DIR = 'packages';
 const PACKAGE_TAG_SEPARATORS = ['-v', '@'];
@@ -15,6 +16,8 @@ const VERSION_HEADING_RE =
 /** A package being released: manifest name, published version, and changelog path. */
 export interface ReleasePackage {
   readonly changelogPath: string;
+  /** Directory of a Go module package, such as `packages/calldata-verifier-go`, tagged `<dir>/v<version>`. */
+  readonly goModuleDir?: string;
   readonly name: string;
   readonly version: string;
 }
@@ -54,6 +57,9 @@ export function readReleasePackages(options: ReadReleasePackagesOptions = {}): R
       name: packageJson.name,
       version: packageJson.version,
       changelogPath,
+      ...(existsSync(resolve(packagesRoot, entry.name, 'go.mod')) && {
+        goModuleDir: `${DEFAULT_PACKAGES_DIR}/${entry.name}`,
+      }),
     });
   }
 
@@ -71,6 +77,12 @@ export function matchReleaseTag(options: {
       if (options.tag === getPackageTag({ releasePackage, separator })) {
         matches.push(releasePackage);
       }
+    }
+    if (
+      releasePackage.goModuleDir !== undefined &&
+      options.tag === `${releasePackage.goModuleDir}/v${releasePackage.version}`
+    ) {
+      matches.push(releasePackage);
     }
   }
 
@@ -90,8 +102,7 @@ export function extractVersionSection(options: {
   changelog: string;
   version: string;
 }): string | undefined {
-  const heading = new RegExp(`^##\\s+${escapeRegExp(options.version)}(?:\\s|$).*`, 'm');
-  const match = heading.exec(options.changelog);
+  const match = findVersionHeading(options.changelog, options.version);
   if (match == null) return undefined;
 
   const sectionStart = match.index;
@@ -156,10 +167,6 @@ function findNextVersionHeading(options: {
 }): RegExpExecArray | undefined {
   VERSION_HEADING_RE.lastIndex = options.start;
   return VERSION_HEADING_RE.exec(options.changelog) ?? undefined;
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 if (process.argv[1] != null && import.meta.url === pathToFileURL(process.argv[1]).href) {

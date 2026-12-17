@@ -1283,6 +1283,19 @@ export type SimulationEffect = {
     }
   | {
       /**
+       * A MidnightBundlesV2 maker publication with no funding: `ratifier` (the chain's
+       * PriceRatifierV1 or RateRatifierV1) ratifies `root` for `onBehalf`, which the bundle
+       * authorizes the ratifier for, and every `cancelledGroups` entry is consumed to `maxUint128`.
+       * The offer payload is calldata only, so it is not checked here.
+       */
+      readonly type: 'midnightPublication';
+      readonly onBehalf: Address;
+      readonly ratifier: Address;
+      readonly root: Hex;
+      readonly cancelledGroups: readonly Hex[];
+    }
+  | {
+      /**
        * `BlueFallbackRolling.setConfig` on the chain's registered contract: the transaction's last `SetConfig`
        * event for this user, market pair and configuration must carry `enabled` and name the transaction sender as
        * caller, so `isConfig(user, configId)` equals `enabled` after it.

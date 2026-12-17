@@ -41,7 +41,10 @@ import {
 } from '../error.js';
 import { buildTransactions } from '../plan.js';
 import { parseTransactionPlan, serializeTransactionPlan } from '../serde.js';
-import { prepareBlueWithdrawBuyCallback } from './withdrawBuyCallback.js';
+import {
+  prepareBlueWithdrawBuyCallback,
+  resolveBlueWithdrawBuyCallbackPlan,
+} from './withdrawBuyCallback.js';
 
 const account: Address = '0x00000000000000000000000000000000000000A1';
 const otherAddress: Address = '0x00000000000000000000000000000000000000A2';
@@ -520,3 +523,27 @@ test.each([
     );
   },
 );
+
+test('behavior: the pure resolution rebuilds the prepared action and quotes every share and the snapshot payout', async () => {
+  const position = positionOf();
+  const params = paramsOf(position);
+  const plan = await prepareBlueWithdrawBuyCallback(callbackClient().client, params);
+  const resolution = resolveBlueWithdrawBuyCallbackPlan(params, params.now);
+  expect(resolution.action).toEqual(plan.steps[0]?.action);
+  expect(resolution.intent.expiresAt).toBe(plan.expiresAt);
+  expect(resolution.quote).toEqual({
+    sharesBurned: position.supplyShares,
+    assetsReceived: position.supplyAssets,
+  });
+  expect(resolution).not.toHaveProperty('authorization');
+  expect(resolution).not.toHaveProperty('tokenPull');
+});
+
+test('error: the pure resolution rejects a position of another account without a client', () => {
+  expect(() =>
+    resolveBlueWithdrawBuyCallbackPlan(
+      paramsOf(positionOf({ user: otherAddress })),
+      1_700_000_000n,
+    ),
+  ).toThrow(AccrualPositionUserMismatchError);
+});

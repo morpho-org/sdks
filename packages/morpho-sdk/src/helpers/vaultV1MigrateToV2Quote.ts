@@ -1,13 +1,10 @@
 import { type AccrualVault, type AccrualVaultV2, MathLib } from '@morpho-org/blue-sdk';
 
-import { getBundlesReferralFeeAssets } from '../../actions/bundles/common.js';
-import { isMidnightLiquidityAdapter } from '../../helpers/midnightLiquidityAdapter.js';
-import {
-  computeVaultMaxShareAllowance,
-  computeVaultMaxSharePrice,
-} from '../../helpers/slippage.js';
-import { validateVaultDepositDeadline } from '../../helpers/validate.js';
-import { InputExceedsMaxError, type VaultV1MigrateToV2AmountArgs } from '../../types/index.js';
+import { getBundlesReferralFeeAssets } from '../actions/bundles/common.js';
+import { InputExceedsMaxError, type VaultV1MigrateToV2AmountArgs } from '../types/index.js';
+import { isMidnightLiquidityAdapter } from './midnightLiquidityAdapter.js';
+import { computeVaultMaxShareAllowance, computeVaultMaxSharePrice } from './slippage.js';
+import { validateVaultDepositDeadline } from './validate.js';
 
 /**
  * @internal Quotes a migration from validated snapshots and intent without reading chain state.

@@ -3,6 +3,7 @@ import type { Address, Client } from 'viem';
 
 import { deepFreeze, getChainAddress, Time } from '@morpho-org/morpho-ts';
 
+import type { MidnightPlanPermissions, PlanResolution } from '../resolution.js';
 import type { Action, TransactionPlan } from '../types.js';
 
 import {
@@ -152,10 +153,45 @@ export async function prepareMidnightWithdrawCollateral(
   client: Client,
   params: MidnightWithdrawCollateralPlanParams,
 ): Promise<TransactionPlan> {
+  const { account, chainId } = params;
+  const { intent, action } = resolveMidnightWithdrawCollateralPlan(
+    params,
+    params.now ?? Time.timestamp(),
+  );
+  const chainCheck = createChainCheck(client, chainId);
+  await chainCheck();
+  // A code-less core would accept the withdrawal as a silent no-op.
+  await assertRegistryTargetsHaveCode(
+    client,
+    chainId,
+    [{ role: 'midnight', address: getChainAddress(chainId, 'midnight') }],
+    chainCheck,
+  );
+  return deepFreeze({
+    version: 2,
+    chainId,
+    account,
+    expiresAt: intent.expiresAt,
+    ...(intent.calldataOrigin && { calldataOrigin: intent.calldataOrigin }),
+    steps: [{ id: actionId, label: 'Withdraw Midnight collateral', action }],
+    signatureRequests: [],
+  });
+}
+
+/**
+ * @internal The pure part of {@link prepareMidnightWithdrawCollateral}: the intent and the
+ * withdrawal step's action, with no RPC read and no clock. It needs no permission.
+ * @param params - The params passed to `prepareMidnightWithdrawCollateral`.
+ * @param now - The reference time in Unix seconds.
+ * @returns The plan resolution of the withdrawal.
+ */
+export function resolveMidnightWithdrawCollateralPlan(
+  params: MidnightWithdrawCollateralPlanParams,
+  now: bigint,
+): PlanResolution<'midnightWithdrawCollateral'> & { readonly midnight: MidnightPlanPermissions } {
   const { account, chainId, marketData, positionData } = params;
-  const now = params.now ?? Time.timestamp();
   validateReferenceTime(now);
-  const { expiresAt, calldataOrigin } = resolveIntent(
+  const intent = resolveIntent(
     {
       account,
       chainId,
@@ -193,40 +229,21 @@ export async function prepareMidnightWithdrawCollateral(
     debt: positionData.debt,
     withdrawAmount,
   });
-  const chainCheck = createChainCheck(client, chainId);
-  await chainCheck();
-  // A code-less core would accept the withdrawal as a silent no-op.
-  await assertRegistryTargetsHaveCode(
-    client,
-    chainId,
-    [{ role: 'midnight', address: getChainAddress(chainId, 'midnight') }],
-    chainCheck,
-  );
-  return deepFreeze({
-    version: 2,
-    chainId,
-    account,
-    expiresAt,
-    ...(calldataOrigin && { calldataOrigin }),
-    steps: [
-      {
-        id: actionId,
-        label: 'Withdraw Midnight collateral',
-        action: {
-          type: actionId,
-          inputs: {
-            account,
-            chainId,
-            market: parsed.market.struct,
-            collateralIndex: parsed.collateralIndex,
-            assets: parsed.assets,
-            receiver: parsed.receiver,
-          },
-        },
+  return {
+    intent,
+    action: {
+      type: actionId,
+      inputs: {
+        account,
+        chainId,
+        market: parsed.market.struct,
+        collateralIndex: parsed.collateralIndex,
+        assets: parsed.assets,
+        receiver: parsed.receiver,
       },
-    ],
-    signatureRequests: [],
-  });
+    },
+    midnight: { tokenPulls: [] },
+  };
 }
 
 /** @internal Encodes the stored direct withdrawal without retaining the snapshot. */

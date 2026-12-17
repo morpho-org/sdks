@@ -30,6 +30,7 @@ import {
   midnightMarket,
   midnightTwoCollateralMarket,
 } from '../../../test/fixtures/midnight.js';
+import { expectMidnightPublicationResolution } from '../../../test/helpers/midnightPlanResolution.js';
 import { validateMidnightMakerOfferStates } from '../../entities/midnight/publication.js';
 import {
   InvalidMidnightRateRatifierV1RateError,
@@ -61,6 +62,7 @@ import {
   serializeTransactionPlan,
 } from '../../index.js';
 import { fetchMidnightMakerOfferStatesBeforeDeadline } from './publicationState.js';
+import { resolveMidnightSupplyCollateralMakeBorrowPlan } from './supplyCollateralMakeBorrow.js';
 
 vi.mock('./publicationState.js', () => ({
   fetchMidnightMakerOfferStatesBeforeDeadline: vi.fn(
@@ -462,6 +464,15 @@ describe.sequential('prepareMidnightSupplyCollateralMakeBorrow', () => {
     return handle;
   };
 
+  test('behavior: the resolver rebuilds the prepared publication, its collateral pulls and grant', async () => {
+    const handle = mockReads({ allowance: 0n, isAuthorized: false });
+    const plan = await prepareMidnightSupplyCollateralMakeBorrow(handle.client, params);
+    await expectMidnightPublicationResolution(
+      plan,
+      resolveMidnightSupplyCollateralMakeBorrowPlan(params, params.now),
+    );
+  });
+
   test('default', async () => {
     const handle = mockReads({ allowance: 99n, isAuthorized: false });
     const plan = await prepareMidnightSupplyCollateralMakeBorrow(handle.client, params);
@@ -563,6 +574,17 @@ describe.sequential('prepareMidnightSupplyCollateralMakeBorrow', () => {
     const action = plan.steps[1]?.action;
     assert(action?.type === 'midnightSupplyCollateralMakeBorrow');
     expect(action.inputs.collateral.supplies).toEqual(supplies);
+    const resolution = resolveMidnightSupplyCollateralMakeBorrowPlan(
+      { ...params, collateral: { ...params.collateral, supplies } },
+      params.now,
+    );
+    expect(resolution.midnight.tokenPulls).toEqual([
+      {
+        token: midnightAddresses.collateralToken,
+        spender: bundle,
+        amount: 100n,
+      },
+    ]);
   });
 
   test("behavior: checks each collateral token's allowance to the bundle separately", async () => {

@@ -1,19 +1,31 @@
-import type { AccrualVaultV2, InputMarketParams, MarketParams } from '@morpho-org/blue-sdk';
 import type { Address, Client } from 'viem';
 
-import { Time } from '@morpho-org/morpho-ts';
+import {
+  type AccrualVaultV2,
+  type AccrualVaultV2MorphoMarketV1AdapterV2,
+  type InputMarketParams,
+  type MarketParams,
+  MarketUtils,
+  MathLib,
+} from '@morpho-org/blue-sdk';
+import { getChainAddress, Time } from '@morpho-org/morpho-ts';
 
 import type {
   ReferenceTimestampParams,
   Transaction,
   VaultV2InKindRedeemAction,
 } from '../../types/index.js';
+import type { PlanResolution } from '../resolution.js';
 import type { Action, SignatureRequest, TransactionPlan } from '../types.js';
 
 import { vaultV2InKindRedeem } from '../../actions/vaultV2/inKindRedeem.js';
 import { getVaultV2InKindRedeemRequirements } from '../../entities/requirements/getVaultV2InKindRedeemRequirements.js';
-import { computeVaultV2InKindRedeemQuote } from '../../entities/vaultV2/inKindRedeemQuote.js';
+import {
+  type InKindHolding,
+  quoteInKindRedeemPositions,
+} from '../../helpers/inKindRedeemProceeds.js';
 import { validateChainId } from '../../helpers/validate.js';
+import { computeVaultV2InKindRedeemQuote } from '../../helpers/vaultV2InKindRedeemQuote.js';
 import { freezePlan, planHeader } from '../assemble.js';
 import { type IntentParams, resolveIntent } from '../intent.js';
 import { selectVaultPermit } from '../permit.js';
@@ -131,8 +143,94 @@ export async function prepareVaultV2InKindRedeem(
 ): Promise<TransactionPlan> {
   const { vault, chainId, account } = params;
   const now = params.now ?? Time.timestamp();
-  const intent = resolveIntent(params, now);
+  resolveIntent(params, now);
   validateChainId(client.chain?.id, chainId);
+  const { intent, action, peak, requiredShareAllowance } = resolveInKindRedeem(params, now);
+  const requirements = await getVaultV2InKindRedeemRequirements(client, {
+    vaultData: vault,
+    vault: vault.address,
+    userAddress: account,
+    chainId,
+    deadline: action.inputs.deadline,
+    requiredShareAllowance,
+    supportSignature: intent.supportSignature,
+    peak,
+    now,
+  });
+  const { approvals, signatureRequests, signatureRequestIds } = vaultRequirementSteps(
+    requirements,
+    {
+      id: 'vaultV2InKindRedeem',
+      chainId,
+      account,
+    },
+  );
+  return freezePlan(
+    {
+      ...planHeader({ chainId, account }, intent),
+      steps: [
+        ...approvals,
+        {
+          id: 'vaultV2InKindRedeem',
+          label: 'Redeem vault in kind',
+          action: { ...action, signatureRequestIds },
+        },
+      ],
+      signatureRequests,
+    },
+    { detach: true },
+  );
+}
+
+/**
+ * @internal The pure part of {@link prepareVaultV2InKindRedeem}: validates the snapshot and
+ * routing, and returns the exit action, the share allowance it pulls through VaultExitBundlesV1,
+ * and its quote: the share allowance as a cap on the shares burned, the idle assets paid to the
+ * wallet, and a floor on the Blue supply shares delivered per market (see
+ * `quoteInKindRedeemPositions`).
+ */
+export function resolveVaultV2InKindRedeemPlan(
+  params: VaultV2InKindRedeemPlanParams,
+  now: bigint,
+): PlanResolution<'vaultV2InKindRedeem'> {
+  const { vault } = params;
+  const {
+    peak: _,
+    requiredShareAllowance,
+    deadline,
+    marketIds,
+    ...resolution
+  } = resolveInKindRedeem(params, now);
+  // The quote accepts only a sole MorphoMarketV1AdapterV2, whose markets the exit consumes.
+  const adapter = vault.accrualAdapters[0] as AccrualVaultV2MorphoMarketV1AdapterV2;
+  const holdings = new Map<string, InKindHolding>(
+    adapter.markets.map((market) => [
+      market.id,
+      { market, supplyShares: adapter.supplyShares[market.id] ?? 0n },
+    ]),
+  );
+  const penalty = vault.forceDeallocatePenalties[adapter.address] ?? 0n;
+  const idleAssets = MathLib.min(vault.assetBalance, params.assets);
+  const positions = quoteInKindRedeemPositions({
+    holdings,
+    marketIds,
+    assets: MathLib.wDivDown(params.assets - idleAssets, MathLib.WAD + penalty),
+    now,
+    deadline,
+  });
+  return {
+    ...resolution,
+    quote: {
+      sharesBurned: requiredShareAllowance,
+      ...(idleAssets > 0n && { assetsReceived: idleAssets }),
+      ...(positions.length > 0 && { positions }),
+    },
+  };
+}
+
+function resolveInKindRedeem(params: VaultV2InKindRedeemPlanParams, now: bigint) {
+  const { vault, chainId, account } = params;
+  const intent = resolveIntent(params, now);
   const quote = computeVaultV2InKindRedeemQuote({
     vaultData: vault,
     vault: vault.address,
@@ -156,44 +254,22 @@ export async function prepareVaultV2InKindRedeem(
       adapter: quote.adapter,
     },
   }).action.args;
-  const requirements = await getVaultV2InKindRedeemRequirements(client, {
-    vaultData: vault,
-    vault: vault.address,
-    userAddress: account,
-    chainId,
+  return {
+    intent,
+    action: {
+      type: 'vaultV2InKindRedeem' as const,
+      inputs: { ...inputs, assets, chainId, account },
+    },
+    tokenPull: {
+      token: vault.address,
+      spender: getChainAddress(chainId, 'bundles.vaultExitBundlesV1'),
+      amount: quote.requiredShareAllowance,
+    },
     deadline: quote.deadline,
-    requiredShareAllowance: quote.requiredShareAllowance,
-    supportSignature: intent.supportSignature,
+    marketIds: quote.marketParamsListSnapshot.map((market) => MarketUtils.getMarketId(market)),
     peak: quote.peak,
-    now,
-  });
-  const { approvals, signatureRequests, signatureRequestIds } = vaultRequirementSteps(
-    requirements,
-    {
-      id: 'vaultV2InKindRedeem',
-      chainId,
-      account,
-    },
-  );
-  return freezePlan(
-    {
-      ...planHeader({ chainId, account }, intent),
-      steps: [
-        ...approvals,
-        {
-          id: 'vaultV2InKindRedeem',
-          label: 'Redeem vault in kind',
-          action: {
-            type: 'vaultV2InKindRedeem',
-            inputs: { ...inputs, assets, chainId, account },
-            signatureRequestIds,
-          },
-        },
-      ],
-      signatureRequests,
-    },
-    { detach: true },
-  );
+    requiredShareAllowance: quote.requiredShareAllowance,
+  };
 }
 
 /** @internal Encodes only the saved inputs and referenced unlimited share permit. */
