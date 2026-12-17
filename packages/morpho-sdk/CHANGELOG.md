@@ -1,5 +1,11 @@
 # @morpho-org/morpho-sdk
 
+## 10.15.1
+
+### Patch Changes
+
+- Exclude Hanji from 0x quotes for Lever, Delever and Close. On Base, Hanji can return no liquidity and cause the swap to revert after the transaction has already called Morpho Blue.
+
 ## 10.15.0
 
 ### Minor Changes
