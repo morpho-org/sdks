@@ -415,7 +415,7 @@ export class MorphoMidnight {
    * @throws {InvalidMidnightNativeAmountTypeError} when `nativeAmount` is supplied as a non-bigint.
    * @throws {ChainWNativeMissingError} when wNative is not configured for the chain.
    * @throws {NativeAmountOnNonWNativeAssetError} when `marketData.params.loanToken` is not wNative.
-   * @throws {MidnightTakeBoundTooLooseError} when the target's slippage bound is more than 10% looser than the outcome at the best price among the supplied offers.
+   * @throws {MidnightTakeBoundTooLooseError} when the target's slippage bound is more than 10% looser than the outcome of filling it across the supplied offers, best price first.
    * @throws {UnboundedMidnightTakeInputError} when `target.units` or
    *   `target.maxBuyerAssets` is `maxUint256`.
    * @throws {ExpiredDeadlineError} when `deadline` has expired.
@@ -564,7 +564,7 @@ export class MorphoMidnight {
    * @throws {MidnightMarketAddressMismatchError} when market data targets another Midnight deployment.
    * @throws {NonPositiveInputError} when the target amount, `maxUnits` or `minSellerAssets` is not positive.
    * @throws {NegativeInputError} when a takeable offer cap or `referralFeePct` is negative.
-   * @throws {MidnightTakeBoundTooLooseError} when the target's slippage bound is more than 10% looser than the outcome at the best price among the supplied offers.
+   * @throws {MidnightTakeBoundTooLooseError} when the target's slippage bound is more than 10% looser than the outcome of filling it across the supplied offers, best price first.
    * @throws {UnboundedMidnightTakeInputError} when `target.units` or
    *   `target.maxUnits` is `maxUint256`.
    * @throws {MidnightZeroReceiverError} when `receiver` is the zero address.
@@ -732,7 +732,7 @@ export class MorphoMidnight {
    * @throws {NonPositiveInputError} when the target amount, `maxUnits` or `minSellerAssets` is
    *   not positive.
    * @throws {NegativeInputError} when a takeable offer cap or `referralFeePct` is negative.
-   * @throws {MidnightTakeBoundTooLooseError} when the target's slippage bound is more than 10% looser than the outcome at the best price among the supplied offers.
+   * @throws {MidnightTakeBoundTooLooseError} when the target's slippage bound is more than 10% looser than the outcome of filling it across the supplied offers, best price first.
    * @throws {UnboundedMidnightTakeInputError} when `target.units` or `target.maxUnits` is `maxUint256`.
    * @throws {MidnightZeroReceiverError} when `receiver` is the zero address.
    * @throws {MidnightContractReceiverError} when `receiver` is a Midnight protocol contract or a
@@ -874,7 +874,7 @@ export class MorphoMidnight {
    * @throws {InvalidMidnightNativeAmountTypeError} when `nativeAmount` is supplied as a non-bigint.
    * @throws {ChainWNativeMissingError} when wNative is not configured for the chain.
    * @throws {NativeAmountOnNonWNativeAssetError} when no collateral pull uses wNative.
-   * @throws {MidnightTakeBoundTooLooseError} when the target's slippage bound is more than 10% looser than the outcome at the best price among the supplied offers.
+   * @throws {MidnightTakeBoundTooLooseError} when the target's slippage bound is more than 10% looser than the outcome of filling it across the supplied offers, best price first.
    * @throws {UnboundedMidnightTakeInputError} when `target.units` or
    *   `target.maxUnits` is `maxUint256`.
    * @throws {MidnightZeroReceiverError} when `receiver` is the zero address.
@@ -1107,7 +1107,7 @@ export class MorphoMidnight {
    * @throws {ReferralFeePctExceededError} when `referralFeePct` is not below WAD.
    * @throws {MidnightReferralFeePctExceededError} when `referralFeePct` exceeds 10% (`WAD / 10n`).
    * @throws {ReferralFeeRecipientMissingError} when a positive referral fee has no recipient.
-   * @throws {MidnightTakeBoundTooLooseError} when the target's slippage bound is more than 10% looser than the outcome at the best price among the live offers.
+   * @throws {MidnightTakeBoundTooLooseError} when the target's slippage bound is more than 10% looser than the outcome of filling it across the live offers, best price first.
    * @throws {MidnightContinuousFeeCeilingTooLooseError} when `maxContinuousFee` is more than 10% above the market's continuous fee.
    * @throws {MidnightContinuousFeeAboveMaxError} when `maxContinuousFee` is below the market's
    *   current continuous fee.

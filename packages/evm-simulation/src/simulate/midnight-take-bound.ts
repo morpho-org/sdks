@@ -42,7 +42,7 @@ const TAKE_SELECTORS: ReadonlySet<Hex> = new Set(TAKE_ABI.map((item) => toFuncti
 /**
  * Finds the transactions whose top-level `to` is the chain's registered MidnightBundlesV2 and whose selector, in any
  * hex case, is one of its four take entry points, and fails each whose signed slippage bound is more than
- * `MIDNIGHT_MAX_TAKE_SLIPPAGE` (10%) looser than the outcome at the best tick among the offers in its calldata, with
+ * `MIDNIGHT_MAX_TAKE_SLIPPAGE` (10%) looser than the outcome of filling it across the offers in its calldata, best price first, with
  * the SDK builders' own check (morpho-sdk's `validateMidnightTakeBound` at `MIDNIGHT_MAX_SETTLEMENT_FEE`). Calls
  * nested in another contract, chains without MidnightBundlesV2 and MidnightAdapterBundlesV1 calls are not checked.
  *

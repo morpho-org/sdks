@@ -3,9 +3,14 @@ import type { ChainAddresses } from '@morpho-org/morpho-ts';
 import { blueAbi } from '@morpho-org/blue-sdk-viem';
 import { blueFallbackRollingAbi, midnightAbi } from '@morpho-org/midnight-sdk';
 import { marketParamsAbi } from '@morpho-org/morpho-ts/abis';
-import { type Address, encodeAbiParameters, keccak256 } from 'viem';
+import { type Address, encodeAbiParameters, keccak256, maxUint256 } from 'viem';
 
-import type { CalldataCall, DecodedCalldataCall, MidnightRollingIntent } from './types.js';
+import type {
+  CalldataCall,
+  DecodedCalldataCall,
+  MidnightRollingIntent,
+  MidnightRollToBlueIntent,
+} from './types.js';
 
 import {
   checked,
@@ -244,8 +249,44 @@ function roll(intent: RollIntent, { calls, chain }: Context): readonly DecodedCa
   return [checked(call, decoded)];
 }
 
+function rollToBlue(intent: MidnightRollToBlueIntent, { calls, chain }: Context) {
+  // Check deployment support before validating the request, as for standalone calls.
+  getRollingAddress({ calls, chain });
+  const setCall = calls.at(-2);
+  const rollCall = calls.at(-1);
+  if (!setCall || !rollCall || calls.length > 4) {
+    throw new CalldataCallError('calls', calls[0]?.id);
+  }
+  const start = uint(intent.start, { field: 'start', call: setCall });
+  const end = start + 900n;
+  if (end > maxUint256) {
+    throw new CalldataAmountError('start', setCall.id);
+  }
+  if (uint(intent.assets, { field: 'assets', call: rollCall }) === 0n) {
+    throw new CalldataAmountError('assets', rollCall.id);
+  }
+  const config = {
+    start: intent.start,
+    end: end.toString(),
+    incentive_at_start: '0',
+    incentive_at_end: '0',
+    min_rollable_assets: maxUint256.toString(),
+  };
+  return [
+    ...setBlueFallbackRolling(
+      { ...intent, action: 'midnight.set_blue_fallback_rolling', enabled: true, config },
+      { calls: calls.slice(0, -1), chain },
+    ),
+    ...roll(
+      { ...intent, action: 'midnight.roll', user: intent.account, config },
+      { calls: [rollCall], chain },
+    ),
+  ];
+}
+
 /** @internal */
 export const midnightRollingRules = {
   'midnight.set_blue_fallback_rolling': setBlueFallbackRolling,
   'midnight.roll': roll,
+  'midnight.roll_to_blue': rollToBlue,
 };

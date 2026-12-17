@@ -1,5 +1,11 @@
 # @morpho-org/calldata-verifier-go
 
+## 0.13.0
+
+### Minor Changes
+
+- Verify a manual Midnight-to-Blue self-roll with one `midnight.roll_to_blue` intent. The verifier checks optional authorizations, an enabling configuration and the roll against the same account, markets and fixed 15-minute terms.
+
 ## 0.12.0
 
 - Align the Go module version with `@morpho-org/calldata-verifier@0.12.0`. Both verifiers now use the same version number. Verification behavior is unchanged from Go `v0.10.0`.

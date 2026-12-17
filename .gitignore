@@ -20,6 +20,8 @@ coverage
 
 # production
 build
+# viem-dlc's lens build step is source, not output.
+!packages/viem-dlc/src/solidity/build/
 artifacts
 dist
 packages/**/lib
@@ -80,3 +82,9 @@ local_*
 .netlify
 
 !.vscode
+
+# viem-dlc sources whose names match the cache and env patterns above
+!packages/viem-dlc/src/transports/cache/
+!packages/viem-dlc/test/transports/cache/
+!packages/viem-dlc/**/*.envelope.ts
+!packages/viem-dlc/**/*.envelope.test.ts

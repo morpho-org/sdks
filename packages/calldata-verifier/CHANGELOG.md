@@ -1,5 +1,16 @@
 # @morpho-org/calldata-verifier
 
+## 0.13.0
+
+### Minor Changes
+
+- Verify a manual Midnight-to-Blue self-roll with one `midnight.roll_to_blue` intent. The verifier checks optional authorizations, an enabling configuration and the roll against the same account, markets and fixed 15-minute terms.
+
+### Patch Changes
+
+- Updated dependencies
+  - @morpho-org/morpho-sdk@10.15.2
+
 ## 0.12.0
 
 ### Minor Changes

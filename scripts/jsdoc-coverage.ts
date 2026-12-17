@@ -28,6 +28,10 @@ const TIER: Record<string, number> = {
   'morpho-ts': 4,
 };
 
+// Exempt from root AGENTS.md §1–§9 until they adopt them, so never tiered:
+// docs/EXCEPTIONS.md, "viem-dlc house rules".
+const EXEMPT = ['viem-dlc'];
+
 const EXCLUDED_DIRS = new Set(['node_modules', 'lib', 'dist', 'test', '__tests__', 'test-helpers']);
 const EXCLUDED_FILE_PATTERNS = [/\.test\.ts$/, /\.spec\.ts$/, /\.d\.ts$/];
 const EXCLUDED_PATH_PATTERNS = [/\/internal\//, /\/api\/(sdk|types)\.ts$/, /\/generated\//];
@@ -572,6 +576,17 @@ export namespace Helpers {
       fail++;
       fails.push(
         `analyzeSource FAIL: ${c.name} → expected total=${c.total} documented=${c.documented} undocumented=${c.missing}, got total=${got.total} documented=${got.documented} undocumented=${got.undocumented.length}`,
+      );
+    }
+  }
+
+  // A package gets a tier only once its exemption no longer waives JSDoc coverage.
+  for (const pkg of EXEMPT) {
+    if (!Object.hasOwn(TIER, pkg)) pass++;
+    else {
+      fail++;
+      fails.push(
+        `TIER FAIL: ${pkg} is exempt from JSDoc coverage in docs/EXCEPTIONS.md but has a tier`,
       );
     }
   }

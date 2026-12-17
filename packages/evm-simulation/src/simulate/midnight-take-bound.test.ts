@@ -181,4 +181,34 @@ describe('[INV-17] midnightTakeBoundFailures', () => {
       'Transaction "0" calls a Midnight bundle take with arguments that do not decode',
     );
   });
+
+  test('behavior: a sell crossing past a shallow best offer is checked against the walked fill', () => {
+    const fill = (tick: bigint, units: bigint) => ({
+      units,
+      offer: OfferUtils.toStruct({
+        offer: Offer.create({
+          market,
+          buy: true,
+          maker: MAKER,
+          expiry: market.maturity,
+          tick,
+          ratifier: getChainAddress(chainId, 'setterRatifier'),
+          maxUnits: units,
+          continuousFeeCap: 0n,
+        }),
+      }),
+      ratifierData: '0x' as Hex,
+    });
+    // 100 units near 0.958, then deep liquidity near 0.757: 1,000 assets need about 1,304 units.
+    const { data } = midnightTakeWithdraw({
+      ...common,
+      receiver: OWNER,
+      takeableOffers: [fill(3_600n, 1_000_000n), fill(4_000n, 100n)],
+      target: { type: 'assets', assets: 1_000n, maxUnits: 1_304n },
+    });
+    expect(failures(tx(data))).toEqual([]);
+    expect(failures(tx(withBound(data, 2_000n)))).toEqual([
+      expect.objectContaining({ field: 'target.maxUnits', value: 2_000n }),
+    ]);
+  });
 });

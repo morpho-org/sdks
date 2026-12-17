@@ -22,5 +22,8 @@ export default {
     // The Go module keeps its own formatting (gofmt) and byte-exact parity
     // fixtures; its README chain matrix is checked by a Go test.
     'packages/calldata-verifier-go/**',
+    // Exempt from root AGENTS.md §1–§9 until it adopts them; it formats itself with its own
+    // Biome config: docs/EXCEPTIONS.md, "viem-dlc house rules".
+    'packages/viem-dlc/**',
   ],
 };

@@ -78,7 +78,7 @@ export interface MidnightTakeWithdrawParams extends MidnightReferralFeeParams {
  * @throws {InputExceedsMaxError} when a target amount or offer cap exceeds `uint128`, when
  *   `target.maxUnits` exceeds `uint128` (an SDK cap: the bundle accepts `uint256`, but a higher
  *   ceiling gives no slippage protection), or when `deadline` exceeds `uint256`.
- * @throws {MidnightTakeBoundTooLooseError} when the target's slippage bound is more than 10% looser than the outcome at the best price among the supplied offers.
+ * @throws {MidnightTakeBoundTooLooseError} when the target's slippage bound is more than 10% looser than the outcome of filling it across the supplied offers, best price first.
  * @throws {UnboundedMidnightTakeInputError} when `target.units`, `target.maxUnits` or `deadline`
  *   is `maxUint256`.
  * @throws {MidnightZeroReceiverError} when `receiver` is the zero address.

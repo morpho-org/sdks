@@ -84,3 +84,4 @@ than the outcome at the best price among the offers supplied with it.
 
 - ADR-2026-10-02-midnight-bundles-v2-sdk-actions
 - ADR-2026-12-03-unaudited-midnight-adapter-market-orders
+- Reference price superseded by ADR-2026-12-17-midnight-take-bound-walked-fill.

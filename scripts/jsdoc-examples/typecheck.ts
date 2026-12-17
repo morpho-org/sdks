@@ -87,6 +87,10 @@ export const workspacePaths = (
     ),
   );
 
+// Exempt from root AGENTS.md §1–§9 until they adopt them, so neither typechecked nor mapped:
+// docs/EXCEPTIONS.md, "viem-dlc house rules".
+const EXEMPT = ['viem-dlc'];
+
 /**
  * Names the TypeScript workspace packages under `root/packages`: its directories that hold a
  * `package.json`, except Go module packages.
@@ -100,6 +104,10 @@ export const workspacePackages = (root: string): string[] =>
         !isGoModulePackage(join(root, 'packages', entry.name)),
     )
     .map(({ name }) => name);
+
+/** The workspace packages whose examples are typechecked: all but those {@link EXEMPT} names. */
+const checkedPackages = (root: string): string[] =>
+  workspacePackages(root).filter((name) => !EXEMPT.includes(name));
 
 /**
  * Rewrites `module.ts(line,column): message` diagnostics from TypeScript's plain output so a diagnostic in
@@ -175,7 +183,7 @@ export const typecheckExamples = async ({
     }),
   );
   const packagesDir = join(root, 'packages');
-  const packages = workspacePackages(root).map((name) => ({
+  const packages = checkedPackages(root).map((name) => ({
     name,
     dir: join(packagesDir, name),
     manifest: JSON.parse(
@@ -280,7 +288,7 @@ const main = async (): Promise<void> => {
   const counts: string[] = [];
   let skipped = 0;
   const unfenced: string[] = [];
-  for (const pkg of workspacePackages(root)) {
+  for (const pkg of checkedPackages(root)) {
     let count = 0;
     for (const path of sourceFiles(join(root, 'packages', pkg, 'src'))) {
       const source = relative(root, path);

@@ -104,6 +104,29 @@ describe('generatePackageVersions', () => {
     );
   });
 
+  test('behavior: generates version sources for packages published from their own repository', () => {
+    const root = createFixture('1.2.3');
+    mkdirSync(join(root, 'packages/own-repo/src'), { recursive: true });
+    writeFileSync(
+      join(root, 'packages/own-repo/package.json'),
+      JSON.stringify({
+        name: '@morpho-org/own-repo',
+        version: '0.0.1',
+        repository: {
+          type: 'git',
+          url: 'git+https://github.com/morpho-org/own-repo.git',
+        },
+      }),
+    );
+    expect(generatePackageVersions({ cwd: root })).toEqual([
+      MIDNIGHT_VERSION_SOURCE_PATH,
+      'packages/own-repo/src/version.ts',
+    ]);
+    expect(readFileSync(join(root, 'packages/own-repo/src/version.ts'), 'utf8')).toBe(
+      renderPackageVersionSource('0.0.1', '@morpho-org/own-repo'),
+    );
+  });
+
   test('error: unsafe package name', () => {
     expect(() => renderPackageVersionSource('1.0.0', '*/ injected')).toThrow(
       'Package name must be a scoped npm package name.',

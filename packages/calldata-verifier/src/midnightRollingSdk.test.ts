@@ -16,11 +16,13 @@ import type { CalldataIntent } from './types.js';
 import {
   CalldataAmountError,
   CalldataCallError,
+  CalldataProofError,
   CalldataRecipientError,
   CalldataTargetError,
   verifyCalldata,
 } from './index.js';
 import { account, chainId, market } from './test/midnightSdk.js';
+import { rollProof } from './test/rollProof.js';
 import { sdkCall } from './test/sdkCall.js';
 
 const rolling = getChainAddress(chainId, 'blueFallbackRolling');
@@ -79,15 +81,23 @@ const authorizations = [
     }),
     value: '0',
   },
-];
+] as const;
 
-function setConfig({ enabled, values = config }: { enabled: boolean; values?: typeof config }) {
+function setConfig({
+  enabled,
+  values = config,
+  blue = blueMarket,
+}: {
+  enabled: boolean;
+  values?: typeof config;
+  blue?: Hex;
+}) {
   return sdkCall(
     midnightBlueFallbackRollingSetConfig({
       chainId,
       user: account,
       midnightMarket,
-      blueMarket,
+      blueMarket: blue,
       config: values,
       enabled,
     }),
@@ -180,4 +190,115 @@ describe('BlueFallbackRolling with morpho-sdk builders', () => {
       expect.objectContaining({ constructor: CalldataAmountError, field: 'assets' }),
     );
   });
+});
+
+describe('midnight.roll_to_blue', () => {
+  const intent = {
+    action: 'midnight.roll_to_blue',
+    chain_id: chainId,
+    account,
+    market: midnightMarket,
+    blue_market: blueMarket,
+    max_fee_bps: 0,
+    assets: '1000',
+    start: '1000',
+  } as const satisfies CalldataIntent;
+  const values = { ...config, start: 1000n, end: 1900n, incentiveAtEnd: 0n };
+  const setup = setConfig({ enabled: true, values });
+  const execute = roll({ user: account, values });
+  const [midnight, blue] = authorizations;
+
+  it('default: accepts each subset of ordered authorizations', () => {
+    for (const grants of [[], [midnight], [blue], authorizations]) {
+      const calls = [...grants, setup, execute];
+      expect(verifyCalldata(intent, calls).map(({ functionName }) => functionName)).toEqual([
+        ...(grants.includes(midnight) ? ['setIsAuthorized'] : []),
+        ...(grants.includes(blue) ? ['setAuthorization'] : []),
+        'setConfig',
+        'roll',
+      ]);
+    }
+  });
+
+  it('default: authenticates one signed response and still checks the trusted amount', () => {
+    const calls = [...authorizations, setup, execute].map((call, index) => ({
+      ...call,
+      id: String(index),
+    }));
+    const proof = rollProof(intent, calls);
+    expect(verifyCalldata(intent, calls, { proof })).toHaveLength(4);
+    expect(() => verifyCalldata({ ...intent, assets: '999' }, calls, { proof })).toThrow(
+      CalldataAmountError,
+    );
+    expect(() => verifyCalldata(intent, calls.slice(1), { proof })).toThrow(CalldataProofError);
+  });
+
+  it('error: rejects missing, reordered, duplicate and extra calls', () => {
+    for (const calls of [
+      [setup],
+      [execute],
+      [execute, setup],
+      [blue, midnight, setup, execute],
+      [midnight, midnight, setup, execute],
+      [setup, blue, execute],
+      [setup, execute, execute],
+      [...authorizations, setup, execute, execute],
+    ]) {
+      expect(() => verifyCalldata(intent, calls)).toThrow();
+    }
+  });
+
+  it('error: requires enabling for the same account, markets and debt', () => {
+    expect(() => verifyCalldata(intent, [setConfig({ enabled: false, values }), execute])).toThrow(
+      CalldataCallError,
+    );
+    expect(() => verifyCalldata({ ...intent, account: borrower }, [setup, execute])).toThrow(
+      CalldataRecipientError,
+    );
+    expect(() => verifyCalldata(intent, [setup, roll({ values })])).toThrow(CalldataRecipientError);
+    expect(() => verifyCalldata({ ...intent, market: blueMarket }, [setup, execute])).toThrow(
+      CalldataTargetError,
+    );
+    expect(() =>
+      verifyCalldata({ ...intent, blue_market: midnightMarket }, [setup, execute]),
+    ).toThrow(CalldataTargetError);
+    const otherMarket = blueId({ ...blueMarketParams, lltv: 1n });
+    const otherSetup = setConfig({ enabled: true, values, blue: otherMarket });
+    expect(() =>
+      verifyCalldata({ ...intent, blue_market: otherMarket }, [otherSetup, execute]),
+    ).toThrow(CalldataTargetError);
+    expect(() =>
+      verifyCalldata(intent, [setup, roll({ values, user: account, assets: 999n })]),
+    ).toThrow(CalldataAmountError);
+  });
+
+  it.each([{ start: '-1' }, { start: maxUint256.toString() }, { assets: '0' }, { assets: '1.5' }])(
+    'error: rejects invalid terms %o',
+    (change) => {
+      expect(() => verifyCalldata({ ...intent, ...change }, [setup, execute])).toThrow(
+        CalldataAmountError,
+      );
+    },
+  );
+
+  it.each([
+    { start: 1001n },
+    { end: 1901n },
+    { incentiveAtStart: 1n, incentiveAtEnd: 1n },
+    { incentiveAtEnd: 1n },
+    { minRollableAssets: 1n },
+  ])('error: neither call may change the manual terms %o', (change) => {
+    const changed = { ...values, ...change };
+    const changedSetup = setConfig({ enabled: true, values: changed });
+    const changedRoll = roll({ user: account, values: changed });
+    expect(() => verifyCalldata(intent, [changedSetup, changedRoll])).toThrow(CalldataAmountError);
+    expect(() => verifyCalldata(intent, [setup, changedRoll])).toThrow(CalldataAmountError);
+  });
+});
+
+it('default: standalone actions ignore an unrelated numeric start', () => {
+  const setup = { ...setBlueFallbackRolling(true), start: 42 };
+  const execute = { ...rollIntent, start: 42 };
+  expect(verifyCalldata(setup, [setConfig({ enabled: true })])).toHaveLength(1);
+  expect(verifyCalldata(execute, [roll()])).toHaveLength(1);
 });

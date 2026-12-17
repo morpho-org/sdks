@@ -30,6 +30,18 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
+const GRAPHQL_URL = 'https://api.github.com/graphql';
+
+function graphQLIssues(nodes: unknown[] = [], endCursor: string | null = null): Response {
+  return jsonResponse({
+    data: {
+      repository: {
+        issues: { nodes, pageInfo: { hasNextPage: endCursor !== null, endCursor } },
+      },
+    },
+  });
+}
+
 function releasePackument(
   nowMs: number,
   versions: string[] = ['1.2.3'],
@@ -127,9 +139,10 @@ describe('release issues', () => {
     );
   });
 
-  test('creates an issue per unseen release with only the fixed title and body', async () => {
+  test.sequential('creates an issue per unseen release with only the fixed title and body', async () => {
     const name = '@morpho-org/blue-sdk';
     const cwd = createRepository([{ directory: 'blue-sdk', name }]);
+    const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
     const requests: { url: string; init?: RequestInit }[] = [];
     try {
       await main({
@@ -144,11 +157,14 @@ describe('release issues', () => {
               ? jsonResponse(releasePackument(NOW_MS, ['1.2.3', '2.0.0']))
               : new Response('Not Found', { status: 404 });
           }
+          if (url === GRAPHQL_URL) return graphQLIssues();
           if (init?.method === 'POST') return jsonResponse({ number: 1 }, 201);
           return jsonResponse([]);
         },
       });
-      const posts = requests.filter(({ init }) => init?.method === 'POST');
+      const posts = requests.filter(
+        ({ url, init }) => url !== GRAPHQL_URL && init?.method === 'POST',
+      );
       expect(posts).toHaveLength(2);
       expect(posts.map(({ init }) => JSON.parse(String(init?.body)))).toEqual([
         {
@@ -160,6 +176,9 @@ describe('release issues', () => {
           body: ISSUE_BODY.replaceAll('1.2.3', '2.0.0'),
         },
       ]);
+      expect(stdout).toHaveBeenCalledWith(
+        'Created morpho-org/sdks#1: npm release: @morpho-org/blue-sdk@1.2.3.\n',
+      );
       expect(requests.every(({ init }) => init?.redirect === 'error')).toBe(true);
       expect(
         requests
@@ -169,9 +188,231 @@ describe('release issues', () => {
           .map(({ url }) => new URL(url).pathname),
       ).toEqual(['/repos/morpho-org/sdks/issues']);
     } finally {
+      stdout.mockRestore();
       rmSync(cwd, { recursive: true, force: true });
     }
   });
+
+  test.sequential('deduplicates a release missing from REST using a later GraphQL page in the current repository only', async () => {
+    const name = '@morpho-org/blue-sdk';
+    const title = releaseIssueTitle(name, '1.2.3');
+    const cwd = createRepository([{ directory: 'blue-sdk', name }]);
+    const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+    const pages: { owner: string; name: string; cursor: string | null }[] = [];
+    const restPaths: string[] = [];
+    let postCount = 0;
+    try {
+      await main({
+        cwd,
+        nowMs: NOW_MS,
+        env: { ...ENV, GITHUB_REPOSITORY: 'morpho-org/release-source' },
+        fetchImpl: async (input, init) => {
+          const url = String(input);
+          if (url.startsWith('https://registry.npmjs.org/')) {
+            return url.endsWith(name.replaceAll('/', '%2f'))
+              ? jsonResponse(releasePackument(NOW_MS))
+              : new Response('Not Found', { status: 404 });
+          }
+          if (url === GRAPHQL_URL) {
+            const { query, variables } = JSON.parse(String(init?.body));
+            expect(query).toContain('states: [OPEN, CLOSED]');
+            pages.push(variables);
+            const updatedAt = new Date(NOW_MS - 1_000).toISOString();
+            return variables.cursor === null
+              ? graphQLIssues(
+                  [{ title, updatedAt, author: { __typename: 'User', login: 'someone' } }],
+                  'next',
+                )
+              : graphQLIssues([
+                  { title, updatedAt, author: { __typename: 'Bot', login: 'github-actions' } },
+                ]);
+          }
+          if (init?.method === 'POST') {
+            postCount += 1;
+            return jsonResponse({ number: 1 }, 201);
+          }
+          restPaths.push(new URL(url).pathname);
+          return jsonResponse([]);
+        },
+      });
+      expect(pages).toEqual([
+        { owner: 'morpho-org', name: 'release-source', cursor: null },
+        { owner: 'morpho-org', name: 'release-source', cursor: 'next' },
+      ]);
+      expect(restPaths).toEqual([
+        '/repos/morpho-org/release-source/issues',
+        '/repos/morpho-org/sdks/issues',
+      ]);
+      expect(postCount).toBe(0);
+      expect(stdout).toHaveBeenCalledWith(
+        `Skipping ${title}: existing issue matched via GraphQL.\n`,
+      );
+    } finally {
+      stdout.mockRestore();
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+
+  test.sequential.each([
+    ['an HTTP failure', () => jsonResponse({}, 503), 'failed (503)'],
+    [
+      'a GraphQL error with HTTP 200',
+      () => jsonResponse({ errors: [{ message: 'Unavailable' }] }),
+      'returned errors',
+    ],
+    [
+      'an incomplete response',
+      () => jsonResponse({ data: { repository: null } }),
+      'returned incomplete data',
+    ],
+    [
+      'a partial author',
+      () =>
+        graphQLIssues([
+          {
+            title: releaseIssueTitle('@morpho-org/blue-sdk', '1.2.3'),
+            updatedAt: new Date(NOW_MS - 1_000).toISOString(),
+            author: { __typename: 'Bot' },
+          },
+        ]),
+      'returned an incomplete issue',
+    ],
+    [
+      'a non-string timestamp that Date.parse would coerce',
+      () =>
+        graphQLIssues([
+          {
+            title: releaseIssueTitle('@morpho-org/blue-sdk', '1.2.2'),
+            updatedAt: [new Date(NOW_MS - 1_000).toISOString()],
+            author: { __typename: 'Bot', login: 'github-actions' },
+          },
+        ]),
+      'returned an incomplete issue',
+    ],
+    [
+      'a repeated pagination cursor',
+      () => graphQLIssues([], 'same-cursor'),
+      'returned an invalid pagination cursor',
+    ],
+  ] as const)('defers creation on %s', async (_case, graphQLResponse, error) => {
+    const name = '@morpho-org/blue-sdk';
+    const cwd = createRepository([{ directory: 'blue-sdk', name }]);
+    const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    let postCount = 0;
+    let graphQLCalls = 0;
+    try {
+      await expect(
+        main({
+          cwd,
+          nowMs: NOW_MS,
+          env: ENV,
+          fetchImpl: async (input, init) => {
+            const url = String(input);
+            if (url.startsWith('https://registry.npmjs.org/')) {
+              return url.endsWith(name.replaceAll('/', '%2f'))
+                ? jsonResponse(releasePackument(NOW_MS))
+                : new Response('Not Found', { status: 404 });
+            }
+            if (url === GRAPHQL_URL) {
+              if (++graphQLCalls > 2) throw new Error('Queried past the repeated cursor.');
+              return graphQLResponse();
+            }
+            if (init?.method === 'POST') {
+              postCount += 1;
+              return jsonResponse({ number: 1 }, 201);
+            }
+            return jsonResponse([]);
+          },
+        }),
+      ).rejects.toThrow(error);
+      expect(postCount).toBe(0);
+      expect(stderr).toHaveBeenCalledWith(
+        expect.stringContaining('Deferring issue creation for 1 releases'),
+      );
+    } finally {
+      stderr.mockRestore();
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+
+  test.sequential.each([
+    [
+      'a readable response',
+      () => jsonResponse({ number: 7 }, 201),
+      'Created morpho-org/sdks#7:',
+      false,
+    ],
+    ['a missing issue number', () => jsonResponse({}, 201), '::warning::Created', false],
+    [
+      'an invalid JSON response',
+      () => new Response('{', { status: 201 }),
+      '::warning::Created',
+      false,
+    ],
+    [
+      'a response body that never finishes',
+      (signal: AbortSignal | null | undefined) =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(new TextEncoder().encode('{"number":'));
+              signal?.addEventListener('abort', () => controller.error(signal.reason));
+            },
+          }),
+          { status: 201 },
+        ),
+      '::warning::Created',
+      true,
+    ],
+  ] as const)(
+    'creates an issue despite an out-of-window match and handles %s',
+    async (_case, creationResponse, log, aborted) => {
+      const name = '@morpho-org/blue-sdk';
+      const title = releaseIssueTitle(name, '1.2.3');
+      const cwd = createRepository([{ directory: 'blue-sdk', name }]);
+      const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+      let postCount = 0;
+      let postSignal: AbortSignal | null | undefined;
+      try {
+        await main({
+          cwd,
+          nowMs: NOW_MS,
+          env: ENV,
+          issueResponseTimeoutMs: 20,
+          fetchImpl: async (input, init) => {
+            const url = String(input);
+            if (url.startsWith('https://registry.npmjs.org/')) {
+              return url.endsWith(name.replaceAll('/', '%2f'))
+                ? jsonResponse(releasePackument(NOW_MS))
+                : new Response('Not Found', { status: 404 });
+            }
+            if (url === GRAPHQL_URL) {
+              return graphQLIssues([
+                {
+                  title,
+                  updatedAt: new Date(NOW_MS - 72 * 60 * 60 * 1_000 - 1).toISOString(),
+                  author: { __typename: 'Bot', login: 'github-actions' },
+                },
+              ]);
+            }
+            if (init?.method === 'POST') {
+              postCount += 1;
+              postSignal = init.signal;
+              return creationResponse(init.signal);
+            }
+            return jsonResponse([]);
+          },
+        });
+        expect(postCount).toBe(1);
+        expect(postSignal?.aborted).toBe(aborted);
+        expect(stdout).toHaveBeenCalledWith(expect.stringContaining(log));
+        expect(stdout).toHaveBeenCalledWith(expect.stringContaining('created 1 issues.'));
+      } finally {
+        stdout.mockRestore();
+        rmSync(cwd, { recursive: true, force: true });
+      }
+    },
+  );
 
   test('deduplicates issues that still exist only in the legacy repository', async () => {
     const name = '@morpho-org/blue-sdk';
@@ -279,6 +520,7 @@ describe('release issues', () => {
                 ? jsonResponse(releasePackument(NOW_MS))
                 : new Response('Not Found', { status: 404 });
             }
+            if (url === GRAPHQL_URL) return graphQLIssues();
             if (init?.method === 'POST') {
               createdTitles.push(JSON.parse(String(init.body)).title as string);
               return jsonResponse({ number: 2 }, 201);
@@ -320,6 +562,7 @@ describe('release issues', () => {
               ? jsonResponse(releasePackument(NOW_MS, ['1.2.3', '2.0.0']))
               : new Response('Not Found', { status: 404 });
           }
+          if (url.href === GRAPHQL_URL) return graphQLIssues();
           if (init?.method === 'POST') {
             createdTitles.push(JSON.parse(String(init.body)).title as string);
             return jsonResponse({ number: 2 }, 201);
@@ -388,6 +631,7 @@ describe('release issues', () => {
                 ? jsonResponse(releasePackument(NOW_MS))
                 : new Response('Not Found', { status: 404 });
             }
+            if (url === GRAPHQL_URL) return graphQLIssues();
             if (init?.method === 'POST') {
               createdTitles.push(JSON.parse(String(init.body)).title as string);
               return jsonResponse({ number: 3 }, 201);
@@ -431,6 +675,7 @@ describe('release issues', () => {
                 ? jsonResponse(releasePackument(NOW_MS))
                 : new Response('Not Found', { status: 404 });
             }
+            if (url === GRAPHQL_URL) return graphQLIssues();
             if (init?.method === 'POST') {
               createdTitles.push(JSON.parse(String(init.body)).title as string);
               return jsonResponse({ number: 3 }, 201);
@@ -540,6 +785,7 @@ describe('release issues', () => {
           nowMs: NOW_MS,
           env: ENV,
           fetchImpl: async (input, init) => {
+            if (String(input) === GRAPHQL_URL) return graphQLIssues();
             if (init?.method !== 'POST') {
               const url = String(input);
               if (url.startsWith('https://registry.npmjs.org/')) {

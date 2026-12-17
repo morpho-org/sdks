@@ -173,7 +173,7 @@ export interface MidnightTakeRepayWithdrawCollateralPlanParams
  * @throws {MidnightOfferSideMismatchError} when an offer is not a borrow offer.
  * @throws {MidnightTakeableOfferMarketMismatchError} when an offer trades another market.
  * @throws {MidnightTakeableOfferZeroSellerReceiverError} when an offer sends seller proceeds to the zero address.
- * @throws {MidnightTakeBoundTooLooseError} when the target's slippage bound is more than 10% looser than the outcome at the best price among the supplied offers.
+ * @throws {MidnightTakeBoundTooLooseError} when the target's slippage bound is more than 10% looser than the outcome of filling it across the supplied offers, best price first.
  * @throws {UnboundedMidnightTakeInputError} when the bundle deadline is `maxUint256`.
  * @throws {ReferralFeeRecipientMissingError} when a positive referral fee has no recipient.
  * @throws {ChainWNativeMissingError} when native funding is requested without a registered wrapped-native token.

@@ -1,7 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignoreBinaries": ["genhtml", "pgrep"],
-  "ignoreWorkspaces": ["packages/calldata-verifier-go"],
+  "ignoreWorkspaces": ["packages/calldata-verifier-go", "packages/viem-dlc"],
   "ignoreIssues": {
     "packages/blue-sdk-viem/src/MetaMorphoAction.ts": ["duplicates"],
     "packages/calldata-verifier/src/version.ts": ["files"],

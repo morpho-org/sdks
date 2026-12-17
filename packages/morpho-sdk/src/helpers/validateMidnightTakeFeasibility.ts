@@ -155,8 +155,8 @@ export type MidnightTakeFeasibilityParams<T extends TakeableOfferLike = Takeable
  *   the target's units or a buy assets target's `minUnits`, or a buy units target's
  *   `maxBuyerAssets` is below its minimum cost.
  * @throws {MidnightTakeBoundTooLooseError} when the target's slippage bound is more than
- *   `MIDNIGHT_MAX_TAKE_SLIPPAGE` looser than the outcome at the best price among the supplied
- *   offers that can still fill, using the largest settlement fee up to `deadline` and the snapshot debt for a
+ *   `MIDNIGHT_MAX_TAKE_SLIPPAGE` looser than the outcome of filling it across the supplied
+ *   offers that can still fill, best price first, using the largest settlement fee up to `deadline` and the snapshot debt for a
  *   whole-debt repay.
  * @internal
  */

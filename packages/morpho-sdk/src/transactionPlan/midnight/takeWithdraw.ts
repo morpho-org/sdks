@@ -99,7 +99,7 @@ export interface MidnightTakeWithdrawPlanParams
  * @throws {MidnightZeroReceiverError} If the receiver is the zero address.
  * @throws {MidnightContractReceiverError} If the receiver, or the referral fee recipient of a
  *   positive fee, is a Midnight protocol or market token contract.
- * @throws {MidnightTakeBoundTooLooseError} If the target's slippage bound is more than 10% looser than the outcome at the best price among the supplied offers.
+ * @throws {MidnightTakeBoundTooLooseError} If the target's slippage bound is more than 10% looser than the outcome of filling it across the supplied offers, best price first.
  * @throws {UnboundedMidnightTakeInputError} If `target.units` or `target.maxUnits` is `maxUint256`.
  * @throws {ReferralFeeRecipientMissingError} If a positive referral fee has no recipient.
  * @throws {UnsupportedChainIdError} If the chain is absent from the address registry.

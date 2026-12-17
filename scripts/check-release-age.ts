@@ -43,7 +43,8 @@ function record(value: unknown): Record<string, unknown> {
 }
 
 /**
- * Extracts unique default-registry identities, excluding local workspace links.
+ * Extracts unique default-registry identities, excluding local workspace and
+ * relative-path links.
  *
  * @param source - The Bun lockfile text.
  * @returns Unique registry package versions.
@@ -56,7 +57,7 @@ export function registryIdentities(source: string): Set<string> {
     if (!Array.isArray(entry) || typeof entry[0] !== 'string')
       throw new Error('Invalid Bun package entry.');
     const identity: string = entry[0];
-    if (/^[^\s]+@workspace:/.test(identity)) continue;
+    if (/^[^\s]+@(?:workspace:|link:\.\.?(?:\/\S*)?$)/.test(identity)) continue;
     if (!isRegistryIdentity(identity)) throw new Error(`Unsupported locked identity: ${identity}`);
     if (entry[1] !== '')
       throw new Error(`Non-registry resolution source for locked identity: ${identity}`);

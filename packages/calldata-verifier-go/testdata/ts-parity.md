@@ -3,8 +3,8 @@
 Reference: the `@morpho-org/calldata-verifier` source and tests in this repository,
 at the commit that contains this file.
 
-All **463 declarations** are accounted for: **34 mapped** to Go
-tests, **418 ported** as **2631 distinct verifier inputs**, and **11 JS-only**.
+All **470 declarations** are accounted for: **34 mapped** to Go
+tests, **425 ported** as **2669 distinct verifier inputs**, and **11 JS-only**.
 A declaration using `it.each` or `test.each` may expand to multiple tests. The
 parenthesized counts below are distinct verifier inputs per ported declaration.
 
@@ -417,14 +417,21 @@ See [regeneration instructions](parity-generation.md) after a TypeScript change.
 | `midnightRolling.test.ts:532` | error: CalldataRecipientError on another user | Ported: `TestParityMidnightRolling/midnightRolling.test.ts:532` (1) |
 | `midnightRolling.test.ts:538` | error: CalldataAmountError when roll differs from the trusted %s | Ported: `TestParityMidnightRolling/midnightRolling.test.ts:538` (5) |
 | `midnightRolling.test.ts:547` | error: CalldataAmountError on trusted assets %j | Ported: `TestParityMidnightRolling/midnightRolling.test.ts:547` (4) |
-| `midnightRollingSdk.test.ts:121` | default: verifies an SDK enabling setConfig with and without authorizations | Ported: `TestParityMidnightRolling/midnightRollingSdk.test.ts:121` (2) |
-| `midnightRollingSdk.test.ts:133` | default: verifies an SDK disabling setConfig | Ported: `TestParityMidnightRolling/midnightRollingSdk.test.ts:133` (1) |
-| `midnightRollingSdk.test.ts:139` | default: verifies an SDK roll | Ported: `TestParityMidnightRolling/midnightRollingSdk.test.ts:139` (1) |
-| `midnightRollingSdk.test.ts:143` | error: CalldataCallError when a disabling setConfig carries the SDK authorizations | Ported: `TestParityMidnightRolling/midnightRollingSdk.test.ts:143` (1) |
-| `midnightRollingSdk.test.ts:152` | error: CalldataCallError when enabled is swapped | Ported: `TestParityMidnightRolling/midnightRollingSdk.test.ts:152` (1) |
-| `midnightRollingSdk.test.ts:158` | error: CalldataAmountError when the SDK call names another configuration | Ported: `TestParityMidnightRolling/midnightRollingSdk.test.ts:158` (2) |
-| `midnightRollingSdk.test.ts:168` | error: CalldataTargetError when the SDK roll targets another Blue market than trusted | Ported: `TestParityMidnightRolling/midnightRollingSdk.test.ts:168` (1) |
-| `midnightRollingSdk.test.ts:175` | error: rejects an SDK roll for another user or amount | Ported: `TestParityMidnightRolling/midnightRollingSdk.test.ts:175` (2) |
+| `midnightRollingSdk.test.ts:131` | default: verifies an SDK enabling setConfig with and without authorizations | Ported: `TestParityMidnightRolling/midnightRollingSdk.test.ts:131` (2) |
+| `midnightRollingSdk.test.ts:143` | default: verifies an SDK disabling setConfig | Ported: `TestParityMidnightRolling/midnightRollingSdk.test.ts:143` (1) |
+| `midnightRollingSdk.test.ts:149` | default: verifies an SDK roll | Ported: `TestParityMidnightRolling/midnightRollingSdk.test.ts:149` (1) |
+| `midnightRollingSdk.test.ts:153` | error: CalldataCallError when a disabling setConfig carries the SDK authorizations | Ported: `TestParityMidnightRolling/midnightRollingSdk.test.ts:153` (1) |
+| `midnightRollingSdk.test.ts:162` | error: CalldataCallError when enabled is swapped | Ported: `TestParityMidnightRolling/midnightRollingSdk.test.ts:162` (1) |
+| `midnightRollingSdk.test.ts:168` | error: CalldataAmountError when the SDK call names another configuration | Ported: `TestParityMidnightRolling/midnightRollingSdk.test.ts:168` (2) |
+| `midnightRollingSdk.test.ts:178` | error: CalldataTargetError when the SDK roll targets another Blue market than trusted | Ported: `TestParityMidnightRolling/midnightRollingSdk.test.ts:178` (1) |
+| `midnightRollingSdk.test.ts:185` | error: rejects an SDK roll for another user or amount | Ported: `TestParityMidnightRolling/midnightRollingSdk.test.ts:185` (2) |
+| `midnightRollingSdk.test.ts:211` | default: accepts each subset of ordered authorizations | Ported: `TestParityMidnightRolling/midnightRollingSdk.test.ts:211` (4) |
+| `midnightRollingSdk.test.ts:223` | default: authenticates one signed response and still checks the trusted amount | Ported: `TestParityMidnightRolling/midnightRollingSdk.test.ts:223` (3) |
+| `midnightRollingSdk.test.ts:236` | error: rejects missing, reordered, duplicate and extra calls | Ported: `TestParityMidnightRolling/midnightRollingSdk.test.ts:236` (8) |
+| `midnightRollingSdk.test.ts:251` | error: requires enabling for the same account, markets and debt | Ported: `TestParityMidnightRolling/midnightRollingSdk.test.ts:251` (7) |
+| `midnightRollingSdk.test.ts:275` | error: rejects invalid terms %o | Ported: `TestParityMidnightRolling/midnightRollingSdk.test.ts:275` (4) |
+| `midnightRollingSdk.test.ts:284` | error: neither call may change the manual terms %o | Ported: `TestParityMidnightRolling/midnightRollingSdk.test.ts:284` (10) |
+| `midnightRollingSdk.test.ts:299` | default: standalone actions ignore an unrelated numeric start | Ported: `TestParityMidnightRolling/midnightRollingSdk.test.ts:299` (2) |
 | `midnightSdk.test.ts:178` | rejects a fill from a different market in an SDK-built Midnight borrow | Ported: `TestParityMidnight/midnightSdk.test.ts:178` (1) |
 | `midnightSdk.test.ts:222` | rejects reduceOnly=$reduceOnly for $action | Ported: `TestParityMidnight/midnightSdk.test.ts:222` (2) |
 | `midnightSdk.test.ts:253` | verifies an SDK-built Midnight withdrawal with a deadline inside the borrow cutoff | Ported: `TestParityMidnight/midnightSdk.test.ts:253` (1) |

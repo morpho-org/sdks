@@ -86,7 +86,7 @@ export interface MidnightTakeLendPlanParams
  * @throws {MidnightOfferSideMismatchError} If an offer is not borrow-side.
  * @throws {MidnightTakeableOfferMarketMismatchError} If an offer trades a different market.
  * @throws {MidnightTakeableOfferZeroSellerReceiverError} If an offer routes seller proceeds to the zero address.
- * @throws {MidnightTakeBoundTooLooseError} If the target's slippage bound is more than 10% looser than the outcome at the best price among the supplied offers.
+ * @throws {MidnightTakeBoundTooLooseError} If the target's slippage bound is more than 10% looser than the outcome of filling it across the supplied offers, best price first.
  * @throws {UnboundedMidnightTakeInputError} If `target.units` or `target.maxBuyerAssets` is `maxUint256`.
  * @throws {ReferralFeeRecipientMissingError} If a positive referral fee has no recipient.
  * @throws {MidnightContractReceiverError} If the referral fee recipient is a Midnight protocol or market token contract.

@@ -28,6 +28,7 @@ import {
   missingGoTags,
   packPackage,
   publicIdentity,
+  publishedFromOwnRepository,
   publishManifest,
   readGoReleaseView,
   releaseCommit,
@@ -94,6 +95,58 @@ describe('listPublicPackages', () => {
       { dir: 'packages/a', name: '@x/a', version: '1.0.0' },
       { dir: 'packages/b', name: '@x/b', version: '2.0.0' },
     ]);
+  });
+
+  test('behavior: skips packages published from their own repository', () => {
+    const root = repoWith({
+      a: {
+        name: '@x/a',
+        version: '1.0.0',
+        repository: 'github:morpho-org/sdks',
+      },
+      o: {
+        name: '@x/o',
+        version: '1.0.0',
+        repository: { url: 'git+https://github.com/morpho-org/o.git' },
+      },
+    });
+    expect(listPublicPackages(root)).toEqual([
+      { dir: 'packages/a', name: '@x/a', version: '1.0.0' },
+    ]);
+  });
+});
+
+describe('publishedFromOwnRepository', () => {
+  test.each([
+    'git+https://github.com/morpho-org/sdks.git',
+    'https://github.com/morpho-org/sdks',
+    'github:morpho-org/sdks',
+    'morpho-org/sdks',
+  ])('default: %s is morpho-org/sdks', (url) => {
+    expect(publishedFromOwnRepository({ repository: { url } }, 'a')).toBe(false);
+    expect(publishedFromOwnRepository({ repository: url }, 'a')).toBe(false);
+  });
+
+  test.each([
+    'git+https://github.com/morpho-org/viem-dlc.git',
+    'github:morpho-org/sdks-v2',
+    'https://github.com/someone/sdks',
+  ])('behavior: %s is another repository', (url) => {
+    expect(publishedFromOwnRepository({ repository: { url } }, 'a')).toBe(true);
+  });
+
+  test.each([{}, null])('behavior: %j names no repository', (manifest) => {
+    expect(publishedFromOwnRepository(manifest, 'a')).toBe(false);
+  });
+
+  test.each([
+    { repository: 'https://gitlab.com/morpho-org/sdks' },
+    { repository: {} },
+    { repository: null },
+  ])("error: %j isn't a GitHub repository", (manifest) => {
+    expect(() => publishedFromOwnRepository(manifest, '"packages/a/package.json"')).toThrow(
+      '"packages/a/package.json" has repository',
+    );
   });
 });
 

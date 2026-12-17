@@ -176,6 +176,30 @@ const authorizationLogs = [
   }),
 ];
 
+const midnightAuthorization = midnightSetIsAuthorized({
+  chainId: CHAIN_ID,
+  onBehalf: OWNER,
+  authorized: ROLLING,
+  isAuthorized: true,
+});
+const blueAuthorization = {
+  to: MORPHO,
+  value: 0n,
+  data: encodeFunctionData({
+    abi: blueAbi,
+    functionName: 'setAuthorization',
+    args: [ROLLING, true],
+  }),
+  action: {
+    type: 'blueAuthorization',
+    args: { authorized: ROLLING, isAuthorized: true },
+  },
+} as const;
+const authorizationLogsByTarget = {
+  [MIDNIGHT.toLowerCase()]: [authorizationLogs[0]],
+  [MORPHO.toLowerCase()]: [authorizationLogs[1]],
+};
+
 const selector = (data: Hex) => data.slice(0, 10);
 const DEBT = selector(
   encodeFunctionData({ abi: midnightAbi, functionName: 'debt', args: [MIDNIGHT_ID, OWNER] }),
@@ -425,6 +449,22 @@ describe.sequential('simulate: undeclared BlueFallbackRolling configurations', (
     expect(failures(await run([setConfigTx, rollTx]))).toEqual([]);
   });
 
+  test('default: a manual self-roll with both grants and setConfig passes one roll limit', async () => {
+    stubChain({
+      logsBySelector: {
+        [selector(midnightAuthorization.data)]: [authorizationLogs[0]],
+        [selector(blueAuthorization.data)]: [authorizationLogs[1]],
+        [selector(SET_CONFIG.data)]: [setConfigLog(true)],
+      },
+    });
+    const transactions = [midnightAuthorization, blueAuthorization, SET_CONFIG, ROLL].map(
+      ({ to, data }) => ({ from: OWNER, to, data }),
+    );
+    const report = await run(transactions);
+    expect(failures(report)).toEqual([]);
+    expect(report.warnings).toEqual([]);
+  });
+
   test('error: the roll limit configuration enabled after the roll fails', async () => {
     stubChain({
       logsBySelector: {
@@ -568,29 +608,6 @@ describe.sequential('simulate: enabling and disabling fallback rolling', () => {
       config: AUTO_CONFIG,
       enabled,
     });
-  const midnightAuthorization = midnightSetIsAuthorized({
-    chainId: CHAIN_ID,
-    onBehalf: OWNER,
-    authorized: ROLLING,
-    isAuthorized: true,
-  });
-  const blueAuthorization = {
-    to: MORPHO,
-    value: 0n,
-    data: encodeFunctionData({
-      abi: blueAbi,
-      functionName: 'setAuthorization',
-      args: [ROLLING, true],
-    }),
-    action: {
-      type: 'blueAuthorization',
-      args: { authorized: ROLLING, isAuthorized: true },
-    },
-  } as const;
-  const authorizationLogsByTarget = {
-    [MIDNIGHT.toLowerCase()]: [authorizationLogs[0]],
-    [MORPHO.toLowerCase()]: [authorizationLogs[1]],
-  };
   const runBundle = (txs: readonly { to: Address; data: Hex; action: unknown }[]) =>
     simulate(simulationClientFor('https://rpc.example', CHAIN_ID), {
       limits: {

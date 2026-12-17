@@ -1,6 +1,7 @@
 package calldataverifier
 
 import (
+	"encoding/json"
 	"math/big"
 	"strings"
 
@@ -14,20 +15,24 @@ import (
 // configuration for Account. Enabling may first authorize BlueFallbackRolling on Midnight and Morpho Blue.
 // "midnight.roll" rolls User's Midnight debt and collateral into the Blue market under a configuration
 // User registered. Anyone may send it, so Account is only the sender.
+// "midnight.roll_to_blue" enables a 900-second zero-incentive configuration and rolls
+// Account's own debt. Only Start and Assets are required beyond the two markets and common fields.
 type MidnightRollingIntent struct {
 	CommonIntent
 	// Market is the Midnight market ID the debt is rolled from.
 	Market string `json:"market"`
 	// BlueMarket is the trusted Morpho Blue market ID the debt is rolled into; the verifier does not derive it.
 	BlueMarket string `json:"blue_market"`
-	// Config is the configuration the signer approved.
-	Config    MidnightRollingConfig `json:"config"`
+	// Config is the configuration the signer approved for a standalone call.
+	Config    MidnightRollingConfig `json:"config,omitzero"`
 	ExpiresAt *uint64               `json:"expires_at,omitempty"`
 	// Enabled is required by "midnight.set_blue_fallback_rolling".
 	Enabled *bool `json:"enabled,omitempty"`
 	// User is the borrower whose position "midnight.roll" rolls.
 	User string `json:"user,omitempty"`
-	// Assets is the Midnight debt "midnight.roll" repays and borrows on Blue, before the caller incentive.
+	// Start is the Unix timestamp in decimal seconds for "midnight.roll_to_blue".
+	Start string `json:"start,omitempty"`
+	// Assets is the Midnight debt a roll repays and borrows on Blue, before the caller incentive.
 	Assets string `json:"assets,omitempty"`
 }
 
@@ -45,14 +50,24 @@ func (i MidnightRollingIntent) calldataIntent() CommonIntent { return i.CommonIn
 
 // UnmarshalJSON reads the exact Actions API field names. It decodes into a fresh
 // intent, so an omitted or null field never keeps an earlier value: a null config
-// is empty and fails at config.start, as in TypeScript.
+// for a standalone call is empty and fails at config.start, as in TypeScript.
 func (i *MidnightRollingIntent) UnmarshalJSON(data []byte) error {
-	type fields MidnightRollingIntent
-	decoded := fields{CommonIntent: CommonIntent{MaxFeeBPS: i.MaxFeeBPS}}
+	type Fields MidnightRollingIntent
+	// Standalone actions ignore top-level start, even when it is not a string.
+	var decoded struct {
+		Fields
+		Start json.RawMessage `json:"start"`
+	}
+	decoded.MaxFeeBPS = i.MaxFeeBPS
 	if _, err := decodeIntent(data, &decoded, &decoded.CommonIntent); err != nil {
 		return err
 	}
-	*i = MidnightRollingIntent(decoded)
+	if decoded.Action == "midnight.roll_to_blue" && len(decoded.Start) != 0 {
+		if err := json.Unmarshal(decoded.Start, &decoded.Fields.Start); err != nil {
+			return err
+		}
+	}
+	*i = MidnightRollingIntent(decoded.Fields)
 	return nil
 }
 
@@ -63,6 +78,8 @@ func verifyMidnightRolling(intent MidnightRollingIntent, calls []CalldataCall, c
 		rule = setBlueFallbackRolling
 	case "midnight.roll":
 		rule = rollBlueFallback
+	case "midnight.roll_to_blue":
+		rule = rollToBlue
 	default:
 		return nil, unknownMidnightAction(calls)
 	}
@@ -74,6 +91,48 @@ func verifyMidnightRolling(intent MidnightRollingIntent, calls []CalldataCall, c
 		return nil, &CalldataChainError{detail("blueFallbackRolling", first, nil)}
 	}
 	return rule(intent, calls, chain)
+}
+
+func rollToBlue(intent MidnightRollingIntent, calls []CalldataCall, chain Deployment) ([]DecodedCalldataCall, error) {
+	last, err := selectMain(calls, 4)
+	if err != nil {
+		return nil, err
+	}
+	if len(calls) < 2 {
+		return nil, callError("calls", &last)
+	}
+	setCall := calls[len(calls)-2]
+	start, err := readUint(intent.Start, "start", setCall)
+	if err != nil {
+		return nil, err
+	}
+	end := new(big.Int).Add(start, big.NewInt(900))
+	if end.Cmp(maxUint256) > 0 {
+		return nil, amountError("start", setCall)
+	}
+	assets, err := readUint(intent.Assets, "assets", last)
+	if err != nil || assets.Sign() == 0 {
+		return nil, amountError("assets", last)
+	}
+
+	intent.Config = MidnightRollingConfig{
+		Start:             intent.Start,
+		End:               end.String(),
+		IncentiveAtStart:  "0",
+		IncentiveAtEnd:    "0",
+		MinRollableAssets: maxUint256.String(),
+	}
+	intent.Enabled = new(true)
+	intent.User = intent.Account
+	setup, err := setBlueFallbackRolling(intent, calls[:len(calls)-1], chain)
+	if err != nil {
+		return nil, err
+	}
+	rolled, err := rollBlueFallback(intent, calls[len(calls)-1:], chain)
+	if err != nil {
+		return nil, err
+	}
+	return append(setup, rolled...), nil
 }
 
 func setBlueFallbackRolling(intent MidnightRollingIntent, calls []CalldataCall, chain Deployment) ([]DecodedCalldataCall, error) {

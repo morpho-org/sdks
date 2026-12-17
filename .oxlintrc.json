@@ -13,7 +13,8 @@
     "**/cache/**",
     "**/coverage/**",
     "**/artifacts/**",
-    "packages/calldata-verifier-go/**"
+    "packages/calldata-verifier-go/**",
+    "packages/viem-dlc/**"
   ],
   "jsPlugins": ["./scripts/lint/oxlint-plugin.ts"],
   "rules": {

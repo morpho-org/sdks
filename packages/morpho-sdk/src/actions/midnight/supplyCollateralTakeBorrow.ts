@@ -97,7 +97,7 @@ export interface MidnightSupplyCollateralTakeBorrowParams extends MidnightTakeBo
  * @throws {InvalidMidnightNativeAmountTypeError} when `nativeAmount` is supplied as a non-bigint.
  * @throws {ChainWNativeMissingError} when wNative is not configured for the chain.
  * @throws {NativeAmountOnNonWNativeAssetError} when no collateral pull uses wNative.
- * @throws {MidnightTakeBoundTooLooseError} when the target's slippage bound is more than 10% looser than the outcome at the best price among the supplied offers.
+ * @throws {MidnightTakeBoundTooLooseError} when the target's slippage bound is more than 10% looser than the outcome of filling it across the supplied offers, best price first.
  * @throws {UnboundedMidnightTakeInputError} when `target.units`, `target.maxUnits` or
  *   `deadline` is `maxUint256`.
  * @throws {MidnightZeroReceiverError} when `receiver` is the zero address.

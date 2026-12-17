@@ -93,7 +93,7 @@ export interface MidnightTakeLendParams extends MidnightReferralFeeParams {
  *   `target.maxBuyerAssets` exceeds `uint128` (an SDK cap: the bundle accepts `uint256`, but a
  *   higher ceiling gives no slippage protection); when `maxContinuousFee` or `deadline` exceeds
  *   `uint256`; or when `nativeAmount` exceeds the maximum wNative amount this call can pull.
- * @throws {MidnightTakeBoundTooLooseError} when the target's slippage bound is more than 10% looser than the outcome at the best price among the supplied offers.
+ * @throws {MidnightTakeBoundTooLooseError} when the target's slippage bound is more than 10% looser than the outcome of filling it across the supplied offers, best price first.
  * @throws {UnboundedMidnightTakeInputError} when `target.units`, `target.maxBuyerAssets` or
  *   `deadline` is `maxUint256`.
  * @throws {MidnightContractReceiverError} when `referralFeeRecipient` is a Midnight protocol

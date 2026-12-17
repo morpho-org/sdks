@@ -10,7 +10,7 @@ import (
 )
 
 func TestParityMidnightRolling(t *testing.T) {
-	runParity(t, "rolling", parityIntent[MidnightRollingIntent], nil)
+	runParity(t, "rolling", parityIntent[MidnightRollingIntent], verifyWithParityProof)
 }
 
 func rollingCase(t *testing.T, name string) (MidnightRollingIntent, []CalldataCall) {

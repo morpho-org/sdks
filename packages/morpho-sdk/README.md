@@ -503,7 +503,8 @@ const tx = output.buildTx();
 ```
 
 `expectedUnits` is the units the quote expects for these assets. Derive `minUnits` from it: a floor
-more than 10% below the outcome at the best supplied offer throws `MidnightTakeBoundTooLooseError`.
+more than 10% below the outcome of filling the assets across the supplied offers, best price
+first, throws `MidnightTakeBoundTooLooseError`.
 
 ### Vault V2: sell Midnight adapter credit (unaudited)
 

@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs';
 import type { ZeroExLeverageSwapKind, ZeroExTrustedSigningKeys } from '../../src/index.js';
 
 /**
- * Key id and public key 0x documented for its response signatures on 2026-12-11. The recordings under
- * `zeroExSignedResponses/` use this key. Kept apart from `ZERO_EX_SIGNING_KEYS` so the tests that pass it keep
+ * Key id and public key 0x documented for its response signatures on 2026-12-11, when the responses under
+ * `zeroExSignedResponses/` were recorded. Kept apart from `ZERO_EX_SIGNING_KEYS` so the tests that pass it keep
  * verifying the recordings after the SDK follows a 0x rotation; the constant's own tests change with the rotation.
  *
  * @see https://docs.0x.org/docs/developer-resources/response-signatures#public-keys
@@ -52,7 +52,7 @@ interface RecordedFile {
 }
 
 /**
- * Loads a response recorded from the 0x API with `Accept-Signature`: the request URL, the status, the
+ * Loads a response recorded from the 0x API on 2026-12-11 with `Accept-Signature`: the request URL, the status, the
  * headers and the exact body bytes. `created` is the signature's own time, the clock the tests verify at.
  */
 export function loadSignedResponse(

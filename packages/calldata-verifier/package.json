@@ -1,6 +1,6 @@
 {
   "name": "@morpho-org/calldata-verifier",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "Verify Morpho action calldata locally before signing.",
   "homepage": "https://github.com/morpho-org/sdks",
   "bugs": {

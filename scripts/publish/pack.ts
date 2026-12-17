@@ -17,6 +17,7 @@ import { parseArgs } from 'node:util';
 import type { TarballIdentity } from './read-tarball-identity.ts';
 
 import { isMain, reportCliError, writeStdout } from '../workflow.ts';
+import { parseRepository } from './repository.ts';
 import { SEMVER_PATTERN } from './verify-tarball-manifest.ts';
 
 /** A package that is published to npm. */
@@ -52,7 +53,23 @@ export function publicIdentity(manifest: unknown, location: string): TarballIden
 }
 
 /**
- * Lists the packages under `packages/` that are published to npm.
+ * Tells whether a parsed `package.json` names a repository other than
+ * morpho-org/sdks. Such a package is published from that repository, so this
+ * repository's release versions it but doesn't publish it.
+ *
+ * @param manifest - Parsed `package.json`.
+ * @param location - Where it came from, for error messages.
+ * @returns Whether its `repository` names another repository.
+ * @throws If `repository` isn't a GitHub repository or its directory isn't a relative path.
+ */
+export function publishedFromOwnRepository(manifest: unknown, location: string): boolean {
+  const repository = parseRepository(manifest, location);
+  return repository !== undefined && repository.repo !== 'morpho-org/sdks';
+}
+
+/**
+ * Lists the packages under `packages/` that this repository's release
+ * publishes to npm.
  *
  * @param root - Repository root.
  * @returns The packages, sorted by directory.
@@ -63,13 +80,13 @@ export function listPublicPackages(root: string): PublicPackage[] {
     const dir = `packages/${name}`;
     const manifestPath = join(root, dir, 'package.json');
     if (!existsSync(manifestPath)) continue;
-    const identity = publicIdentity(
-      JSON.parse(readFileSync(manifestPath, 'utf8')),
-      `"${dir}/package.json"`,
-    );
+    const manifest: unknown = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    const location = `"${dir}/package.json"`;
+    const identity = publicIdentity(manifest, location);
     // Rejected here too, so the npm pack and the pre-sync gates stop before publishing.
     if (identity && existsSync(join(root, dir, 'go.mod'))) throw new Error(publicGoModule(dir));
-    if (identity) packages.push({ dir, ...identity });
+    if (identity && !publishedFromOwnRepository(manifest, location))
+      packages.push({ dir, ...identity });
   }
   return packages;
 }

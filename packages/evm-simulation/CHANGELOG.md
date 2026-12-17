@@ -1,5 +1,13 @@
 # @morpho-org/evm-simulation
 
+## 9.9.1
+
+### Patch Changes
+
+- Check a Midnight take's slippage bound against the outcome of filling it across the supplied offers, best price first and each offer up to its `units`, instead of the whole target at the best offer's price. A take whose best offer is smaller than its target and whose next offers are more than 10% worse was refused with `MidnightTakeBoundTooLooseError` even when its bound matched its exact fill; it now builds. `validateMidnightTakeBound` sorts the offers itself, prices any part of the target the offers cannot fill at the best offer, and never refuses a bound it accepted before. `simulate()` applies the same check to MidnightBundlesV2 takes.
+- Updated dependencies
+  - @morpho-org/morpho-sdk@10.15.2
+
 ## 9.9.0
 
 ### Minor Changes

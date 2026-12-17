@@ -26,8 +26,8 @@ export const MIDNIGHT_MAX_REFERRAL_FEE_PCT = MathLib.WAD / 10n;
 export const MAX_SLIPPAGE_TOLERANCE = MathLib.WAD / 10n;
 
 /**
- * Largest WAD-scaled gap accepted between a Midnight take's slippage bound and the outcome at the
- * best price among its supplied offers, and between a buy's `maxContinuousFee` and the market fee:
+ * Largest WAD-scaled gap accepted between a Midnight take's slippage bound and the outcome of
+ * filling it across its supplied offers, best price first, and between a buy's `maxContinuousFee` and the market fee:
  * 10%, the value of `MAX_SLIPPAGE_TOLERANCE`.
  */
 export const MIDNIGHT_MAX_TAKE_SLIPPAGE = MathLib.WAD / 10n;

@@ -348,7 +348,7 @@ export class SimulationLogAssertError extends SimulationExecutionError {
 
 /**
  * A MidnightBundlesV2 take signs a slippage bound more than the SDK's Midnight take maximum (10%) looser than the
- * outcome at the best tick among the offers in its calldata, at the largest settlement fee. The SDK's take builders
+ * outcome of filling it across the offers in its calldata, best price first, at the largest settlement fee. The SDK's take builders
  * refuse the same bound. Not bypassable. Extends {@link SimulationSafetyError}.
  */
 export class MidnightTakeBoundTooLooseSimulationError extends SimulationSafetyError {
@@ -384,7 +384,7 @@ export class MidnightTakeBoundTooLooseSimulationError extends SimulationSafetyEr
   ) {
     const isFloor = bound.field === 'target.minUnits' || bound.field === 'target.minSellerAssets';
     super(
-      `Transaction "${transactionIndex}" signs a Midnight take whose "${bound.field}" "${bound.value}" is ${isFloor ? 'below' : 'above'} "${bound.limit}", the loosest bound within 10% of the best price among its offers. Rebuild the take from a fresh quote with a tighter bound.`,
+      `Transaction "${transactionIndex}" signs a Midnight take whose "${bound.field}" "${bound.value}" is ${isFloor ? 'below' : 'above'} "${bound.limit}", the loosest bound within 10% of the outcome across its offers, best price first. Rebuild the take from a fresh quote with a tighter bound.`,
     );
     this.transactionIndex = transactionIndex;
     this.field = bound.field;

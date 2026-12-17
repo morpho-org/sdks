@@ -349,7 +349,7 @@ export async function runSimulation(params: {
     }
     const [, prices] = await withinDeadline(Promise.all(reads));
     // A Midnight take's signed slippage bound must stay within the builders' maximum distance
-    // from the best price among its own offers.
+    // from the outcome across its own offers, best price first.
     signedBoundFailures = [
       ...leverOracleFailures({ levers, prices }),
       ...midnightTakeBoundFailures({

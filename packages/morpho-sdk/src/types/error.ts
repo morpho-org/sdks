@@ -2121,7 +2121,7 @@ export class MidnightContinuousFeeAboveMaxError extends Error {
 
 /**
  * Thrown when a Midnight take's slippage bound is more than `MIDNIGHT_MAX_TAKE_SLIPPAGE` (10%)
- * looser than the outcome at the best price among the supplied offers, so it would not protect the
+ * looser than the outcome of filling it across the supplied offers, best price first, so it would not protect the
  * taker against a worse fill.
  */
 export class MidnightTakeBoundTooLooseError extends Error {
@@ -2149,7 +2149,7 @@ export class MidnightTakeBoundTooLooseError extends Error {
   }) {
     const isFloor = params.field === 'target.minUnits' || params.field === 'target.minSellerAssets';
     super(
-      `Midnight "${params.field}" "${params.value}" is ${isFloor ? 'below' : 'above'} "${params.limit}", the loosest bound within 10% of the best price among the supplied offers. ${isFloor ? 'Raise' : 'Lower'} it to at ${isFloor ? 'least' : 'most'} "${params.limit}" or refresh the quote.`,
+      `Midnight "${params.field}" "${params.value}" is ${isFloor ? 'below' : 'above'} "${params.limit}", the loosest bound within 10% of the outcome across the supplied offers, best price first. ${isFloor ? 'Raise' : 'Lower'} it to at ${isFloor ? 'least' : 'most'} "${params.limit}" or refresh the quote.`,
     );
     this.field = params.field;
     this.value = params.value;

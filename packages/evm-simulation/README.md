@@ -2218,6 +2218,12 @@ incentive ramp passes when its event matches the declared effect; a disabling
 effect fails on an enabling event, and any extra enabling configuration fails with
 `UnexpectedMidnightRollConfigError`.
 
+For a manual Midnight-to-Blue self-roll (`midnight.roll_to_blue`), simulate the
+optional authorizations, enabling `setConfig` and `roll` together in that order.
+Use one roll limit with the reviewed full debt, a 900-second window, zero
+incentives and `maxUint256` as the minimum roll size. Verify the exact sequence
+and terms separately with the calldata verifier.
+
 The roll limit measures the sender's own position, so it covers a borrower rolling
 its own debt. BlueFallbackRolling also lets any account send `roll` for a borrower
 inside a registered window and collect the configured incentive; that caller's
@@ -2234,7 +2240,7 @@ at `MIDNIGHT_MAX_SETTLEMENT_FEE`, the check the SDK's take builders refuse with:
 
 | Outcome                                                                                 | Report                                                                                                                                           |
 | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Bound within 10% of the outcome at the best tick among the take's offers                | The run continues.                                                                                                                               |
+| Bound within 10% of the outcome across the take's offers, best price first              | The run continues.                                                                                                                               |
 | Bound more than 10% looser                                                              | `ok: false` with `MidnightTakeBoundTooLooseSimulationError` (`MIDNIGHT_TAKE_BOUND_TOO_LOOSE`): `transactionIndex`, `field`, `value` and `limit`. |
 | No offer with positive units and a positive tick price, or a `units: maxUint256` target | The run continues: the take's size or price is unknown from calldata.                                                                            |
 | The take's arguments do not decode                                                      | `ok: false` with `SimulationValidationError`.                                                                                                    |
