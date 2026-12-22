@@ -1,5 +1,11 @@
 # @morpho-org/morpho-sdk
 
+## 10.15.3
+
+### Patch Changes
+
+- Allow 0x to route Lever, Delever and Close quotes through TideFi again. Swaps can revert if price updates stop. Upgrade services that share signed quotes together or fetch a fresh quote on the receiving service because the signed URL has changed.
+
 ## 10.15.2
 
 ### Patch Changes

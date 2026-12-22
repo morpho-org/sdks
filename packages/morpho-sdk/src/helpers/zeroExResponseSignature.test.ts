@@ -8,7 +8,7 @@ import {
   loadSignedResponse,
   RECORDED_KEY_ID,
   recordedSigningKeys,
-  signedQuoteNames,
+  signedResponseNames,
 } from '../../test/fixtures/zeroExSignedResponses.js';
 import {
   ZeroExInvalidSigningKeyError,
@@ -101,7 +101,7 @@ describe('[INV-18] ZERO_EX_SIGNING_KEYS', () => {
   test('default: holds the key 0x publishes, which verifies every recorded response', () => {
     expect(ZERO_EX_SIGNING_KEYS).toEqual(recordedSigningKeys);
     expect(validateZeroExSigningKeys(ZERO_EX_SIGNING_KEYS)).toBeUndefined();
-    for (const name of signedQuoteNames) {
+    for (const name of signedResponseNames) {
       const response = loadSignedResponse(name);
       expect(
         verifyZeroExResponseSignature({
@@ -122,7 +122,7 @@ describe('[INV-18] ZERO_EX_SIGNING_KEYS', () => {
 });
 
 describe('[INV-18] verifyZeroExResponseSignature', () => {
-  test.each(signedQuoteNames)('default: accepts the recorded 0x response %s', (name) => {
+  test.each(signedResponseNames)('default: accepts the recorded 0x response %s', (name) => {
     const response = loadSignedResponse(name);
 
     expect(

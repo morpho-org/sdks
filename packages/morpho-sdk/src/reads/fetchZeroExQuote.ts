@@ -59,19 +59,20 @@ const ZERO_EX_API_VERSION = 'v2';
  * 0x liquidity sources `fetchZeroExQuote` excludes from every leverage quote, on every chain, as the `excludedSources`
  * request parameter. The `deadline` parameter does not filter RFQ and other short-lived sources (`0x_RFQ`, `Bebop`,
  * `Swaap_V2` and `Native_V2`): their fills carry the maker's own expiry. 0x also confirmed that the propAMMs
- * `Kipseli`, `Metric_V2` and `TideFi` update prices each block and their quotes can expire within seconds, before a
+ * `Kipseli` and `Metric_V2` update prices each block and their quotes can expire within seconds, before a
  * user can sign and submit the transaction. `validateZeroExQuote` refuses signed orders and short time bounds it can
  * read from calldata, but cannot detect expiry for venues that go stale without encoding a time bound.
+ * `LunarBase` rejects the swap on Base when the transaction has already called Morpho Blue, as every leverage swap has.
  *
  * @example
  * ```ts
  * import { ZERO_EX_LEVERAGE_EXCLUDED_SOURCES } from "@morpho-org/morpho-sdk";
  *
- * ZERO_EX_LEVERAGE_EXCLUDED_SOURCES; // "0x_RFQ,Bebop,Swaap_V2,Native_V2,Kipseli,Metric_V2,TideFi"
+ * ZERO_EX_LEVERAGE_EXCLUDED_SOURCES; // "0x_RFQ,Bebop,Swaap_V2,Native_V2,Kipseli,Metric_V2,LunarBase"
  * ```
  */
 export const ZERO_EX_LEVERAGE_EXCLUDED_SOURCES =
-  '0x_RFQ,Bebop,Swaap_V2,Native_V2,Kipseli,Metric_V2,TideFi';
+  '0x_RFQ,Bebop,Swaap_V2,Native_V2,Kipseli,Metric_V2,LunarBase';
 
 type JsonObject = Readonly<Record<string, unknown>>;
 
@@ -390,13 +391,13 @@ type ZeroExQuoteRequest = {
  * slippage passed to 0x (rounded down to 0x's parts-per-million) as the tolerance 0x should quote with: a nonzero
  * slippage below one part per million (under 1e12, WAD-scaled) is sent as `slippagePpm` 0 without an error, so 0x
  * quotes it with no tolerance. It always sends {@link ZERO_EX_LEVERAGE_EXCLUDED_SOURCES} as `excludedSources`, the
- * listed RFQ and other short-lived sources, including propAMMs whose quotes can expire within seconds. It sends
- * `deadline`, which 0x writes as the deadline of the permit its
+ * listed RFQ and other short-lived sources, including propAMMs whose quotes can expire within seconds, and LunarBase.
+ * It sends `deadline`, which 0x writes as the deadline of the permit its
  * Settler actions pull the sell token with, instead of its default of the quote block's timestamp plus 300 seconds,
  * and as the router deadlines of its AMM calls. Neither request parameter is
  * the guarantee on its own: `validateZeroExQuote` refuses a quote whose Settler actions fill a signed order or show a
- * time bound short of `deadline`. A venue whose validity depends on an offchain keeper, with no time bound in the
- * calldata, is kept out only by the excluded sources.
+ * time bound short of `deadline`. TideFi is eligible for routing. If its per-block price updates stop,
+ * a swap can revert within seconds even when the calldata passes validation.
  * The fetch
  * never checks the response's amounts against an action bound: 0x applies that tolerance to its own minimum or
  * sell cap, and the action's swap input cap and output floor are enforced separately.

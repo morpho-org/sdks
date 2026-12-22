@@ -273,6 +273,21 @@ describe.sequential('[INV-18] fetchZeroExQuote response signature verification',
     },
   );
 
+  test.each([undefined, recordedSigningKeys])(
+    'failure: verifies the recorded 0x no-liquidity response with keys %s',
+    async (trustedSigningKeys) => {
+      const response = loadSignedResponse('signed-b-no-liquidity');
+      vi.setSystemTime(response.created * 1000);
+      const { fetch, calls } = replay(response);
+
+      await expect(
+        fetchZeroExQuote({ ...request(response), trustedSigningKeys, fetch }),
+      ).rejects.toThrow(ZeroExQuoteNoLiquidityError);
+      expect(calls[0]?.url).toBe(response.url);
+      expect(calls[0]?.headers.get('accept-signature')).toBe('sig=()');
+    },
+  );
+
   test('failure: a verified no-liquidity response still throws ZeroExQuoteNoLiquidityError', async () => {
     const privateKey = new Uint8Array(32).fill(9);
     const keyId = '0x-signing-key-test-no-liquidity';

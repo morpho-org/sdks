@@ -236,6 +236,10 @@ seconds of the clock, coverage of the status, the body digest and the request's 
 that hashes to `Content-Digest`, and a valid signature. Each failure has its own error class under
 `ZeroExResponseSignatureError`, itself a `ZeroExQuoteError`.
 
+0x signs the full request URL, including `excludedSources`. SDK versions with different exclusion lists
+rebuild different URLs, so signature verification fails across those versions. Upgrade quoting and replaying
+services together, or have the receiving service fetch a fresh quote and rebuild the action during rollout.
+
 A service that receives a quote from another one must not trust the quote that travels beside the proof: the proof
 only shows that `signedResponse.body` is what 0x answered for `signedResponse.url`. Replay it through
 `fetchZeroExQuote` with the action's own parameters and a `fetch` that returns the recorded response. The SDK then
@@ -307,7 +311,10 @@ The no-swap exits are the Blue methods `repay` and `supplyCollateral`, which red
 Send each `lever`, `delever` or `close` in its own transaction: ZeroExLeverageBundlesV1 accepts one call per
 transaction, so a smart-account batch or an ERC-4337 bundle with a second one reverts with `Reentrancy`.
 
-Leverage swaps keep short-lived quotes out: `fetchZeroExQuote` asks 0x to exclude
+TideFi relies on per-block price updates. If updates stop, a swap can revert within seconds even after validation.
+Advancing a fork's clock leaves prices frozen. To test a delayed swap, replay it against a later Base block
+that includes intervening updates.
+`fetchZeroExQuote` asks 0x to exclude
 `ZERO_EX_LEVERAGE_EXCLUDED_SOURCES`, and `validateZeroExQuote` refuses a quote in which it finds a
 signed-order fill (`ZeroExQuoteSignedOrderActionError`), a time bound before the action's deadline
 (`ZeroExQuoteShortTimeBoundError`), a Settler action it does not accept
