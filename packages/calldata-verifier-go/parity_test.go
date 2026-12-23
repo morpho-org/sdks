@@ -248,6 +248,10 @@ func TestParityBlueLeverage(t *testing.T) {
 	runParity(t, "leverage", parityIntent[BlueLeverageCalldataIntent], nil)
 }
 
+func TestParityVaultMidnight(t *testing.T) {
+	runParity(t, "allocator", parityIntent[VaultMidnightIntent], nil)
+}
+
 func TestParityMidnightAdapter(t *testing.T) {
 	runParity(t, "adapter", parityIntent[MidnightAdapterIntent], nil)
 }

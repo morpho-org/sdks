@@ -1,6 +1,6 @@
 {
   "name": "@morpho-org/midnight-sdk",
-  "version": "2.12.0",
+  "version": "2.12.1",
   "description": "Viem-based package for Morpho Midnight that exports protocol utilities, fetch helpers, and Midnight API utilities under a dedicated API subpath.",
   "homepage": "https://github.com/morpho-org/sdks",
   "bugs": {

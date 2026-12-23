@@ -122,6 +122,7 @@ export const NO_WNATIVE_MIRROR_WRAPPERS: ReadonlyMap<number, Address> = new Map<
   [ChainId.ModeMainnet, '0x4200000000000000000000000000000000000006'],
   [ChainId.SeiMainnet, '0xE30feDd158A2e3b13e9badaeABaFc5516e95e8C7'],
   [ChainId.AbstractMainnet, '0x3439153EB7AF838Ad19d56E1571FBD09333C2809'],
+  [ChainId.GensynMainnet, '0x4200000000000000000000000000000000000006'],
 ]);
 
 /**

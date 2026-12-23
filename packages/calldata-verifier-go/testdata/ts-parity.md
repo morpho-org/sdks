@@ -3,8 +3,8 @@
 Reference: the `@morpho-org/calldata-verifier` source and tests in this repository,
 at the commit that contains this file.
 
-All **470 declarations** are accounted for: **34 mapped** to Go
-tests, **425 ported** as **2669 distinct verifier inputs**, and **11 JS-only**.
+All **474 declarations** are accounted for: **35 mapped** to Go
+tests, **428 ported** as **2720 distinct verifier inputs**, and **11 JS-only**.
 A declaration using `it.each` or `test.each` may expand to multiple tests. The
 parenthesized counts below are distinct verifier inputs per ported declaration.
 
@@ -203,6 +203,7 @@ See [regeneration instructions](parity-generation.md) after a TypeScript change.
 | `leverageRecordedRoutes.test.ts:389` | default: accepts an SDK-built exact-output Delever over the recorded exact-output WETH to USDC route | Ported: `TestParityBlueLeverage/leverageRecordedRoutes.test.ts:389` (1) |
 | `leverageRecordedRoutes.test.ts:393` | default: accepts an SDK-built Close over the recorded exact-output WETH to USDC route | Ported: `TestParityBlueLeverage/leverageRecordedRoutes.test.ts:393` (1) |
 | `leverageRecordedRoutes.test.ts:397` | error: refuses a $name whose route pulls another amount than it signs | Ported: `TestParityBlueLeverage/leverageRecordedRoutes.test.ts:397` (4) |
+| `midnight.sellerReceiver.test.ts:11` | %s | Mapped: `TestMidnightFillSellerReceiver` |
 | `midnight.test.ts:36` | rejects all mode and unknown units on collateral supplies | Ported: `TestParityMidnight/midnight.test.ts:36` (2) |
 | `midnight.test.ts:51` | verifies %s and rejects another market | Mapped: `TestMidnightMarketVectors` |
 | `midnight.test.ts:61` | rejects a $intent.action deadline less than two hours before maturity | Ported: `TestParityMidnight/midnight.test.ts:61` (4) |
@@ -437,6 +438,9 @@ See [regeneration instructions](parity-generation.md) after a TypeScript change.
 | `midnightSdk.test.ts:253` | verifies an SDK-built Midnight withdrawal with a deadline inside the borrow cutoff | Ported: `TestParityMidnight/midnightSdk.test.ts:253` (1) |
 | `midnightSdk.test.ts:304` | verifies SDK-built $intent.action and rejects modified parameters | Ported: `TestParityMidnight/midnightSdk.test.ts:304` (69) |
 | `midnightSdk.test.ts:350` | verifies SDK-built native midnight.supply_collateral and rejects modified parameters | Ported: `TestParityMidnight/midnightSdk.test.ts:350` (12) |
+| `vaultMidnight.test.ts:32` | deallocates adapter credit only to the parent vault for the resolved units | Ported: `TestParityVaultMidnight/vaultMidnight.test.ts:32` (11) |
+| `vaultMidnight.test.ts:86` | cancels exactly one group through the adapter | Ported: `TestParityVaultMidnight/vaultMidnight.test.ts:86` (9) |
+| `vaultMidnight.test.ts:106` | checks adapter rate publication with isSubRatifier=%s | Ported: `TestParityVaultMidnight/vaultMidnight.test.ts:106` (31) |
 | `vaultSdk.test.ts:80` | binds %s approvals to the requested asset | Ported: `TestParityVault/vaultSdk.test.ts:80` (12) |
 | `vaultSdk.test.ts:171` | verifies a vault deposit with an SDK-encoded ERC-2612 permit | Ported: `TestParityVault/vaultSdk.test.ts:171` (1) |
 | `vaultSdk.test.ts:189` | checks that a %s vault redemption's permit or approval covers the encoded shares | Ported: `TestParityVault/vaultSdk.test.ts:189` (12) |

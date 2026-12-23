@@ -46,9 +46,32 @@ export function assertPlanMatchesIntent(
   }
   const operation = plan.steps[stepIndex] as Step;
   const requests = usedRequests(plan, { operation, stepIndex });
-  plan.steps.slice(0, stepIndex).forEach((step, index) => {
-    assertPrerequisite(step, { index, plan, expected });
-  });
+  if (expected.action.type === 'vaultV2MidnightPost') {
+    const types = expected.publication?.isSubRatifier
+      ? ['vaultV2MidnightApprove']
+      : ['vaultV2MidnightEnable', 'vaultV2MidnightApprove'];
+    if (stepIndex !== types.length) {
+      throw mismatch({ field: 'steps', message: 'has the wrong number of allocator approvals' });
+    }
+    const wanted = expected.action.inputs;
+    types.forEach((type, index) => {
+      const action = plan.steps[index]?.action;
+      if (
+        action?.type !== type ||
+        firstDifference({ actual: action.inputs, wanted }, 'inputs') !== undefined
+      ) {
+        throw mismatch({
+          field: 'steps',
+          stepIndex: index,
+          message: 'has an allocator approval inconsistent with the intended offer root',
+        });
+      }
+    });
+  } else {
+    plan.steps.slice(0, stepIndex).forEach((step, index) => {
+      assertPrerequisite(step, { index, plan, expected });
+    });
+  }
   const granted = plan.steps
     .slice(0, stepIndex)
     .some(({ action }) => action.type === 'zeroExLeverageAuthorization');

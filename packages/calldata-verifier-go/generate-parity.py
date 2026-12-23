@@ -31,6 +31,7 @@ owner = {
     "midnightOffersSdk": "offers",
     "midnightRolling": "rolling",
     "midnightRollingSdk": "rolling",
+    "vaultMidnight": "allocator",
     "vaultSdk": "vault",
     "verifyCalldata": "vault",
 }
@@ -117,6 +118,8 @@ mapped = {
         "TestBlueVectors"),
     ("midnight", 51): ("verifies %s and rejects another market", "b50066e0abe1",
         "TestMidnightMarketVectors"),
+    ("midnight.sellerReceiver", 11): ("%s", "625169516e66",
+        "TestMidnightFillSellerReceiver"),
     ("midnightMakers", 869): ("behavior: every MidnightBundlesV2 chain can derive the BlueBuyCallback", "77fb32366b01",
         "TestMidnightBundleCallbackDeployments"),
     ("actionsVersion", 14): ("default", "b92c19485902",
@@ -285,6 +288,7 @@ def check_go_tests():
                          + ", ".join(missing) + ". Update `go_parity_tests` or `mapped`.")
 
 go_parity_tests = {
+    "allocator": "TestParityVaultMidnight",
     "adapter": "TestParityMidnightAdapter", "blue": "TestParityBlue", "leverage": "TestParityBlueLeverage",
     "makers": "TestParityMidnightMakers", "midnight": "TestParityMidnight", "offers": "TestParityMidnightOffers",
     "proof": "TestParityProof", "rolling": "TestParityMidnightRolling", "vault": "TestParityVault",

@@ -179,14 +179,6 @@ func checkMidnightAdapterOrder(ctx midnightContext, intent MidnightAdapterIntent
 	if err := ctx.fills(fills, !buy, intent.Adapter, intent.Vault); err != nil {
 		return err
 	}
-	if buy {
-		for i := 0; i < fills.Len(); i++ {
-			offer := fills.Index(i).FieldByName("Offer")
-			if offer.FieldByName("ReceiverIfMakerIsSeller").Interface().(common.Address) == (common.Address{}) {
-				return callError("offer_fills", &call)
-			}
-		}
-	}
 	deadline := args[len(args)-1].(*big.Int)
 	if deadline.Sign() == 0 || deadline.Cmp(maxUint256) == 0 {
 		return amountError("deadline", call)

@@ -94,8 +94,10 @@ test.each([
   },
 );
 
-test('withdrawal plan params do not accept slippage tolerance', () => {
-  expectTypeOf<VaultV2WithdrawPlanParams>().not.toHaveProperty('slippageTolerance');
+test('withdrawal plan params accept optional bigint slippage tolerance', () => {
+  expectTypeOf<VaultV2WithdrawPlanParams['slippageTolerance']>().toEqualTypeOf<
+    bigint | undefined
+  >();
   expectTypeOf<VaultV2WithdrawPlanParams>().not.toHaveProperty('deployless');
 });
 

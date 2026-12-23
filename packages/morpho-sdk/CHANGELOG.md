@@ -1,5 +1,23 @@
 # @morpho-org/morpho-sdk
 
+## 10.16.0
+
+### Minor Changes
+
+- Allow Vault V1 and V2 exact-asset withdrawal plans to use a caller-selected WAD-scaled share-allowance tolerance. Omit it to keep the 3 bps default, or pass `0n` to disable the buffer. This does not impose an on-chain slippage limit or change the stored plan format.
+
+  Upgrade `@morpho-org/morpho-sdk` and `@morpho-org/evm-simulation` together before using a custom withdrawal tolerance with `simulateTransactionPlan`. The simulator rebuilds the allowance quote from the intent and must resolve an SDK that honors the same tolerance.
+
+- Reject a market's entry gate as a Midnight asset or referral fee recipient. The existing `MidnightContractReceiverError` identifies the blocked destination as `enterGate`.
+- Reject takeable Midnight offers whose expiry precedes their start, and require exactly one nonzero offer cap when building a take or restoring a take plan. Valid offer caps and time windows are unchanged.
+- Build Vault V2 Midnight allocator transactions and serializable TransactionPlans for credit redemption, offer group cancellation and single or multi-market rate lending. Simulate the adapter's credit and vault payout and verify the ordered calls in TypeScript and Go.
+
+### Patch Changes
+
+- Exclude LunarBase from 0x quotes for Lever, Delever and Close. On Base, LunarBase rejects the swap when the transaction has already called Morpho Blue, so the transaction reverts. Upgrade services that share signed quotes together or fetch a fresh quote on the receiving service because the signed URL has changed.
+- Updated dependencies
+  - @morpho-org/midnight-sdk@2.12.1
+
 ## 10.15.3
 
 ### Patch Changes

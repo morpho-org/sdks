@@ -1,3 +1,5 @@
+import { InvalidOfferParameterError, OfferUtils } from '@morpho-org/midnight-sdk';
+
 import { InvalidBigIntInputError } from '../../types/error.js';
 import { InvalidTransactionPlanError } from '../error.js';
 import { getPlanObject, validatePlanFields } from '../validation.js';
@@ -106,7 +108,7 @@ export function validateStoredMidnightMarket(
   }
 }
 
-/** @internal Validates ABI-ready quote fields without testing onchain fill availability. */
+/** @internal Validates stored quote fields, cap shape and time windows without checking onchain availability. */
 export function validateStoredMidnightFills(
   value: unknown,
   { path, chainId }: StoredMarketContext,
@@ -145,6 +147,26 @@ export function validateStoredMidnightFills(
         continuousFeeCap: 'uint256 bigint',
       },
     });
+    try {
+      // The shape check above has already validated these as unsigned bigints.
+      OfferUtils.validateOfferCaps({
+        maxUnits: offer.maxUnits as bigint,
+        maxAssets: offer.maxAssets as bigint,
+      });
+      OfferUtils.validateOfferTimeRange({
+        start: offer.start as bigint,
+        expiry: offer.expiry as bigint,
+      });
+    } catch (cause) {
+      if (!(cause instanceof InvalidOfferParameterError)) {
+        throw cause;
+      }
+      throw new InvalidTransactionPlanError({
+        path: cause.parameter === 'expiry' ? `${offerPath}.expiry` : offerPath,
+        reason: cause.message,
+        cause,
+      });
+    }
     // The offer's market tuple is independently present in the quote.
     validateStoredMidnightMarket(offer.market, {
       path: `${offerPath}.market`,

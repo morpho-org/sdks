@@ -153,6 +153,7 @@ export type {
 export { SIMULATION_MODES } from './params.js';
 export {
   toMidnightRollSimulationLimits,
+  toVaultV2MidnightSimulationLimits,
   toSimulationAuthorizations,
   toSimulationLimits,
 } from './requirements/index.js';

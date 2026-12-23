@@ -127,3 +127,12 @@ export type { VaultV2RedeemPlanParams } from './vaultv2/redeem.js';
 export { prepareVaultV2Redeem } from './vaultv2/redeem.js';
 export type { VaultV2WithdrawPlanParams } from './vaultv2/withdraw.js';
 export { prepareVaultV2Withdraw } from './vaultv2/withdraw.js';
+
+export type { VaultV2MidnightRedeemPlanParams } from './vaultv2/midnight.js';
+export { prepareVaultV2MidnightRedeem } from './vaultv2/midnight.js';
+
+export type { VaultV2MidnightCancelPlanParams } from './vaultv2/midnight.js';
+export { prepareVaultV2MidnightCancel } from './vaultv2/midnight.js';
+
+export type { VaultV2MidnightMakeLendPlanParams } from './vaultv2/midnight.js';
+export { prepareVaultV2MidnightMakeLend } from './vaultv2/midnight.js';

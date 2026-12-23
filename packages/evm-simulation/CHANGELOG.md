@@ -1,5 +1,24 @@
 # @morpho-org/evm-simulation
 
+## 9.10.0
+
+### Minor Changes
+
+- Build Vault V2 Midnight allocator transactions and serializable TransactionPlans for credit redemption, offer group cancellation and single or multi-market rate lending. Simulate the adapter's credit and vault payout and verify the ordered calls in TypeScript and Go.
+
+### Patch Changes
+
+- Correct wrapped-native transfer accounting for Gensyn Mainnet.
+- Measure gross share burns for typed vault exit limits independently of incoming vault shares. Quote-only limits still use the net balance change.
+- Require each public allocation in a typed Blue Lever simulation to target the declared market.
+- Include Blue and Midnight liquidations in unexpected position-change warnings.
+- Allow Vault V1 and V2 exact-asset withdrawal plans to use a caller-selected WAD-scaled share-allowance tolerance. Omit it to keep the 3 bps default, or pass `0n` to disable the buffer. This does not impose an on-chain slippage limit or change the stored plan format.
+
+  Upgrade `@morpho-org/morpho-sdk` and `@morpho-org/evm-simulation` together before using a custom withdrawal tolerance with `simulateTransactionPlan`. The simulator rebuilds the allowance quote from the intent and must resolve an SDK that honors the same tolerance.
+
+- Updated dependencies
+  - @morpho-org/morpho-sdk@10.16.0
+
 ## 9.9.1
 
 ### Patch Changes

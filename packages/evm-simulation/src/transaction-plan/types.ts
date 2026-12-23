@@ -149,6 +149,14 @@ export interface MidnightPositionDelta {
  */
 export type TransactionPlanGrant =
   | {
+      readonly type: 'midnightRootRatification';
+      readonly contract: Address;
+      readonly owner: Address;
+      readonly root: Hex;
+      readonly before: boolean;
+      readonly after: boolean;
+    }
+  | {
       readonly type: 'erc20Allowance';
       readonly token: Address;
       readonly owner: Address;
@@ -157,8 +165,8 @@ export type TransactionPlanGrant =
       readonly after: bigint;
     }
   | {
-      readonly type: 'morphoAuthorization' | 'midnightAuthorization';
-      /** Morpho or Midnight. */
+      readonly type: 'morphoAuthorization' | 'midnightAuthorization' | 'midnightSubRatifier';
+      /** Authorization contract. */
       readonly contract: Address;
       readonly owner: Address;
       readonly authorized: Address;
@@ -189,7 +197,7 @@ export interface TransactionPlanOutcome {
   readonly tokenDeltas: readonly AccountAssetChanges[];
   /** Non-zero Blue position changes per market and account, sorted by market then account. */
   readonly bluePositions: readonly BluePositionDelta[];
-  /** The signer's Midnight position change in every Midnight market the plan names. */
+  /** Midnight position changes for the adapter on allocator redemption and the signer otherwise. */
   readonly midnightPositions: readonly MidnightPositionDelta[];
   /**
    * Every grant the plan's steps and signature requests give, with its value before and after. In

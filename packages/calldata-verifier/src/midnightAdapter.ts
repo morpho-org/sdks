@@ -64,7 +64,12 @@ const guards = {
   sell: { units: 'min_assets', assets: 'max_units' },
   buy: { units: 'max_assets', assets: 'min_units' },
 } as const;
-const takerCallbackParams = [{ type: 'address' }, { type: 'bytes' }, { type: 'address' }] as const;
+/** Adapter callback funding and optional bound contract. @internal */
+export const takerCallbackParams = [
+  { type: 'address' },
+  { type: 'bytes' },
+  { type: 'address' },
+] as const;
 
 /**
  * Rejects a bound the SDK builder never encodes. A `slippage` guard carries no value to compare the bound with, so
@@ -128,9 +133,7 @@ function checkOrder(
       readonly market: Market;
       readonly target: bigint;
       readonly bound: bigint;
-      readonly fills: readonly (Parameters<typeof checkOfferFills>[0][number] & {
-        readonly offer: { readonly receiverIfMakerIsSeller: Address };
-      })[];
+      readonly fills: Parameters<typeof checkOfferFills>[0];
       readonly deadline: bigint;
     };
   },
@@ -166,15 +169,6 @@ function checkOrder(
     excludedMakers: [intent.account, adapter, intent.vault],
     take: intent,
   });
-  // A sell offer pays its maker through receiverIfMakerIsSeller, which the builder requires to be set; a buy offer
-  // never reads it.
-  if (
-    order.fills.some(
-      ({ offer }) => !offer.buy && sameAddress(offer.receiverIfMakerIsSeller, zeroAddress),
-    )
-  ) {
-    throw new CalldataCallError('offer_fills', call.id);
-  }
   if (order.deadline === 0n || order.deadline === maxUint256) {
     throw new CalldataAmountError('deadline', call.id);
   }
@@ -195,7 +189,8 @@ function verifyAdapterSell(intent: MidnightAdapterSellIntent, params: Chain) {
 }
 
 /** Decodes ABI-encoded `data` and requires it to be the canonical encoding of the decoded values. */
-function decodeExact<T>(
+/** Decode canonical nested ABI parameters. @internal */
+export function decodeExact<T>(
   data: Hex,
   {
     field,

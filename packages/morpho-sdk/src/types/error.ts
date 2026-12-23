@@ -2249,8 +2249,7 @@ export class MidnightZeroOnBehalfError extends Error {
 }
 
 /**
- * Thrown when a Midnight receiver is a Midnight protocol or market token contract that cannot
- * forward received assets.
+ * Thrown when a Midnight receiver is a blocked protocol contract, market token, or entry gate.
  */
 export class MidnightContractReceiverError extends Error {
   /** Receiver field supplied with the contract address. */
@@ -2260,7 +2259,7 @@ export class MidnightContractReceiverError extends Error {
   /** Midnight registry key (`"midnight"`, `"midnightBundlesV2"`,
    * `"midnightBlueBuyCallbackFactory"`, `"midnightMempool"`, `"ecrecoverRatifier"`,
    * `"ecrecoverAuthorizer"`, `"setterRatifier"`, `"priceRatifierV1"`,
-   * `"rateRatifierV1"`) or market token label (`"loanToken"`, `"collateralToken[i]"`)
+   * `"rateRatifierV1"`) or market contract label (`"loanToken"`, `"collateralToken[i]"`, `"enterGate"`)
    * identifying the matched contract. */
   public readonly contract:
     | 'midnight'
@@ -2273,31 +2272,21 @@ export class MidnightContractReceiverError extends Error {
     | 'priceRatifierV1'
     | 'rateRatifierV1'
     | 'loanToken'
-    | `collateralToken[${number}]`;
+    | `collateralToken[${number}]`
+    | 'enterGate';
 
   /**
    * @param params - Matched receiver field, contract address, and contract label.
    * @param params.field - Receiver field supplied with the contract address.
    * @param params.receiver - Contract address supplied as the receiver.
    * @param params.contract - Midnight registry key (for example `"midnightBundlesV2"`) or
-   *   market token label (`"loanToken"`, `"collateralToken[i]"`) identifying the matched
+   *   market contract label (`"loanToken"`, `"collateralToken[i]"`, `"enterGate"`) identifying the matched
    *   contract.
    */
   public constructor(params: {
     readonly field: 'receiver' | 'collateralReceiver' | 'referralFeeRecipient';
     readonly receiver: Address;
-    readonly contract:
-      | 'midnight'
-      | 'midnightBundlesV2'
-      | 'midnightBlueBuyCallbackFactory'
-      | 'midnightMempool'
-      | 'ecrecoverRatifier'
-      | 'ecrecoverAuthorizer'
-      | 'setterRatifier'
-      | 'priceRatifierV1'
-      | 'rateRatifierV1'
-      | 'loanToken'
-      | `collateralToken[${number}]`;
+    readonly contract: MidnightContractReceiverError['contract'];
   }) {
     super(
       `Midnight "${params.field}" "${params.receiver}" is the ${params.contract} contract, which cannot forward received assets. Provide an account address that can receive them.`,
@@ -2997,5 +2986,15 @@ export class MidnightRollBlueMarketMismatchError extends Error {
     this.midnightMarket = params.midnightMarket;
     this.blueMarket = params.blueMarket;
     this.name = 'MidnightRollBlueMarketMismatchError';
+  }
+}
+
+/** An allocator request is inconsistent with its deployment or selected funding. */
+export class InvalidVaultV2MidnightInputError extends Error {
+  constructor(readonly field: string) {
+    super(
+      `Invalid Vault V2 Midnight input "${field}". Check the vault, adapter and market snapshot.`,
+    );
+    this.name = 'InvalidVaultV2MidnightInputError';
   }
 }

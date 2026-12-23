@@ -5,8 +5,8 @@ import type { Address, Hex } from 'viem';
  * ABI-ready Midnight takeable offer returned by quote/takeable-offer APIs.
  *
  * Pass these objects unchanged into `takeLend`, `takeBorrow`, or
- * `supplyCollateralTakeBorrow`; the action builders validate side and market
- * consistency before encoding the bundle.
+ * `supplyCollateralTakeBorrow`; the builders check side and market consistency,
+ * that exactly one offer cap is nonzero, and that expiry is not before start.
  */
 export interface MidnightTakeableOffer {
   readonly units: bigint;

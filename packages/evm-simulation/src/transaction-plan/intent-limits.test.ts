@@ -231,6 +231,23 @@ describe('toTransactionPlanIntentLimits', () => {
     expect(operationOf(intent)).toEqual(expected);
   });
 
+  test.each(['vaultV1Withdraw', 'vaultV2Withdraw'] as const)(
+    '%s does not use share-allowance tolerance as a simulation limit',
+    (type) => {
+      const intent = intentOf(type, {
+        vault: { address: VAULT },
+        assets: 5n,
+        slippageTolerance: 50n * 10n ** 14n,
+      });
+      expect(operationOf(intent)).toEqual({
+        type,
+        vault: VAULT,
+        inputs: { assets: 5n },
+        referralFee: 0n,
+      });
+    },
+  );
+
   test('behavior: every morpho-sdk prepare function has an intent type', () => {
     const prepared = Object.keys(morphoSdk)
       .filter((name) => /^prepare[A-Z]/.test(name))
@@ -382,6 +399,16 @@ describe('toTransactionPlanIntentLimits', () => {
     };
     const midnightIntent = (type: string) =>
       ({ type, params: { chainId: base.id, account: PLAN_ACCOUNT } }) as TransactionPlanIntent;
+
+    test.each(['vaultV2MidnightCancel', 'vaultV2MidnightMakeLend'])(
+      'rejects execution-only %s from public limits helpers',
+      (type) => {
+        const intent = midnightIntent(type);
+        const error = expect.objectContaining({ reason: 'unsupportedLimits' });
+        expect(() => toTransactionPlanIntentLimits(intent)).toThrow(error);
+        expect(() => toSimulationLimits({ intent })).toThrow(error);
+      },
+    );
 
     test.each(ACTION_TYPES)(
       'behavior: a %s intent gives the limits toSimulationLimits gives the built action',

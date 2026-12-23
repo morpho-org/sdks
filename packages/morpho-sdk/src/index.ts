@@ -32,6 +32,9 @@ export type {
   MidnightMakeRepayPlanParams,
   MidnightMakerPublicationPlanParams,
   MidnightMakeWithdrawPlanParams,
+  VaultV2MidnightRedeemPlanParams,
+  VaultV2MidnightCancelPlanParams,
+  VaultV2MidnightMakeLendPlanParams,
   MidnightRedeemPlanParams,
   MidnightRepayWithdrawCollateralPlanParams,
   MidnightSupplyBlueMakeLendPlanParams,
@@ -97,6 +100,9 @@ export {
   prepareMidnightMakeLend,
   prepareMidnightMakeRepay,
   prepareMidnightMakeWithdraw,
+  prepareVaultV2MidnightRedeem,
+  prepareVaultV2MidnightCancel,
+  prepareVaultV2MidnightMakeLend,
   prepareMidnightRedeem,
   prepareMidnightRoll,
   prepareMidnightRepayWithdrawCollateral,
@@ -133,3 +139,7 @@ export {
 } from './transactionPlan/index.js';
 export * from './types/index.js';
 export { version } from './version.js';
+export {
+  vaultV2MidnightMakeLend,
+  type VaultV2MidnightMakeLendParams,
+} from './entities/vaultV2/midnightLend.js';

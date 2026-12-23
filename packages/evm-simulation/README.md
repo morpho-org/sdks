@@ -228,6 +228,10 @@ The `simulate` limits are then derived from that intent with `toTransactionPlanI
 never from the plan's steps. `limits` only tighten them. Checks of the plan itself (`invalidPlan`,
 such as a signature request no step uses) run before the intent match.
 
+Vault V2 Midnight cancellation and lending use execution-only limits. Simulation checks the
+intent, decoded publication items, reverts and retention. It skips the approval allowlist and
+sender outflow warnings. Set a `tokenDeltas` bound to enforce a specific outflow limit.
+
 ```ts
 import { prepareVaultV2Deposit } from "@morpho-org/morpho-sdk";
 import { normalizeTransactionPlanIntent, simulateTransactionPlan } from "@morpho-org/evm-simulation";
@@ -246,12 +250,13 @@ console.log(preview.outcome.tokenDeltas, preview.outcome.grants);
 ```
 
 - **Outcome.** `outcome` holds net token deltas per account, Blue position deltas per market and
-  account (from Morpho's events), the signer's Midnight credit, debt and collateral deltas in
+  account (from Morpho's events), the position owner's Midnight credit, debt and collateral deltas in
   every Midnight market the steps name, the allowances and authorizations the plan tracks (those
   its approval and authorization steps and its signature requests grant) with their value before
   and after, and each executed step with its logs. A grant made inside another call is not
   tracked: the Midnight authorization of the ratifier that a maker publication through
-  MidnightBundlesV2 gives is absent from `outcome.grants`.
+  MidnightBundlesV2 gives is absent from `outcome.grants`. Allocator redemptions report the adapter's
+  position. Allocator lending tracks sub-ratifier enablement and root approval on the adapter.
 - **Intent match.** The plan must have the intent's expiry and calldata origin, one operation step
   whose signed inputs (amounts, price and LTV caps, fees, recipients, markets, vaults) equal the
   intent's, nothing after it, before it only approvals of the token the intent pulls to its
@@ -555,6 +560,17 @@ every transaction an operation type covers must pass limits. Missing `limits`
 and an empty `operations` array without non-empty validated `effects` are rejected as `SimulationValidationError` —
 an implicit
 opt-out is never accepted.
+
+#### Vault V2 Midnight allocator calls
+
+Pass the allocator as `owner` to `toVaultV2MidnightSimulationLimits(tx.action, { owner })`.
+For redemption, this helper and `toSimulationLimits` both measure Midnight credit
+redeemed from the adapter and assets received by the vault. Both accept
+`expected` and `slippageTolerance`. The adapter fixes `onBehalf` and the vault fixes `receiver`.
+
+For cancellation, sub-ratifier enablement, root approval and posting, the allocator
+helper returns `"none"` for execution-only simulation. Pass only `owner` for these
+calls. The generic `toSimulationLimits` throws for them.
 
 #### Exact control effects
 
@@ -1362,10 +1378,11 @@ position's `collateral`, except on `midnightSupplyCollateral` and
 favorable movement pass, except scalar `collateralSupplied` must stay within both bounds.
 
 For typed-input vault exits, `sharesBurned` (including a migration's source vault)
-measures the account's share-balance decrease plus vault shares minted to that
-account during the bundle, counted once. This prevents accrued V1 or V2 fee shares
-from masking shares spent on withdrawals, redeems or migrations. Both derived
-checks and explicit quoted share caps on typed-input limits use this observation.
+measures the account's share-balance decrease plus incoming shares of the same
+vault during the bundle. This includes fee mints and transfers from other accounts,
+but excludes self-transfers. Outgoing non-burn share transfers are still rejected.
+Both derived checks and explicit quoted share caps on typed-input limits use this
+observation.
 Quote-only limits, including force and in-kind exits, keep the net balance decrease.
 
 ```ts

@@ -40,6 +40,8 @@ export interface WithdrawPlanParams<TSnapshot extends AccrualVault | AccrualVaul
   readonly vault: TSnapshot;
   /** Gross assets withdrawn, before the referral fee. */
   readonly assets: bigint;
+  /** WAD-scaled tolerance for the share-allowance quote only. Defaults to 3 bps. */
+  readonly slippageTolerance?: bigint;
 }
 
 /** @internal A vault withdrawal's params, tagged with its type. */
@@ -68,7 +70,7 @@ function resolveWithdrawInputs(params: VaultWithdrawIntent, now: bigint) {
     vaultData: vault,
     deadline: intent.deadline,
     assets,
-    slippageTolerance: DEFAULT_SLIPPAGE_TOLERANCE,
+    slippageTolerance: params.slippageTolerance ?? DEFAULT_SLIPPAGE_TOLERANCE,
   });
   return { intent, common, requiredShareAllowance };
 }

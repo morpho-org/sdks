@@ -78,7 +78,7 @@ import {
   simulationClientFor,
   unwrapReport,
 } from '../test-helpers/index.js';
-import { TRANSFER_TOPIC, WITHDRAWAL_TOPIC } from './parsing/transfers.js';
+import { DEPOSIT_TOPIC, TRANSFER_TOPIC, WITHDRAWAL_TOPIC } from './parsing/transfers.js';
 import { parseRequest } from './request/parse-request.js';
 import {
   NO_WNATIVE_MIRROR_WRAPPERS,
@@ -2696,6 +2696,54 @@ describe.sequential('runSimulation', () => {
       if (wNative === undefined) continue;
       expect(isAddressEqual(wNative, wrapperAddress)).toBe(true);
     }
+  });
+
+  test.each<{ event: string; topics: readonly Hex[]; from: Address; to: Address }>([
+    { event: 'deposit', topics: [DEPOSIT_TOPIC, padAddress(OWNER)], from: zeroAddress, to: OWNER },
+    {
+      event: 'withdrawal',
+      topics: [WITHDRAWAL_TOPIC, padAddress(OWNER)],
+      from: OWNER,
+      to: zeroAddress,
+    },
+    {
+      event: 'transfer',
+      topics: [TRANSFER_TOPIC, padAddress(OWNER), padAddress(TARGET)],
+      from: OWNER,
+      to: TARGET,
+    },
+    {
+      event: 'transfer to zero address',
+      topics: [TRANSFER_TOPIC, padAddress(OWNER), padAddress(zeroAddress)],
+      from: OWNER,
+      to: zeroAddress,
+    },
+  ])('behavior: accounts for a Gensyn WETH $event once', async ({ topics, from, to }) => {
+    const chainId = ChainId.GensynMainnet;
+    const token = getChainAddresses(chainId)!.wNative!;
+    const amount = 1_000n;
+    const logs: RawLog[] = [{ address: token, topics, data: encodeUint256(amount) }];
+    stubFetch([], '0x6000', chainId);
+    mockExecutePlan.mockImplementationOnce(async ({ plan, stateBlock }) => {
+      const result = execution(plan, stateBlock);
+      return {
+        ...result,
+        calls: result.calls.map((call) => ({ ...call, result: { ...call.result, logs } })),
+      };
+    });
+
+    const report = await simulate(simulationClientFor(RPC_URL, chainId), {
+      limits: 'none',
+      transactions: [TRANSACTION],
+    });
+    const result = unwrapReport(report);
+
+    expect(result.transfers).toEqual([{ token, from, to, amount, txIdx: 0 }]);
+    expect(result.assetChanges).toContainEqual({
+      account: OWNER,
+      changes: [{ token, diff: from === OWNER ? -amount : amount }],
+    });
+    expect(report.warnings.filter(({ code }) => code.startsWith('WRAPPED_NATIVE_'))).toEqual([]);
   });
 
   test('behavior: Transfer-only wrapper entries match registered wNative addresses', () => {

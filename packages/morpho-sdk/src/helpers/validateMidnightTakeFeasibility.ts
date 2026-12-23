@@ -21,6 +21,7 @@ import {
 } from '../types/index.js';
 import { MIDNIGHT_MAX_TAKE_SLIPPAGE } from './constant.js';
 import { grossFromNetAssets } from './referralFee.js';
+import { validateMidnightTakeableOfferBounds } from './validateMidnightBounds.js';
 import { validateMidnightTakeBound } from './validateMidnightTakeBound.js';
 
 /** Takeable-offer fields the check reads, so helpers stay independent of the actions layer. */
@@ -144,6 +145,7 @@ export type MidnightTakeFeasibilityParams<T extends TakeableOfferLike = Takeable
  * @param params - Offers, taker, market snapshot, clock, target and fallback.
  * @returns `params.takeableOffers` itself, or a copy without the removed offers.
  * @throws {ExpiredDeadlineError} when `deadline` is not after `now`.
+ * @throws {InvalidMidnightOfferParameterError} when an offer has an invalid cap shape or time window.
  * @throws {MidnightContinuousFeeAboveMaxError} when a buy's `maxContinuousFee` is below the market
  *   continuous fee.
  * @throws {MidnightContinuousFeeCeilingTooLooseError} when a buy's `maxContinuousFee` exceeds the
@@ -172,6 +174,7 @@ export const validateMidnightTakeFeasibility = <T extends TakeableOfferLike>(
   if (deadline <= now) {
     throw new ExpiredDeadlineError(deadline, now);
   }
+  validateMidnightTakeableOfferBounds(params.takeableOffers);
   const maturity = marketData.params.maturity;
   const marketFee = BigInt(marketData.continuousFee);
   // Reject buy fee and debt violations before evaluating settlement fees or offers.

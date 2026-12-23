@@ -743,6 +743,14 @@ func (c midnightContext) fills(entries reflect.Value, buy bool, excludedMakers .
 			}
 		}
 	}
+	if !buy {
+		for i := 0; i < entries.Len(); i++ {
+			offer := entries.Index(i).FieldByName("Offer")
+			if offer.FieldByName("ReceiverIfMakerIsSeller").Interface().(common.Address) == (common.Address{}) {
+				return callError("offer_fills", &c.call)
+			}
+		}
+	}
 	return nil
 }
 

@@ -1,4 +1,9 @@
-import { type MarketId, MarketUtils, ZERO_EX_ALLOWANCE_HOLDER_ADDRESS } from '@morpho-org/blue-sdk';
+import {
+  type InputMarketParams,
+  type MarketId,
+  MarketUtils,
+  ZERO_EX_ALLOWANCE_HOLDER_ADDRESS,
+} from '@morpho-org/blue-sdk';
 import { getExecutionMaxLtv, getSafeLtv } from '@morpho-org/morpho-sdk';
 import {
   blueAbi,
@@ -61,13 +66,8 @@ const ENTRY_POINTS = {
 
 /** Calldata arguments of a leverage entry point, by name. */
 type SignedArguments = {
-  readonly marketParams: {
-    readonly loanToken: Address;
-    readonly collateralToken: Address;
-    readonly oracle: Address;
-    readonly irm: Address;
-    readonly lltv: bigint;
-  };
+  readonly marketParams: InputMarketParams;
+  readonly reallocations?: readonly { readonly marketParams: InputMarketParams }[];
   readonly swapData: Hex;
   readonly [name: string]: unknown;
 };
@@ -239,7 +239,8 @@ function swapMismatch(
 
 /**
  * Requires the limit's `account` to match the sender, then matches a leverage operation to the one sender call
- * that runs its entry point on its market, then checks that call before execution: it targets the chain's registered bundle, the quote's tokens are the market's, its signed amounts
+ * that runs its entry point on its market, then checks that call before execution: it targets the chain's registered
+ * bundle, each Lever reallocation targets the declared market, the quote's tokens are the market's, its signed amounts
  * are the typed inputs' and the quote's, its signed `maxLtv` is at most `getSafeLtv(lltv)` over the execution buffer for a
  * Lever and not `type(uint256).max` for a Delever, its AllowanceHolder `exec` names the quote's Settler, input token and input
  * amount, and its `msg.value` is a Lever's `nativeAssets`, wrapped by the chain's registered wNative.
@@ -272,10 +273,11 @@ export function matchLeverageCall(params: {
       message: `it was built for account "${limit.account}", but the bundle acts on the sender "${owner}". Build it for the sender.`,
     });
   }
+  const marketId = limit.marketId.toLowerCase();
   const candidates = params.transactions.flatMap((sent, index) => {
     const args = isAddressEqual(sent.from, owner) ? decodeEntryPoint(limit.type, sent) : undefined;
     return args !== undefined &&
-      MarketUtils.getMarketId(args.marketParams).toLowerCase() === limit.marketId.toLowerCase()
+      MarketUtils.getMarketId(args.marketParams).toLowerCase() === marketId
       ? [{ transaction: sent, index, args }]
       : [];
   });
@@ -301,6 +303,16 @@ export function matchLeverageCall(params: {
     throw mismatch('wrongTarget', {
       message: `the call targets "${transaction.to}", not the registered ZeroExLeverageBundlesV1 "${bundle}".`,
     });
+  }
+  for (const [index, { marketParams }] of args.reallocations?.entries() ?? []) {
+    const destination = MarketUtils.getMarketId(marketParams).toLowerCase();
+    if (destination !== marketId) {
+      const field = `reallocations[${index}].marketParams`;
+      throw mismatch('calldata', {
+        field,
+        message: `its ${field} targets market "${destination}", not the declared market "${marketId}".`,
+      });
+    }
   }
   const { loanToken, collateralToken } = args.marketParams;
   const { zeroExQuote: quote } = limit;

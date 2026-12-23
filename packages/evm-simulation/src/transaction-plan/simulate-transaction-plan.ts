@@ -116,6 +116,10 @@ import {
  * evidence are incomplete fails as {@link InvalidSimulationResponseError}.
  *
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
+ * Vault V2 Midnight cancellation and lending use execution-only limits. Simulation checks the
+ * intent, decoded publication items, reverts and retention. It skips the approval allowlist and
+ * sender outflow warnings. Set a `tokenDeltas` bound to enforce a specific outflow limit.
+ *
  * @param client - viem client with `chain` set to `plan.chainId`; reads run on a copy with
  *   CCIP-Read off, as in `simulate`.
  * @param params - The plan, its intent and optional limits, `preview`, optional caller reads,
@@ -400,12 +404,16 @@ function preparePlan(
           ],
         }),
       })),
-      limits: {
-        operations: recipe.operations,
-        ...(recipe.effects !== undefined && {
-          effects: [...prerequisiteEffects(transactions, plan.account), ...recipe.effects],
-        }),
-      },
+      limits:
+        recipe.plan.action.type === 'vaultV2MidnightCancel' ||
+        recipe.plan.action.type === 'vaultV2MidnightPost'
+          ? 'none'
+          : {
+              operations: recipe.operations,
+              ...(recipe.effects !== undefined && {
+                effects: [...prerequisiteEffects(transactions, plan.account), ...recipe.effects],
+              }),
+            },
       mode: preview ? 'preview' : 'final',
       ...(plan.signatureRequests.length > 0 && {
         authorizations: plan.signatureRequests.map(toAuthorization),

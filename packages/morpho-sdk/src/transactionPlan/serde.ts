@@ -55,6 +55,7 @@ import { validateMigrateToV2PlanAction } from './vaultv1/migrateToV2.js';
 import { validateForceRedeemPlanAction } from './vaultv2/forceRedeem.js';
 import { validateForceWithdrawPlanAction } from './vaultv2/forceWithdraw.js';
 import { validateInKindRedeemPlanAction } from './vaultv2/inKindRedeem.js';
+import { validateVaultMidnightStep } from './vaultv2/midnight.js';
 import { validateTransactionPlanVersion } from './version.js';
 import { validateWithdrawPlanAction } from './withdraw.js';
 
@@ -97,6 +98,11 @@ const actionValidators = {
   midnightSupplyCollateralWithNative: validateMidnightSupplyCollateralWithNativePlanAction,
   midnightWithdrawCollateral: validateMidnightWithdrawCollateralPlanAction,
   midnightWithdrawCollateralBatch: validateMidnightWithdrawCollateralBatchPlanAction,
+  vaultV2MidnightRedeem: validateVaultMidnightStep,
+  vaultV2MidnightCancel: validateVaultMidnightStep,
+  vaultV2MidnightEnable: validateVaultMidnightStep,
+  vaultV2MidnightApprove: validateVaultMidnightStep,
+  vaultV2MidnightPost: validateVaultMidnightStep,
   midnightRedeem: validateMidnightRedeemPlanAction,
   midnightBlueFallbackRollingAuthorization: validateSignaturelessMidnightAction,
   midnightBlueFallbackRollingMorphoAuthorization: validateSignaturelessMidnightAction,

@@ -14,6 +14,8 @@ import {
   midnightCancelAndMake,
   midnightCancelOffers,
   midnightRedeem,
+  vaultV2MidnightRedeem,
+  vaultV2MidnightCancel,
   midnightRepayWithdrawCollateral,
   midnightSupplyCollateral,
   midnightSupplyCollateralBatch,
@@ -73,7 +75,11 @@ import {
   UnsupportedLimitActionError,
 } from '../errors.js';
 import { parseRequest } from '../simulate/request/parse-request.js';
-import { toMidnightRollSimulationLimits, toSimulationLimits } from './limits.js';
+import {
+  toVaultV2MidnightSimulationLimits,
+  toMidnightRollSimulationLimits,
+  toSimulationLimits,
+} from './limits.js';
 
 const OWNER: Address = '0x0000000000000000000000000000000000000001';
 const RECEIVER: Address = '0x0000000000000000000000000000000000000002';
@@ -3378,6 +3384,62 @@ describe('toSimulationLimits — midnightRedeem', () => {
       },
       base.id,
     );
+
+  it('measures allocator redemption from the adapter to the vault and checks the sender', () => {
+    const context = { chainId: base.id, vault: VAULT, adapter: VAULT2, account: OWNER };
+    const tx = vaultV2MidnightRedeem({
+      ...context,
+      market,
+      creditUnits: 1234567n,
+      withdrawable: 1234567n,
+    });
+    expect(toSimulationLimits(tx.action, { owner: OWNER })).toEqual(
+      toVaultV2MidnightSimulationLimits(tx.action, { owner: OWNER }),
+    );
+    expect(toVaultV2MidnightSimulationLimits(tx.action, { owner: OWNER })).toEqual(
+      toSimulationLimits(redeem(VAULT2, VAULT).action, {
+        owner: OWNER,
+        onBehalf: VAULT2,
+        receiver: VAULT,
+      }),
+    );
+    expect(() => toVaultV2MidnightSimulationLimits(tx.action, { owner: VAULT2 })).toThrow(
+      /allocator/,
+    );
+    const overrides = {
+      owner: OWNER,
+      slippageTolerance: 0n,
+      expected: { assetsReceived: 2000001n, creditRedeemed: 2000001n },
+    };
+    expect(toSimulationLimits(tx.action, overrides)).toEqual(
+      toSimulationLimits(redeem(VAULT2, VAULT).action, {
+        ...overrides,
+        onBehalf: VAULT2,
+        receiver: VAULT,
+      }),
+    );
+    expect(() => toSimulationLimits(tx.action, { ...overrides, receiver: OWNER })).toThrow(
+      LimitAccountMismatchError,
+    );
+    expect(() => toSimulationLimits(tx.action, { ...overrides, onBehalf: OWNER })).toThrow(
+      LimitAccountMismatchError,
+    );
+    const cancel = vaultV2MidnightCancel({ ...context, group: tx.action.args.marketId });
+    for (const option of [
+      { expected: overrides.expected },
+      { slippageTolerance: 0n },
+      { receiver: OWNER },
+      { onBehalf: OWNER },
+    ]) {
+      expect(() =>
+        toVaultV2MidnightSimulationLimits(cancel.action, { owner: OWNER, ...option }),
+      ).toThrow(SimulationValidationError);
+    }
+    expect(() => toSimulationLimits(tx.action, { owner: OWNER, onBehalf: OWNER })).toThrow(
+      expect.objectContaining({ field: 'options.onBehalf', expected: VAULT2, actual: OWNER }),
+    );
+    expect(toVaultV2MidnightSimulationLimits(cancel.action, { owner: OWNER })).toBe('none');
+  });
 
   it('derives the exact payout floor and credit cap from the real builder', () => {
     const tx = redeem(OWNER);

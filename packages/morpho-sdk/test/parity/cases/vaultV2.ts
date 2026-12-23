@@ -40,6 +40,7 @@ import {
   REFERRAL_RECIPIENT,
   type RedeemCase,
   type Rejection,
+  slippageWithdrawCases,
   tokenRequirementDepositCases,
   type VaultCase,
   type VaultV2Fixture,
@@ -208,6 +209,7 @@ export const vaultV2DepositRejections: readonly Rejection<DepositCase<VaultV2Fix
 ];
 
 export const vaultV2WithdrawCases: readonly WithdrawCase<VaultV2Fixture>[] = [
+  ...slippageWithdrawCases,
   { name: 'share allowance sufficient', spending: 'sufficient' },
   { name: 'share approval needed', spending: 'approval' },
   { name: 'share permit', spending: 'permit' },

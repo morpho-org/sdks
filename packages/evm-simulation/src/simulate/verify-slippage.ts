@@ -678,7 +678,7 @@ function stateReadDelta(
       delta -= transfers.reduce(
         (total, transfer) =>
           isAddressEqual(transfer.token, token) &&
-          isAddressEqual(transfer.from, zeroAddress) &&
+          !isAddressEqual(transfer.from, account) &&
           isAddressEqual(transfer.to, account)
             ? total + transfer.amount
             : total,
@@ -1471,7 +1471,7 @@ function checkOperation(check: OperationCheck): SimulatedOperation | undefined {
  * and absolute post-bundle Blue position bounds.
  * Collect mode reports each missing read once across checks and operations,
  * while retaining bounds backed by an available final-state observation.
- * Typed-input vault burns add back share mints to the account and reject its
+ * Typed-input vault burns add back incoming shares to the account and reject its
  * outgoing non-burn share transfers; quote-only limits retain net balances.
  * @param params - Planned observations, decoded before/after values, and user transfer traces.
  * @returns Failures in operation and check order, and checked operations for the success path.

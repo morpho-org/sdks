@@ -320,7 +320,10 @@ export function mapPriceLevels(
  */
 function mapTakeableOffer(takeableOffer: ApiTakeableOfferResponse): MidnightApiTake {
   const offer = takeableOffer.offer;
-  const expiry = BigInt(requireNonNegativeSafeInteger(offer.expiry, 'offer expiry'));
+  const { start, expiry } = OfferUtils.validateOfferTimeRange({
+    start: requireNonNegativeSafeInteger(offer.start, 'offer start'),
+    expiry: requireNonNegativeSafeInteger(offer.expiry, 'offer expiry'),
+  });
   const validUntil = takeableOffer.valid_until;
   if (
     typeof validUntil !== 'number' ||
@@ -393,7 +396,7 @@ function mapTakeableOffer(takeableOffer: ApiTakeableOfferResponse): MidnightApiT
       },
       buy: offer.buy,
       maker: offer.maker,
-      start: BigInt(requireNonNegativeSafeInteger(offer.start, 'offer start')),
+      start,
       expiry,
       tick: TickLib.assertTickInRange(BigInt(offer.tick)),
       group: offer.group,

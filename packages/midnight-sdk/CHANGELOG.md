@@ -1,5 +1,11 @@
 # @morpho-org/midnight-sdk
 
+## 2.12.1
+
+### Patch Changes
+
+- Reject takeable Midnight offers whose expiry precedes their start, and require exactly one nonzero offer cap when building a take or restoring a take plan. Valid offer caps and time windows are unchanged.
+
 ## 2.12.0
 
 ### Minor Changes

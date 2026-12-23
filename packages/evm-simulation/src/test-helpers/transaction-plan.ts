@@ -137,6 +137,8 @@ const PUBLICATION = {
   groups: [`0x${'22'.repeat(32)}`],
   payload: '0x1234',
 } as const;
+const allocator = { ...baseInputs, vault: VAULT, adapter: ADAPTER };
+const allocatorOrder = { ...allocator, group: PUBLICATION.groups[0], root: PUBLICATION.root };
 const publication = {
   ...baseInputs,
   ...PUBLICATION,
@@ -392,6 +394,20 @@ export const PLAN_STEPS = {
   midnightMakeWithdraw: step({
     type: 'midnightMakeWithdraw',
     inputs: publication,
+  }),
+  vaultV2MidnightRedeem: step({
+    type: 'vaultV2MidnightRedeem',
+    inputs: { ...allocator, market: MIDNIGHT_STRUCT, units: 12n },
+  }),
+  vaultV2MidnightCancel: step({
+    type: 'vaultV2MidnightCancel',
+    inputs: { ...allocator, group: allocatorOrder.group },
+  }),
+  vaultV2MidnightEnable: step({ type: 'vaultV2MidnightEnable', inputs: allocatorOrder }),
+  vaultV2MidnightApprove: step({ type: 'vaultV2MidnightApprove', inputs: allocatorOrder }),
+  vaultV2MidnightPost: step({
+    type: 'vaultV2MidnightPost',
+    inputs: { ...allocatorOrder, payload: '0x010000000112' },
   }),
   midnightRedeem: step({
     type: 'midnightRedeem',

@@ -87,6 +87,14 @@ adapter actions require an independently trusted custom bundle deployment.
 Midnight BlueFallbackRolling actions require the chain's `BlueFallbackRolling`;
 a chain without one returns `CalldataChainError` on `blueFallbackRolling`.
 
+### Vault V2 Midnight allocator actions
+
+For direct Vault V2 Midnight allocator calls, supply a trusted `VaultMidnightIntent` with `account` set to the allocator and `adapter` set to the credit owner and offer maker. Resolve the parent vault, asset, adapter membership and allocator permissions independently at the simulation block. Cancellation and publication omit the vault address from calldata.
+
+- `vault_v2.midnight_deallocate` checks a single vault deallocation against the adapter, `market_id`, asset and resolved `units`. Calculate units from the adapter's updated credit and available liquidity before verification.
+- `vault_v2.midnight_cancel` checks a single adapter call setting `group` consumption to the maximum uint128.
+- `vault_v2.midnight_make_lend` checks the optional enablement against `is_sub_ratifier`, the allocator's root approval and the ordered rate entries in the mempool payload. Resolve each expected `tick` independently from `rate_wad`, start, maturity and trusted market tick spacing, rounding the lender price down. Supply the shared asset amount and a `funding_source` of `idle` or `variable_rate_market` with adapter and market ID. Check funding availability and the Blue adapter's vault membership separately.
+
 ### Supported Vault actions
 
 | Intent | Amount | Static checks |

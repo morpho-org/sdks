@@ -154,6 +154,7 @@ export interface MidnightAdapterSellAction extends BaseAction<
  * @throws {MidnightTakeableOfferMarketMismatchError} when any offer belongs to another market.
  * @throws {NonPositiveInputError} when the target amount, `maxUnits`, `minSellerAssets`, `deadline` or an offer's
  *   `units` is not positive.
+ * @throws {InvalidMidnightOfferParameterError} when an offer has both caps zero or nonzero, or expiry before start.
  * @throws {NegativeInputError} when a takeable offer cap is negative.
  * @throws {InputExceedsMaxError} when a target amount other than `units: maxUint256`, `minSellerAssets`,
  *   `maxUnits` or an offer cap exceeds `uint128`, or when `deadline` exceeds `uint256`.

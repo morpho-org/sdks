@@ -177,6 +177,8 @@ describe('buildTransaction', () => {
       'midnightBlueFallbackRollingAuthorization',
       'midnightBlueFallbackRollingMorphoAuthorization',
       'morphoAuthorization',
+      'vaultV2MidnightApprove',
+      'vaultV2MidnightEnable',
       'zeroExLeverageAuthorization',
       'zeroExLeverageRevocation',
     ]);

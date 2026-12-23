@@ -25,6 +25,14 @@ import type {
 } from '../types/index.js';
 import type { MidnightCancelAndMakeParams } from '../types/midnightCancelAndMake.js';
 
+interface AllocatorInputs extends ActionInputs {
+  readonly vault: Address;
+  readonly adapter: Address;
+}
+interface PublicationInputs extends AllocatorInputs {
+  readonly group: Hex;
+  readonly root: Hex;
+}
 interface ActionInputs {
   readonly chainId: number;
   readonly account: Address;
@@ -77,6 +85,23 @@ type MidnightMakerPublicationInputs = ActionInputs &
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
  */
 export type Action =
+  | {
+      readonly type: 'vaultV2MidnightRedeem';
+      readonly inputs: AllocatorInputs & {
+        readonly market: ReturnType<typeof MarketUtils.toStruct>;
+        readonly units: bigint;
+      };
+    }
+  | {
+      readonly type: 'vaultV2MidnightCancel';
+      readonly inputs: AllocatorInputs & { readonly group: Hex };
+    }
+  | { readonly type: 'vaultV2MidnightEnable'; readonly inputs: PublicationInputs }
+  | { readonly type: 'vaultV2MidnightApprove'; readonly inputs: PublicationInputs }
+  | {
+      readonly type: 'vaultV2MidnightPost';
+      readonly inputs: PublicationInputs & { readonly payload: Hex };
+    }
   | {
       readonly type: 'midnightMakeBorrow';
       readonly inputs: MidnightMakerPublicationInputs;

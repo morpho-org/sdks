@@ -27,6 +27,7 @@ import { midnightMakerRules } from './midnightMakers.js';
 import { midnightOfferRules } from './midnightOffers.js';
 import { midnightRollingRules } from './midnightRolling.js';
 import { vaultRules } from './vault.js';
+import { vaultMidnightRules } from './vaultMidnight.js';
 
 type Rule = (
   intent: CalldataIntent,
@@ -34,6 +35,7 @@ type Rule = (
 ) => readonly DecodedCalldataCall[];
 const rules: Readonly<Partial<Record<string, Rule>>> = {
   ...vaultRules,
+  ...vaultMidnightRules,
   ...blueRules,
   ...leverageRules,
   ...midnightRules,

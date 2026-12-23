@@ -742,3 +742,11 @@ V1 and V2 in-kind exits prepare and store `assets`, then map to the stable entit
 option. They
 have no share-price or maximum-shares bound. New in-kind plans use stored format 2, and their
 share approvals use `shares`.
+
+## Vault V2 Midnight allocator plans
+
+Pass the allocator as `account` to `prepareVaultV2MidnightRedeem`, `prepareVaultV2MidnightCancel` or `prepareVaultV2MidnightMakeLend`. Each takes a viem client and the direct builder parameters plus optional `now`, `expiresAt` and `calldataOrigin`. Redemption stores the exact units selected from the adapter snapshot. Cancellation consumes the adapter's offer group.
+
+For single or multi-market lending, the final `vaultV2MidnightPost` action stores `inputs.group`, `inputs.root` and the raw compressed `inputs.payload`. Building transactions appends the origin only to the post. Pass the original intent to `simulateTransactionPlan` to check the optional enablement, root approval and decoded offers against the trusted inputs before signing.
+
+Supply the complete eight-byte attribution (four bytes each for timestamp and origin) with an optional four-byte trailing origin. Lending plans expire before the earliest leg expiry. The default is the earlier of two hours and one second before that expiry.

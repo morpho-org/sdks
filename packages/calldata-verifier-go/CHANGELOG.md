@@ -1,5 +1,15 @@
 # @morpho-org/calldata-verifier-go
 
+## 0.14.0
+
+### Minor Changes
+
+- Build Vault V2 Midnight allocator transactions and serializable TransactionPlans for credit redemption, offer group cancellation and single or multi-market rate lending. Simulate the adapter's credit and vault payout and verify the ordered calls in TypeScript and Go.
+
+### Patch Changes
+
+- Require a nonzero seller receiver for Midnight sell offer fills in the TypeScript and Go calldata verifiers.
+
 ## 0.13.0
 
 ### Minor Changes

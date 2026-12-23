@@ -19,7 +19,8 @@ const OFFER_CAP_FIELDS = ['maxUnits', 'maxAssets'] as const;
 
 const BYTES32_PATTERN = /^0x[0-9a-fA-F]{64}$/;
 
-const validateUint256 = (field: string, value: bigint): void => {
+/** @internal Validates a bigint on the offer's ABI encoding error path. */
+export const validateMidnightOfferUint256 = (field: string, value: bigint): void => {
   if (typeof value !== 'bigint') {
     throw new MidnightCalldataEncodingError(
       field,
@@ -84,10 +85,10 @@ export const validateMidnightTakeableOfferFields = (
       validateMidnightAddress(`${path}.offer.${field}`, offer[field]);
     }
     for (const field of OFFER_UINT256_FIELDS) {
-      validateUint256(`${path}.offer.${field}`, offer[field]);
+      validateMidnightOfferUint256(`${path}.offer.${field}`, offer[field]);
     }
     for (const field of OFFER_CAP_FIELDS) {
-      validateUint256(`${path}.offer.${field}`, offer[field]);
+      validateMidnightOfferUint256(`${path}.offer.${field}`, offer[field]);
     }
     if (typeof offer.group !== 'string' || !BYTES32_PATTERN.test(offer.group)) {
       throw new MidnightCalldataEncodingError(
@@ -108,6 +109,6 @@ export const validateMidnightTakeableOfferFields = (
       );
     }
     validateBytes(`${path}.ratifierData`, ratifierData);
-    validateUint256(`${path}.units`, units);
+    validateMidnightOfferUint256(`${path}.units`, units);
   }
 };

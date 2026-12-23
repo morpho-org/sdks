@@ -738,6 +738,7 @@ type OfferFills = readonly {
     readonly market: Market;
     readonly buy: boolean;
     readonly maker: Address;
+    readonly receiverIfMakerIsSeller: Address;
     readonly group: Hex;
     readonly reduceOnly: boolean;
   };
@@ -783,6 +784,12 @@ export function checkOfferFills(
         throw new CalldataCallError('offer_fills', context.call.id);
       }
     }
+  }
+  if (
+    !context.buy &&
+    fills.some(({ offer }) => sameAddress(offer.receiverIfMakerIsSeller, zeroAddress))
+  ) {
+    throw new CalldataCallError('offer_fills', context.call.id);
   }
 }
 

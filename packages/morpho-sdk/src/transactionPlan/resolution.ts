@@ -28,7 +28,10 @@ export interface PlanResolution<T extends Action['type'] = Action['type']> {
   /** For an enabling BlueFallbackRolling `setConfig`: the contract the plan authorizes on Midnight and Morpho Blue. */
   readonly rolling?: TransactionPlanIntentResolution['rolling'];
   /** For a maker publication: the payload items its `payload` must decode to; the action omits `payload`. */
-  readonly publication?: { readonly items: readonly Payload.Item[] };
+  readonly publication?: {
+    readonly items: readonly Payload.Item[];
+    readonly isSubRatifier?: boolean;
+  };
   /** The execution-resolved amounts the snapshots quote, which the action's inputs do not fix. */
   readonly quote?: TransactionPlanIntentResolution['quote'];
 }

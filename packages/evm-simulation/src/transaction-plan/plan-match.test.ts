@@ -488,8 +488,29 @@ describe('assertPlanMatchesIntent', () => {
       midnight: { tokenPulls: tokens.map((token) => ({ token, spender: MIDNIGHT, amount: 10n })) },
     });
 
-    test('behavior: the matcher covers the 25 Midnight, BlueFallbackRolling, Blue full-move, in-kind and force-withdraw exit intents whose limits come from the rebuilt action', () => {
-      expect(ACTION_INTENTS).toHaveLength(25);
+    test('requires the allocator approval sequence and the intended root', () => {
+      const enable = PLAN_STEPS.vaultV2MidnightEnable as Step;
+      const approve = PLAN_STEPS.vaultV2MidnightApprove as Step;
+      const post = PLAN_STEPS.vaultV2MidnightPost as Step;
+      const expected = expectedOf(post, {
+        action: {
+          type: 'vaultV2MidnightPost',
+          inputs: PLAN_STEPS.vaultV2MidnightApprove.action.inputs,
+        },
+        publication: { items: [], isSubRatifier: false },
+      });
+      assertPlanMatchesIntent(planOf([enable, approve, post]), expected);
+      for (const steps of [
+        [approve, post],
+        [approve, enable, post],
+        [enable, withInputs(approve, { root: '0x42' }), post],
+      ]) {
+        mismatchOf(() => assertPlanMatchesIntent(planOf(steps), expected));
+      }
+    });
+
+    test('behavior: the matcher covers the 26 Midnight, BlueFallbackRolling, Blue full-move, in-kind and force-withdraw exit intents whose limits come from the rebuilt action', () => {
+      expect(ACTION_INTENTS).toHaveLength(26);
     });
 
     test.each(ACTION_INTENTS)('default: a %s plan holding the intent terms matches', (type) => {

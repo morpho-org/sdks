@@ -78,6 +78,7 @@ export interface MidnightTakeBorrowParams extends MidnightReferralFeeParams {
  * @throws {MidnightOfferSideMismatchError} when any offer is not lend-side.
  * @throws {MidnightTakeableOfferMarketMismatchError} when any offer belongs to another market.
  * @throws {NonPositiveInputError} when the target amount, `maxUnits`, `minSellerAssets` or `deadline` is not positive.
+ * @throws {InvalidMidnightOfferParameterError} when an offer has both caps zero or nonzero, or expiry before start.
  * @throws {NegativeInputError} when a takeable offer cap or `referralFeePct` is negative.
  * @throws {InputExceedsMaxError} when a target amount or offer cap exceeds `uint128`, when
  *   `target.maxUnits` exceeds `uint128` (an SDK cap: the bundle accepts `uint256`, but a higher

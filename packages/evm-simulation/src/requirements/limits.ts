@@ -1,4 +1,5 @@
 import type {
+  VaultV2MidnightTransaction,
   MidnightBlueFallbackRollingRollAction,
   TransactionAction,
   TransactionPlanIntent,
@@ -1156,6 +1157,21 @@ export function toSimulationLimits(
   }
   const action = input as LimitAction;
   const options = limitOptions as LimitOptions;
+  switch (action.type) {
+    case 'vaultV2MidnightRedeem':
+    case 'vaultV2MidnightCancel':
+    case 'vaultV2MidnightEnable':
+    case 'vaultV2MidnightApprove':
+    case 'vaultV2MidnightPost': {
+      const limits = toVaultV2MidnightSimulationLimits(action, options);
+      if (limits === 'none') {
+        throw new UnsupportedLimitActionError(action.type, {
+          use: 'toVaultV2MidnightSimulationLimits',
+        });
+      }
+      return limits;
+    }
+  }
   const effect =
     action.type === 'midnightAdapterSell' || action.type === 'midnightAdapterBuy'
       ? undefined
@@ -1963,3 +1979,70 @@ const assembleOperationLimit = (
     ...assetPaid,
   } satisfies OperationLimit;
 };
+
+/**
+ * Measure deallocated credit on the adapter and asset delivery on its parent vault.
+ * Cancellation and publication have no immediate economic operation. Their execution-only
+ * limits leave the calls and published offer terms to the calldata verifier.
+ * @param action - An SDK allocator transaction's metadata.
+ * @param options - Intended allocator and optional redemption quote and slippage tolerance.
+ * @returns Resolved redemption limits or "none" for cancellation and publication.
+ * @throws {SimulationValidationError} When the sender differs or execution-only calls receive redemption options.
+ * @throws {LimitAccountMismatchError} When redemption options conflict with the adapter or vault.
+ * @example
+ * ```ts
+ * import {toVaultV2MidnightSimulationLimits} from '@morpho-org/evm-simulation';
+ * import type {VaultV2MidnightTransaction} from '@morpho-org/morpho-sdk';
+ * declare const tx:VaultV2MidnightTransaction;
+ * const limits=toVaultV2MidnightSimulationLimits(tx.action,{owner:tx.action.args.account});
+ * ```
+ */
+export function toVaultV2MidnightSimulationLimits(
+  action: VaultV2MidnightTransaction['action'],
+  options: Pick<LimitOptions, 'owner' | 'expected' | 'slippageTolerance' | 'receiver' | 'onBehalf'>,
+): LimitsResult | 'none' {
+  if (!isAddressEqual(action.args.account, options.owner)) {
+    throw new SimulationValidationError('The simulation sender must match the vault allocator.');
+  }
+  switch (action.type) {
+    case 'vaultV2MidnightRedeem': {
+      const { adapter, vault, marketId, units } = action.args;
+      for (const [field, expected] of [
+        ['onBehalf', adapter],
+        ['receiver', vault],
+      ] as const) {
+        const actual = options[field];
+        if (actual !== undefined && !isAddressEqual(actual, expected)) {
+          throw new LimitAccountMismatchError({
+            field: field === 'onBehalf' ? 'options.onBehalf' : field,
+            vaultMidnightRedeem: true,
+            expected,
+            actual,
+          });
+        }
+      }
+      return toSimulationLimits(
+        {
+          type: 'midnightRedeem',
+          args: { market: marketId, units, onBehalf: adapter, receiver: vault },
+        },
+        { ...options, onBehalf: adapter, receiver: vault },
+      );
+    }
+    case 'vaultV2MidnightCancel':
+    case 'vaultV2MidnightEnable':
+    case 'vaultV2MidnightApprove':
+    case 'vaultV2MidnightPost':
+      if (
+        options.expected !== undefined ||
+        options.slippageTolerance !== undefined ||
+        options.receiver !== undefined ||
+        options.onBehalf !== undefined
+      ) {
+        throw new SimulationValidationError(
+          'Execution-only allocator calls accept only the allocator owner.',
+        );
+      }
+      return 'none';
+  }
+}

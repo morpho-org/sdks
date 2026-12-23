@@ -1358,7 +1358,8 @@ export class LimitAccountMismatchError extends SimulationInvalidRequestError {
     | 'args.collateralReceiver'
     | 'args.user';
   /**
-   * The address the limit would measure: `options.onBehalf ?? owner` for
+   * For Vault V2 Midnight redemption, the adapter for `options.onBehalf` and the vault for `receiver`.
+   * Otherwise the address the limit would measure: `options.onBehalf ?? owner` for
    * `onBehalf` on `midnightSupplyCollateral` and `midnightRedeem`,
    * `options.receiver ?? owner` for `args.receiver` on Midnight redeem/sell
    * actions and `args.collateralReceiver` on Midnight repay-withdraw, otherwise
@@ -1380,7 +1381,8 @@ export class LimitAccountMismatchError extends SimulationInvalidRequestError {
       | 'args.collateralReceiver'
       | 'args.user';
     /**
-     * The address the limit would measure: `options.onBehalf ?? owner` for
+     * For Vault V2 Midnight redemption, the adapter for `options.onBehalf` and the vault for `receiver`.
+     * Otherwise the address the limit would measure: `options.onBehalf ?? owner` for
      * `onBehalf` on `midnightSupplyCollateral` and `midnightRedeem`,
      * `options.receiver ?? owner` for `args.receiver` on Midnight redeem/sell
      * actions and `args.collateralReceiver` on Midnight repay-withdraw, otherwise
@@ -1389,9 +1391,13 @@ export class LimitAccountMismatchError extends SimulationInvalidRequestError {
     readonly expected: Address;
     /** The address the action encodes, or the passed option when `field` is `"receiver"` or `"options.onBehalf"`. */
     readonly actual: Address;
+    /** The vault and adapter fix the redemption accounts independently of the sender. */
+    readonly vaultMidnightRedeem?: boolean;
   }) {
     let message: string;
-    if (mismatch.field === 'receiver') {
+    if (mismatch.vaultMidnightRedeem) {
+      message = `${mismatch.field}: "${mismatch.actual}" was passed. Omit the option or set it to "${mismatch.expected}" for Vault V2 Midnight redemption.`;
+    } else if (mismatch.field === 'receiver') {
       message =
         `receiver: "${mismatch.actual}" was passed, but this action pays ` +
         `msg.sender, so the limit measures "${mismatch.expected}". Omit ` +

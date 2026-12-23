@@ -21,13 +21,13 @@ export interface VaultV2WithdrawPlanParams extends WithdrawPlanParams<AccrualVau
  * permit prerequisite, so the returned plan is static: only signatures are added before building.
  * When allowance is insufficient, both direct share approvals and ERC-2612 share permits authorize
  * `maxUint256`, not the quote. Later withdrawals reuse that allowance without another signature.
- * The share-allowance quote uses `DEFAULT_SLIPPAGE_TOLERANCE` internally. The withdrawal has no
- * on-chain share-price or max-shares bound and accepts no slippage tolerance input.
+ * The withdrawal has no on-chain share-price or max-shares bound.
  * @param client - Viem client for `params.chainId`, used for allowance and nonce reads only.
  * @param params.vault - Caller-fetched AccrualVaultV2 snapshot used for the quote; the address is vault.address.
  * @param params.chainId - Chain containing the vault and registered VaultBundlesV1 contract.
  * @param params.account - Non-zero account approving or permitting shares and sending the withdrawal.
  * @param params.assets - Positive gross withdrawal in asset base units, before referral fees.
+ * @param params.slippageTolerance - Optional WAD-scaled share-price decline used only to size the share allowance. Defaults to 3 bps; zero disables the buffer.
  * @param params.referralFee.bps - Optional integer fee in basis points of the gross assets; defaults to zero and must be at most 1,000.
  * @param params.referralFee.recipient - Recipient of the optional fee; must be non-zero when the fee is positive.
  * @param params.supportSignature - Optional unlimited share-permit preference, defaulting to `false`; otherwise uses unlimited direct share approval when allowance is insufficient.
@@ -39,7 +39,8 @@ export interface VaultV2WithdrawPlanParams extends WithdrawPlanParams<AccrualVau
  * @throws {NonIntegerInputError} when `expiresAt` or `referralFee.bps` is not a safe integer.
  * @throws {NonPositiveInputError} when `expiresAt`, `assets` or the computed required shares are not positive.
  * @throws {ExpiredDeadlineError} when `expiresAt` is at or before `now` (device clock when `now` is omitted).
- * @throws {NegativeInputError} when `referralFee.bps` is negative.
+ * @throws {NegativeInputError} when `referralFee.bps` or `slippageTolerance` is negative.
+ * @throws {ExcessiveSlippageToleranceError} when `slippageTolerance` exceeds the SDK maximum.
  * @throws {InputExceedsMaxError} when the fee or assets exceed their bounds, or the withdrawal exceeds the liquidity available through a Midnight liquidity adapter.
  * @throws {InvalidCalldataOriginError} when `calldataOrigin` is empty, malformed or has an odd number of hex digits.
  * @throws {InvalidTransactionPlanError} when `account` is malformed or `calldataOrigin` exceeds 1 MiB.

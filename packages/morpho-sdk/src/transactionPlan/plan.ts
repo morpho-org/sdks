@@ -81,6 +81,7 @@ import { buildVaultV2Deposit } from './vaultv2/deposit.js';
 import { buildVaultV2ForceRedeem } from './vaultv2/forceRedeem.js';
 import { buildVaultV2ForceWithdraw } from './vaultv2/forceWithdraw.js';
 import { buildVaultV2InKindRedeem } from './vaultv2/inKindRedeem.js';
+import { buildVaultMidnightStep } from './vaultv2/midnight.js';
 import { buildVaultV2Redeem } from './vaultv2/redeem.js';
 import { buildVaultV2Withdraw } from './vaultv2/withdraw.js';
 import { validateTransactionPlanVersion } from './version.js';
@@ -430,6 +431,12 @@ function encodeStep(action: Action, requests: readonly SignatureRequest[]) {
       return buildMidnightWithdrawCollateral(action);
     case 'midnightWithdrawCollateralBatch':
       return buildMidnightWithdrawCollateralBatch(action);
+    case 'vaultV2MidnightRedeem':
+    case 'vaultV2MidnightCancel':
+    case 'vaultV2MidnightEnable':
+    case 'vaultV2MidnightApprove':
+    case 'vaultV2MidnightPost':
+      return buildVaultMidnightStep(action);
     case 'midnightRedeem':
       return buildMidnightRedeem(action);
     case 'midnightBlueFallbackRollingAuthorization':
@@ -491,6 +498,11 @@ export const CALLDATA_ORIGIN_ROLE = {
   midnightMakeLend: 'operation',
   midnightMakeRepay: 'operation',
   midnightMakeWithdraw: 'operation',
+  vaultV2MidnightRedeem: 'operation',
+  vaultV2MidnightCancel: 'operation',
+  vaultV2MidnightEnable: 'prerequisite',
+  vaultV2MidnightApprove: 'prerequisite',
+  vaultV2MidnightPost: 'operation',
   midnightRedeem: 'operation',
   midnightRepayWithdrawCollateral: 'operation',
   midnightSupplyBlueMakeLend: 'operation',

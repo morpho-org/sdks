@@ -216,6 +216,10 @@ func VerifyCalldata(intent CalldataIntent, calls []CalldataCall, options ...Veri
 		return verifyMidnightAdapter(*adapter, calls, chain)
 	}
 	switch i := intent.(type) {
+	case VaultMidnightIntent:
+		return verifyVaultMidnight(i, calls, chain)
+	case *VaultMidnightIntent:
+		return verifyVaultMidnight(*i, calls, chain)
 	case BlueCalldataIntent:
 		return verifyBlue(i, calls, chain)
 	case *BlueCalldataIntent:

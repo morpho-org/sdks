@@ -75,17 +75,19 @@ describe('validateMidnightCollateralSupplySums', () => {
 
 describe('validateMidnightTakeableOfferBounds', () => {
   test('accepts uint128 caps and rejects negative and oversized caps', () => {
+    const window = { start: 0n, expiry: 1n };
     expect(() =>
       validateMidnightTakeableOfferBounds([
-        { offer: { maxUnits: maxUint128, maxAssets: maxUint128 } },
+        { offer: { ...window, maxUnits: maxUint128, maxAssets: 0n } },
+        { offer: { ...window, maxUnits: 0n, maxAssets: maxUint128 } },
       ]),
     ).not.toThrow();
     expect(() =>
-      validateMidnightTakeableOfferBounds([{ offer: { maxUnits: -1n, maxAssets: 0n } }]),
+      validateMidnightTakeableOfferBounds([{ offer: { ...window, maxUnits: -1n, maxAssets: 0n } }]),
     ).toThrow(NegativeInputError);
     expect(() =>
       validateMidnightTakeableOfferBounds([
-        { offer: { maxUnits: 0n, maxAssets: maxUint128 + 1n } },
+        { offer: { ...window, maxUnits: 0n, maxAssets: maxUint128 + 1n } },
       ]),
     ).toThrow(InputExceedsMaxError);
   });

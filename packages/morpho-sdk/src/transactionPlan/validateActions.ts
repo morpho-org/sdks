@@ -16,6 +16,11 @@ export function validateTransactionPlanActions(steps: readonly Step[]): void {
   for (const [index, step] of steps.entries()) {
     const actionType = step.action.type;
     if (
+      actionType !== 'vaultV2MidnightRedeem' &&
+      actionType !== 'vaultV2MidnightCancel' &&
+      actionType !== 'vaultV2MidnightEnable' &&
+      actionType !== 'vaultV2MidnightApprove' &&
+      actionType !== 'vaultV2MidnightPost' &&
       actionType !== 'midnightRedeem' &&
       actionType !== 'blueRefinance' &&
       actionType !== 'erc20Approval' &&
@@ -71,7 +76,7 @@ export function validateTransactionPlanActions(steps: readonly Step[]): void {
     ) {
       throw new UnsupportedTransactionPlanActionError(actionType);
     }
-    if (actionType.startsWith('midnight')) {
+    if (actionType.startsWith('midnight') || actionType.startsWith('vaultV2Midnight')) {
       // Every Midnight step is signatureless: build and inspection reject the maps restore rejects.
       validateSignaturelessMidnightAction(step.action, `$.steps[${index}].action`);
     }

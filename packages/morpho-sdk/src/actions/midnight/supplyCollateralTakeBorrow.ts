@@ -87,6 +87,7 @@ export interface MidnightSupplyCollateralTakeBorrowParams extends MidnightTakeBo
  * @throws {MidnightOfferSideMismatchError} when any offer is not lend-side.
  * @throws {MidnightTakeableOfferMarketMismatchError} when any offer belongs to another market.
  * @throws {NonPositiveInputError} when a supply amount, the target amount, `maxUnits`, `minSellerAssets` or `deadline` is not positive.
+ * @throws {InvalidMidnightOfferParameterError} when an offer has both caps zero or nonzero, or expiry before start.
  * @throws {NegativeInputError} when a takeable offer cap,
  *   `referralFeePct` or `nativeAmount` is negative.
  * @throws {InputExceedsMaxError} when a collateral supply amount or per-index sum, target amount,

@@ -24,25 +24,25 @@ const MIDNIGHT_CONTRACT_KEYS = [
 ] as const satisfies readonly (keyof ChainAddresses & MidnightContractReceiverError['contract'])[];
 
 /**
- * Validates that a Midnight receiver field names an account that can forward received assets.
+ * Rejects zero and known non-recipient addresses for a Midnight receiver field.
  *
  * `MidnightBundlesV2` has no sweep and Midnight core does not account self-transfers, so assets
- * sent to a Midnight protocol contract, or to the market's loan or collateral token contracts,
- * are lost permanently. The zero address burns them on tokens that accept it.
+ * sent there cannot be forwarded. The guard also rejects the market's entry gate and token
+ * contracts. The zero address burns assets on tokens that accept it.
  *
  * @param params - Chain, market, and receiver field to check.
  * @param params.chainId - Chain id used to resolve the Midnight protocol addresses.
- * @param params.market - Midnight market whose token contracts are also rejected.
+ * @param params.market - Midnight market whose entry gate and token contracts are also rejected.
  * @param params.field - Receiver field being validated, reported on the thrown error.
  * @param params.receiver - Receiver address to check.
- * @throws {MidnightCalldataEncodingError} when the receiver or a market token address is malformed.
+ * @throws {MidnightCalldataEncodingError} when the receiver, entry gate, or a market token address is malformed.
  * @throws {UnsupportedChainIdError} when the chain is absent from the address registry.
  * @throws {MidnightZeroReceiverError} when `receiver` is the zero address and `field` is not
  *   `"referralFeeRecipient"`.
  * @throws {ReferralFeeRecipientMissingError} when `receiver` is the zero address and `field` is
  *   `"referralFeeRecipient"`.
  * @throws {MidnightContractReceiverError} when `receiver` is a Midnight protocol contract, the
- *   market's `midnight` contract, its `loanToken`, or one of its `collateralParams[i].token`.
+ *   market's `midnight` contract, its `loanToken`, one of its `collateralParams[i].token`, or its nonzero `enterGate`.
  * @internal
  */
 export const validateMidnightReceiver = (params: {
@@ -60,6 +60,7 @@ export const validateMidnightReceiver = (params: {
   for (const [index, { token }] of market.collateralParams.entries()) {
     validateMidnightAddress(`market.collateralParams[${index}].token`, token);
   }
+  validateMidnightAddress('market.enterGate', market.enterGate);
 
   if (isAddressEqual(receiver, zeroAddress)) {
     if (field === 'referralFeeRecipient') {
@@ -102,5 +103,12 @@ export const validateMidnightReceiver = (params: {
         contract: `collateralToken[${index}]`,
       });
     }
+  }
+  if (isAddressEqual(receiver, market.enterGate)) {
+    throw new MidnightContractReceiverError({
+      field,
+      receiver,
+      contract: 'enterGate',
+    });
   }
 };

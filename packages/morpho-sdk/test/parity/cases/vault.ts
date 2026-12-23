@@ -56,7 +56,50 @@ export interface DepositCase<TFixture> extends VaultCase {
 export interface WithdrawCase<TFixture> extends VaultCase {
   readonly assets?: bigint;
   readonly vault?: TFixture;
+  readonly slippageTolerance?: bigint;
 }
+
+/** Withdrawal allowance boundaries shared by both vault versions. */
+export const slippageWithdrawCases: readonly WithdrawCase<never>[] = [
+  {
+    name: 'omitted tolerance at the minimum',
+    assets: 1_000n,
+    allowance: 'minimum',
+    expected: [],
+  },
+  {
+    name: 'explicit 3 bps at the minimum',
+    assets: 1_000n,
+    slippageTolerance: 3n * 10n ** 14n,
+    allowance: 'minimum',
+    expected: [],
+  },
+  {
+    name: 'explicit 3 bps one below the minimum',
+    assets: 1_000n,
+    slippageTolerance: 3n * 10n ** 14n,
+    allowance: 'belowMinimum',
+  },
+  {
+    name: 'explicit 0 bps at the unbuffered minimum',
+    slippageTolerance: 0n,
+    allowance: 'minimum',
+    expected: [],
+  },
+  {
+    name: '50 bps one below the buffered minimum',
+    assets: 1_000n,
+    slippageTolerance: 50n * 10n ** 14n,
+    allowance: 'belowMinimum',
+  },
+  {
+    name: '50 bps at the minimum',
+    assets: 1_000n,
+    slippageTolerance: 50n * 10n ** 14n,
+    allowance: 'minimum',
+    expected: [],
+  },
+];
 
 /** A share redemption case; `shares` defaults to 100. */
 export interface RedeemCase<TFixture> extends VaultCase {

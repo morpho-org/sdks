@@ -104,6 +104,7 @@ export interface MidnightTakeRepayWithdrawCollateralParams extends MidnightRefer
  * @throws {UnknownCollateralIndexError} when a withdrawal targets a collateral index not configured on the market.
  * @throws {NonPositiveInputError} when the target amount, `minUnits`, `maxBuyerAssets`, a
  *   withdrawal amount or `deadline` is not positive.
+ * @throws {InvalidMidnightOfferParameterError} when an offer has both caps zero or nonzero, or expiry before start.
  * @throws {NegativeInputError} when a takeable offer cap, `maxContinuousFee`, `referralFeePct`
  *   or `nativeAmount` is negative.
  * @throws {InvalidMidnightNativeAmountTypeError} when `nativeAmount` is supplied as a non-bigint.

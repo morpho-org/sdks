@@ -80,6 +80,9 @@ export const INTENT_LIMIT_KINDS = {
   blueRepayWithdrawCollateral: 'input',
   vaultV1InKindRedeem: 'action',
   vaultV2InKindRedeem: 'action',
+  vaultV2MidnightRedeem: 'action',
+  vaultV2MidnightCancel: 'execution',
+  vaultV2MidnightMakeLend: 'execution',
   vaultV2ForceRedeem: 'unsupported',
   vaultV2ForceWithdraw: 'action',
   blueRefinance: 'action',
@@ -114,6 +117,7 @@ export const INTENT_LIMIT_KINDS = {
     | 'leverage'
     | 'action'
     | 'pinned'
+    | 'execution'
     | 'unsupported';
 };
 
@@ -178,6 +182,13 @@ const WAD_PER_BASIS_POINT = 10n ** 14n;
 export function toTransactionPlanIntentLimits(
   intent: TransactionPlanIntent,
 ): IntentSimulationLimits {
+  if (intent?.type === 'vaultV2MidnightCancel' || intent?.type === 'vaultV2MidnightMakeLend') {
+    throw new TransactionPlanSimulationError({
+      reason: 'unsupportedLimits',
+      message:
+        'For execution-only allocator calls use simulateTransactionPlan or toVaultV2MidnightSimulationLimits.',
+    });
+  }
   return compileIntentLimits(intent);
 }
 
@@ -212,7 +223,7 @@ export function compileIntentLimits(
   }
   try {
     const plan = planTransactionPlanIntent(intent);
-    if (pinned === 'termsOnly') {
+    if (kind === 'execution' || pinned === 'termsOnly') {
       return Object.freeze({ kind: 'intent', intent, plan, operations: Object.freeze([]) });
     }
     if (kind === 'action' || kind === 'pinned') {

@@ -37,6 +37,16 @@ export function validateCalldataOriginLength(calldataOrigin: string): void {
   }
 }
 
+/** @internal Allocator verifiers expect timestamp, origin and an optional trailing origin. */
+export function validateAllocatorOrigin(origin: string | undefined) {
+  if (origin !== undefined && origin.length !== 18 && origin.length !== 26) {
+    throw new InvalidTransactionPlanError({
+      path: '$.calldataOrigin',
+      reason: 'expected an 8 or 12 byte allocator attribution suffix',
+    });
+  }
+}
+
 /** @internal Validates shared plan context without reading a clock or live state. */
 export function validateTransactionPlanHeader(plan: TransactionPlan): void {
   validatePlanField(plan.chainId, {
@@ -65,6 +75,9 @@ export function validateTransactionPlanHeader(plan: TransactionPlan): void {
       });
     }
     stepIds.add(step.id);
+    if (step.action.type.startsWith('vaultV2Midnight')) {
+      validateAllocatorOrigin(plan.calldataOrigin);
+    }
     const { inputs } = step.action;
     if (inputs.chainId !== plan.chainId) {
       throw new InvalidTransactionPlanError({

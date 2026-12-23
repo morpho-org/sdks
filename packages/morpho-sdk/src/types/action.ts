@@ -84,6 +84,26 @@ export interface BaseAction<
   readonly args: TArgs;
 }
 
+/** Trusted Vault V2 deployment and sender. Check parentVault, vault membership and allocator permissions at the same block as the input state. */
+export type VaultV2MidnightContext = {
+  readonly chainId: number;
+  readonly vault: Address;
+  readonly adapter: Address;
+  readonly account: Address;
+};
+
+type PublicationArgs = VaultV2MidnightContext & { readonly group: Hex; readonly root: Hex };
+/** Metadata for direct allocator transactions. */
+export type VaultV2MidnightAction =
+  | BaseAction<
+      'vaultV2MidnightRedeem',
+      VaultV2MidnightContext & { readonly marketId: Hex; readonly units: bigint }
+    >
+  | BaseAction<'vaultV2MidnightCancel', VaultV2MidnightContext & { readonly group: Hex }>
+  | BaseAction<'vaultV2MidnightEnable', PublicationArgs>
+  | BaseAction<'vaultV2MidnightApprove', PublicationArgs>
+  | BaseAction<'vaultV2MidnightPost', PublicationArgs>;
+
 /** Metadata for an ERC-20 `approve` call granting `spender` an `amount` allowance. */
 export interface ERC20ApprovalAction extends BaseAction<
   'erc20Approval',
@@ -883,6 +903,7 @@ export interface BlueDeleverAction extends BaseAction<
  * consumers can `switch` exhaustively on it.
  */
 export type TransactionAction =
+  | VaultV2MidnightAction
   | ERC20ApprovalAction
   | VaultV2DepositAction
   | VaultV2WithdrawAction

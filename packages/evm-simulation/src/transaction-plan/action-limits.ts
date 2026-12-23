@@ -40,7 +40,8 @@ export function toActionOperationLimits(
     label: 'Operation',
     action: {
       // Midnight steps consume no signatures; the other builders read the (unused) request IDs.
-      ...(!plan.action.type.startsWith('midnight') && { signatureRequestIds: {} }),
+      ...(!plan.action.type.startsWith('midnight') &&
+        !plan.action.type.startsWith('vaultV2Midnight') && { signatureRequestIds: {} }),
       ...(plan.publication === undefined
         ? plan.action
         : { ...plan.action, inputs: { ...plan.action.inputs, payload: UNREAD_PAYLOAD } }),

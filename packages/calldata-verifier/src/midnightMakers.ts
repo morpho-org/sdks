@@ -63,6 +63,7 @@ type Context = {
   readonly call: CalldataCall;
   readonly cap: bigint;
   readonly blue?: BlueFunding;
+  readonly adapterCallbackData?: Hex;
 };
 type PublicationArgs = Extract<
   ReturnType<typeof decode<typeof midnightBundlesV2Abi>>,
@@ -107,7 +108,11 @@ function gunzip(compressed: Uint8Array, maxBytes: number) {
   return output;
 }
 
-function decodePayload(payload: Hex, { call, maxItems }: { call: CalldataCall; maxItems: number }) {
+/** Decode a length-delimited maker publication with bounded decompression. @internal */
+export function decodePayload(
+  payload: Hex,
+  { call, maxItems }: { call: CalldataCall; maxItems: number },
+) {
   try {
     const bytes = hexToBytes(payload);
     // The API never appends an attribution suffix after the gzip stream.
@@ -186,7 +191,7 @@ function checkOffer(
     entry,
     ratifier,
     cap,
-    context: { intent, chain, call, blue },
+    context: { intent, chain, call, blue, adapterCallbackData },
   }: {
     entry: Entry;
     ratifier: Address;
@@ -216,8 +221,11 @@ function checkOffer(
     offer.buy !== buy ||
     offer.reduceOnly !== reduceOnly ||
     !sameAddress(offer.ratifier, ratifier) ||
-    !sameAddress(offer.callback, blue?.callback ?? zeroAddress) ||
-    !sameHex(offer.callbackData, blue?.callbackData ?? '0x') ||
+    !sameAddress(
+      offer.callback,
+      adapterCallbackData === undefined ? (blue?.callback ?? zeroAddress) : intent.account,
+    ) ||
+    !sameHex(offer.callbackData, adapterCallbackData ?? blue?.callbackData ?? '0x') ||
     offer.continuousFeeCap !== 0n
   ) {
     throw new CalldataCallError('offers', call.id);
@@ -504,3 +512,45 @@ export const midnightMakerRules = {
   'midnight.make_repay': verifyMake,
   'midnight.make_withdraw': verifyMake,
 };
+
+/** Verify adapter rate proofs and the shared cap using the maker checks. @internal */
+export function checkAdapterLeaves(
+  items: readonly Payload.Item[],
+  params: {
+    readonly intent: MakeLendIntent;
+    readonly chain: ChainAddresses;
+    readonly call: CalldataCall;
+    readonly root: Hex;
+    readonly cap: bigint;
+    readonly asset: Address;
+    readonly adapterCallbackData: Hex;
+  },
+) {
+  const { intent, call, root, cap, asset } = params;
+  const tree = rebuildTree(items, params);
+  if (
+    !sameHex(tree.root, root) ||
+    tree.items.some(({ ratifierData }, index) => !sameHex(ratifierData, items[index]?.ratifierData))
+  ) {
+    throw new CalldataCallError('root', call.id);
+  }
+  const seen = new Set<string>();
+  tree.leaves.forEach((leaf, index) => {
+    const { offer, allowedTaker } = leaf;
+    const entry = intent.offers.entries[index];
+    if (
+      !entry ||
+      !sameAddress(allowedTaker, zeroAddress) ||
+      !sameHex(offer.group, tree.group) ||
+      !sameAddress(offer.market.loanToken, asset)
+    ) {
+      throw new CalldataCallError('offers', call.id);
+    }
+    checkOffer(leaf, { entry, ratifier: intent.account, cap, context: params });
+    const key = entry.market_id.toLowerCase();
+    if (seen.has(key)) {
+      throw new CalldataCallError('offers.entries', call.id);
+    }
+    seen.add(key);
+  });
+}

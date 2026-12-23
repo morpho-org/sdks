@@ -9,6 +9,8 @@ test('Vault V2 barrels expose only the established standalone builders', () => {
     'vaultV2ForceRedeem',
     'vaultV2ForceWithdraw',
     'vaultV2InKindRedeem',
+    'vaultV2MidnightCancel',
+    'vaultV2MidnightRedeem',
     'vaultV2Redeem',
     'vaultV2Withdraw',
   ]);

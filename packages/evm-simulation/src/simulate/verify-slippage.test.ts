@@ -2308,7 +2308,8 @@ describe('verifySlippage', () => {
         before: new Map([[id, 100n]]),
         after: new Map([[id, 20n]]),
         transfers: [
-          { token: vault, from: zeroAddress, to: owner, amount: 20n, txIdx: 0 },
+          { token: vault, from: zeroAddress, to: owner, amount: 15n, txIdx: 0 },
+          { token: vault, from: receiver, to: owner, amount: 5n, txIdx: 0 },
           { token: vault, from: owner, to: receiver, amount: 10n, txIdx: 0 },
         ],
         logs: [],
@@ -2373,13 +2374,11 @@ describe('verifySlippage', () => {
       { ...outgoing, token: receiver },
     ])
       expect(check([mint, transfer])).toHaveLength(1);
-    for (const transfers of [
-      [],
-      [{ ...mint, to: receiver }],
-      [{ ...mint, token: receiver }],
-      [{ ...mint, from: receiver }],
-    ])
+    for (const transfers of [[], [{ ...mint, to: receiver }], [{ ...mint, token: receiver }]])
       expect(() => check(transfers)).toThrow(ConsumerLimitViolationError);
+    expect(check([{ ...mint, from: receiver }])[0]).toMatchObject({
+      checkedLimits: { quote: { sharesBurned } },
+    });
   });
   test.each([
     { name: 'exact burn plus an extra transfer', balanceAfter: 10n },
@@ -2440,7 +2439,7 @@ describe('verifySlippage', () => {
     'vaultV1Redeem',
     'vaultV2Redeem',
     'vaultV1MigrateToV2',
-  ] as const)('typed %s adds subject share mints back exactly once', (type) => {
+  ] as const)('typed %s accounts for each incoming subject share credit once', (type) => {
     const operation: ParsedOperationLimit = {
       ...(type === 'vaultV1MigrateToV2'
         ? {
@@ -2465,6 +2464,7 @@ describe('verifySlippage', () => {
       midnight: zeroAddress,
     });
     const id = plan.reads[0]!.id;
+    const received = 11n;
     for (const minted of [0n, 15n, 120n]) {
       const transfers: Transfer[] = [
         {
@@ -2489,13 +2489,14 @@ describe('verifySlippage', () => {
           txIdx: 0,
         },
         { token: vault, from: zeroAddress, to: owner, amount: 999n, txIdx: 0 },
-        { token: vault, from: owner, to: receiver, amount: 999n, txIdx: 0 },
+        { token: vault, from: owner, to: receiver, amount: received, txIdx: 1 },
+        { token: vault, from: receiver, to: receiver, amount: 999n, txIdx: 1 },
       ];
       const params = {
         ctx,
         operations: plan.operations,
         before: new Map([[id, 200n]]),
-        after: new Map([[id, 100n + minted]]),
+        after: new Map([[id, 100n + minted + received]]),
         transfers,
         logs: [],
         morpho: zeroAddress,
@@ -2508,7 +2509,7 @@ describe('verifySlippage', () => {
         expect(() =>
           verifySlippage({
             ...params,
-            after: new Map([[id, 200n + minted - actualBurn]]),
+            after: new Map([[id, 200n + minted + received - actualBurn]]),
           }),
         ).toThrow(ConsumerLimitViolationError);
       }
@@ -2521,7 +2522,7 @@ describe('verifySlippage', () => {
               limit: { ...operation, derivedFields: [], exactFields: [] },
             },
           ],
-          after: new Map([[id, 99n + minted]]),
+          after: new Map([[id, 99n + minted + received]]),
         }),
       ).toThrow(ConsumerLimitViolationError);
     }

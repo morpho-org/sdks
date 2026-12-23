@@ -14,7 +14,13 @@ import type { ResolvedSlippageOperation } from './backends/resolve-assets.js';
 
 import { UnexpectedPositionChangeError } from '../errors.js';
 
-type Kind = 'Borrow' | 'Withdraw' | 'WithdrawCollateral' | 'Take' | 'SupplyCollateral';
+type Kind =
+  | 'Borrow'
+  | 'Withdraw'
+  | 'WithdrawCollateral'
+  | 'Take'
+  | 'SupplyCollateral'
+  | 'Liquidate';
 type Operation = OperationLimit | InputOperationLimit;
 type CollateralMovement = {
   readonly marketId: Hex;
@@ -81,13 +87,14 @@ const POSITION_CHANGES = {
   midnightSupplyCollateralTakeBorrow: ['Take', 'Withdraw'],
   midnightRepayWithdrawCollateral: ['WithdrawCollateral'],
   midnightTakeRepayWithdrawCollateral: ['WithdrawCollateral'],
-} as const satisfies Record<OperationType, readonly Kind[]>;
+} as const satisfies Record<OperationType, readonly Exclude<Kind, 'Liquidate'>[]>;
 
 const blueEvents = [
   getAbiItem({ abi: blueAbi, name: 'Borrow' }),
   getAbiItem({ abi: blueAbi, name: 'Withdraw' }),
   getAbiItem({ abi: blueAbi, name: 'WithdrawCollateral' }),
   getAbiItem({ abi: blueAbi, name: 'SupplyCollateral' }),
+  getAbiItem({ abi: blueAbi, name: 'Liquidate' }),
 ] as const;
 const takeEvent = getAbiItem({ abi: midnightEventsAbi, name: 'Take' });
 const withdrawEvent = getAbiItem({ abi: midnightEventsAbi, name: 'Withdraw' });
@@ -95,6 +102,7 @@ const midnightEvents = [
   takeEvent,
   getAbiItem({ abi: midnightEventsAbi, name: 'Withdraw' }),
   getAbiItem({ abi: midnightEventsAbi, name: 'WithdrawCollateral' }),
+  getAbiItem({ abi: midnightEventsAbi, name: 'Liquidate' }),
 ] as const;
 const blueTopics = new Map(blueEvents.map((event) => [toEventSelector(event), event.name]));
 const midnightTopics = new Map(midnightEvents.map((event) => [toEventSelector(event), event.name]));
@@ -199,7 +207,7 @@ function decodeChange(protocol: 'Blue' | 'Midnight', event: Kind, log: RawLog) {
     }
     return {
       marketId: decoded.args.id,
-      account: decoded.args.onBehalf,
+      account: decoded.eventName === 'Liquidate' ? decoded.args.borrower : decoded.args.onBehalf,
       event,
       collateral,
       collateralToken: undefined,
@@ -217,6 +225,8 @@ function decodeChange(protocol: 'Blue' | 'Midnight', event: Kind, log: RawLog) {
   let account: Address;
   if (decoded.eventName === 'Take') {
     account = decoded.args.offerIsBuy ? decoded.args.taker : decoded.args.maker;
+  } else if (decoded.eventName === 'Liquidate') {
+    account = decoded.args.borrower;
   } else {
     account = decoded.args.onBehalf;
   }
@@ -519,7 +529,8 @@ function findUnreconciledBuyFunding(params: {
  * Find sender and declared Midnight adapter position decreases outside their
  * declared operations, declared adapters' buyer-side `Take` events on a
  * market no `midnightAdapterBuy` of that adapter declares, and buy funding
- * withdrawals above the payments of the buys they fund. @internal
+ * withdrawals above the payments of the buys they fund. Liquidations are
+ * attributed to the borrower and are never a declared effect. @internal
  */
 export function findUnexpectedPositionChanges(params: {
   readonly owner: Address;
@@ -610,7 +621,7 @@ export function findUnexpectedPositionChanges(params: {
     }
     if (
       protocol === 'Blue' &&
-      event !== 'Withdraw' &&
+      (event === 'Borrow' || event === 'WithdrawCollateral') &&
       params.leverage?.logs.has(log) === true &&
       marketId.toLowerCase() === params.leverage.marketId.toLowerCase()
     ) {

@@ -368,6 +368,7 @@ const variantType = (variant: unknown): unknown =>
  * @throws {MidnightTakeableOfferMarketMismatchError} when any offer belongs to another market.
  * @throws {MidnightTakeableOfferZeroSellerReceiverError} when an offer has no seller receiver.
  * @throws {NonPositiveInputError} when a target amount, `deadline` or an offer's `units` is not positive.
+ * @throws {InvalidMidnightOfferParameterError} when an offer has both caps zero or nonzero, or expiry before start.
  * @throws {NegativeInputError} when a takeable offer cap or `maxContinuousFee` is negative.
  * @throws {InputExceedsMaxError} when a target amount or an offer cap exceeds `uint128`, or when
  *   `maxContinuousFee` or `deadline` exceeds `uint256`.

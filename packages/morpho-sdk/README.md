@@ -970,6 +970,9 @@ Supported action types are `erc20Approval`, `morphoAuthorization`, `zeroExLevera
 | `prepareMidnightTakeRepayWithdrawCollateral` | Repay Midnight debt by taking borrow offers, optionally repaying the rest directly and withdrawing collateral |
 | `prepareMidnightCancelOffers`                | Cancel Midnight offer groups in full with a direct Midnight call                                              |
 | `prepareMidnightRepayWithdrawCollateral`     | Repay Midnight debt directly or withdraw collateral without filling offers                                    |
+| `vaultV2MidnightRedeem`                      | Call Vault V2 `deallocate` to redeem adapter credit into the vault                                            |
+| `vaultV2MidnightCancel`                      | Call MidnightAdapter `setConsumed` to cancel an offer group                                                   |
+| `vaultV2MidnightMakeLend`                    | MidnightAdapter (if needed) → AdapterRateRatifierV1 → Midnight mempool for single or multi-market rate lends  |
 | `prepareVaultV2Deposit`                      | Deposit assets into Vault V2                                                                                  |
 | `prepareVaultV2Withdraw`                     | Withdraw assets from Vault V2                                                                                 |
 | `prepareVaultV2Redeem`                       | Redeem an exact number of Vault V2 shares                                                                     |
@@ -1153,9 +1156,11 @@ value. Finite format-2 withdrawal permits that cover the quoted minimum allowanc
 this finite-permit compatibility does not apply to force-withdraw plans.
 
 Deposit and migration plans accept `slippageTolerance`, which sets their on-chain maximum share price.
-`vaultV1Withdraw` and `vaultV2Withdraw` plans do not accept it: the share-allowance quote uses `DEFAULT_SLIPPAGE_TOLERANCE`
-internally, but these ordinary withdrawals have no on-chain share-price or maximum-shares bound. A price drop
-before inclusion can burn more shares than quoted.
+`vaultV1Withdraw` and `vaultV2Withdraw` plans also accept optional WAD-scaled `slippageTolerance`
+(`1e18` = 100%), but use it only for the share-allowance quote. It defaults to 3 bps; `0n` disables
+the buffer. Vault V1 snapshots with `lostAssets` use the vault's loss clamp instead of adding a buffer.
+These withdrawals have no on-chain share-price or maximum-shares bound, so a price drop before
+inclusion can burn more shares than quoted.
 
 `vaultV1InKindRedeem` and `vaultV2InKindRedeem` are also asset-denominated, with no on-chain share-price or maximum-shares
 bound. A price drop before inclusion can burn more shares than quoted.

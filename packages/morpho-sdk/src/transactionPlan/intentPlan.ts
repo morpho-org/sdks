@@ -95,6 +95,18 @@ import { resolveVaultV1InKindRedeemPlan } from './vaultv1/inKindRedeem.js';
 import { resolveVaultV1MigrateToV2Plan } from './vaultv1/migrateToV2.js';
 import { resolveVaultV2ForceWithdrawPlan } from './vaultv2/forceWithdraw.js';
 import { resolveVaultV2InKindRedeemPlan } from './vaultv2/inKindRedeem.js';
+import {
+  resolveVaultMidnightMakeLend,
+  type VaultV2MidnightMakeLendPlanParams,
+} from './vaultv2/midnight.js';
+import {
+  resolveVaultMidnightCancel,
+  type VaultV2MidnightCancelPlanParams,
+} from './vaultv2/midnight.js';
+import {
+  resolveVaultMidnightRedeem,
+  type VaultV2MidnightRedeemPlanParams,
+} from './vaultv2/midnight.js';
 import { resolveVaultWithdrawPlan } from './withdraw.js';
 
 /**
@@ -112,6 +124,9 @@ export interface TransactionPlanIntentParams {
   readonly vaultV1MigrateToV2: VaultV1MigrateToV2PlanParams;
   readonly vaultV1InKindRedeem: VaultV1InKindRedeemPlanParams;
   readonly vaultV2InKindRedeem: VaultV2InKindRedeemPlanParams;
+  readonly vaultV2MidnightRedeem: VaultV2MidnightRedeemPlanParams;
+  readonly vaultV2MidnightCancel: VaultV2MidnightCancelPlanParams;
+  readonly vaultV2MidnightMakeLend: VaultV2MidnightMakeLendPlanParams;
   readonly vaultV2ForceRedeem: VaultV2ForceRedeemPlanParams;
   readonly vaultV2ForceWithdraw: VaultV2ForceWithdrawPlanParams;
   readonly blueSupply: BlueSupplyPlanParams;
@@ -220,7 +235,10 @@ export interface TransactionPlanIntentResolution {
    * For a Midnight maker publication: the `(offer, ratifierData)` items the plan's gzip-compressed
    * `payload` must decode to, in order. `action.inputs` omits `payload`.
    */
-  readonly publication?: { readonly items: readonly Payload.Item[] };
+  readonly publication?: {
+    readonly items: readonly Payload.Item[];
+    readonly isSubRatifier?: boolean;
+  };
   /**
    * For an operation whose execution resolves amounts its action does not fix, those amounts as
    * the intent's snapshots quote them: what an entity caller computes and passes to a simulator as
@@ -275,6 +293,9 @@ const RESOLVERS: { readonly [T in keyof TransactionPlanIntentParams]?: Resolver<
   vaultV2InKindRedeem: resolveVaultV2InKindRedeemPlan,
   vaultV2ForceWithdraw: resolveVaultV2ForceWithdrawPlan,
   midnightCancelOffers: resolveMidnightCancelOffersPlan,
+  vaultV2MidnightRedeem: resolveVaultMidnightRedeem,
+  vaultV2MidnightCancel: resolveVaultMidnightCancel,
+  vaultV2MidnightMakeLend: resolveVaultMidnightMakeLend,
   midnightRedeem: resolveMidnightRedeemPlan,
   midnightRepayWithdrawCollateral: resolveMidnightRepayWithdrawCollateralPlan,
   midnightSupplyCollateral: resolveMidnightSupplyCollateralPlan,

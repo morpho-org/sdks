@@ -622,6 +622,7 @@ export type CalldataIntent =
   | MidnightRollingIntent
   | MidnightRollToBlueIntent
   | MidnightAdapterSellIntent
+  | VaultMidnightIntent
   | MidnightAdapterBuyIntent;
 
 /** Exact HTTP exchange and independently trusted key set for Actions API proof verification. */
@@ -675,3 +676,33 @@ export interface DecodedCalldataCall {
   /** Checked nested calls if this is a multicall. */
   readonly calls?: readonly DecodedCalldataCall[];
 }
+
+/** Trusted Vault V2 allocator request. Supply the resolved units and sub-ratifier state independently. @internal */
+export type VaultMidnightIntent = VaultIntent & { readonly adapter: Address } & (
+    | {
+        readonly action: 'vault_v2.midnight_deallocate';
+        readonly market_id: Hex;
+        readonly units: string;
+      }
+    | { readonly action: 'vault_v2.midnight_cancel'; readonly group: Hex }
+    | {
+        readonly action: 'vault_v2.midnight_make_lend';
+        readonly amount: Amount<'assets'>;
+        readonly offers: {
+          readonly type: 'rate';
+          /** Resolve the expected tick from the rate, start, maturity and trusted market spacing. */
+          readonly entries: readonly (MidnightOfferEntry & {
+            readonly rate_wad: string;
+            readonly tick: string;
+          })[];
+        };
+        readonly funding_source:
+          | { readonly type: 'idle' }
+          | {
+              readonly type: 'variable_rate_market';
+              readonly adapter: Address;
+              readonly market_id: Hex;
+            };
+        readonly is_sub_ratifier: boolean;
+      }
+  );

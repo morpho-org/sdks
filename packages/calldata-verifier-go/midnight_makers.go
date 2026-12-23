@@ -76,9 +76,10 @@ type makerLeaf struct {
 
 type makerContext struct {
 	midnightContext
-	make MidnightOfferManagementIntent
-	cap  *big.Int
-	blue *makerBlueFunding
+	make                MidnightOfferManagementIntent
+	cap                 *big.Int
+	adapterCallbackData []byte
+	blue                *makerBlueFunding
 }
 
 type makerBlueFunding struct {
@@ -322,6 +323,9 @@ func (c makerContext) offer(leaf makerLeaf, entry MidnightMakerOfferEntry, ratif
 	callback, callbackData, cap := common.Address{}, []byte(nil), c.cap
 	if c.blue != nil {
 		callback, callbackData, cap = c.blue.callback, c.blue.callbackData, maxUint128
+	}
+	if c.adapterCallbackData != nil {
+		callback, callbackData = common.HexToAddress(c.make.Account), c.adapterCallbackData
 	}
 	if offer.Buy != side.buy || offer.ReduceOnly != side.reduceOnly || !sameAddress(offer.Ratifier.Hex(), ratifier) ||
 		offer.Callback != callback || !bytes.Equal(offer.CallbackData, callbackData) || offer.ContinuousFeeCap.Sign() != 0 {

@@ -2,8 +2,11 @@ import type { Transaction, TransactionPlan } from '@morpho-org/morpho-sdk';
 
 import { blueAbi, midnightAbi } from '@morpho-org/morpho-sdk/abis';
 import { MarketUtils as MidnightMarketUtils } from '@morpho-org/morpho-sdk/midnight/utils';
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import { midnightAdapterAbi, midnightAdapterRateRatifierV1Abi } from '@morpho-org/morpho-ts/abis';
 import {
   type Address,
+  decodeAbiParameters,
   decodeFunctionResult,
   encodeFunctionData,
   erc20Abi,
@@ -20,13 +23,19 @@ import { UnexpectedSimulationError } from '../errors.js';
 /** A grant the plan gives, without its values. @internal */
 export type GrantSubject =
   | {
+      readonly type: 'midnightRootRatification';
+      readonly contract: Address;
+      readonly owner: Address;
+      readonly root: Hex;
+    }
+  | {
       readonly type: 'erc20Allowance';
       readonly token: Address;
       readonly owner: Address;
       readonly spender: Address;
     }
   | {
-      readonly type: 'morphoAuthorization' | 'midnightAuthorization';
+      readonly type: 'morphoAuthorization' | 'midnightAuthorization' | 'midnightSubRatifier';
       readonly contract: Address;
       readonly owner: Address;
       readonly authorized: Address;
@@ -80,6 +89,20 @@ export function planReads(
         token: getAddress(to),
         owner: getAddress(plan.account),
         spender: getAddress(action.args.spender),
+      });
+    } else if (action.type === 'vaultV2MidnightEnable') {
+      add({
+        type: 'midnightSubRatifier',
+        contract: getAddress(to),
+        owner: getAddress(action.args.adapter),
+        authorized: getChainAddress(plan.chainId, 'midnightAdapterRateRatifierV1'),
+      });
+    } else if (action.type === 'vaultV2MidnightApprove') {
+      add({
+        type: 'midnightRootRatification',
+        contract: getAddress(to),
+        owner: getAddress(action.args.adapter),
+        root: action.args.root,
       });
     } else if (action.type === 'blueAuthorization') {
       add({
@@ -160,10 +183,7 @@ export function decodeGrants(
         after: decode(recorded(recorder, `after:${key}`)),
       };
     }
-    const decode = (data: Hex) =>
-      grant.type === 'morphoAuthorization'
-        ? decodeFunctionResult({ abi: blueAbi, functionName: 'isAuthorized', data })
-        : decodeFunctionResult({ abi: midnightAbi, functionName: 'isAuthorized', data });
+    const decode = (data: Hex) => decodeAbiParameters([{ type: 'bool' }], data)[0];
     return {
       ...grant,
       before: decode(recorded(recorder, `before:${key}`)),
@@ -213,6 +233,9 @@ function recorded(recorder: ReadRecorder, key: string): Hex {
 }
 
 function grantKey(grant: GrantSubject): string {
+  if (grant.type === 'midnightRootRatification') {
+    return `${grant.type}:${grant.contract}:${grant.owner}:${grant.root}`.toLowerCase();
+  }
   return (
     grant.type === 'erc20Allowance'
       ? `${grant.type}:${grant.token}:${grant.owner}:${grant.spender}`
@@ -234,6 +257,28 @@ function toGrantRead(grant: GrantSubject): PlanRead {
         abi: erc20Abi,
         functionName: 'allowance',
         args: [grant.owner, grant.spender],
+      }),
+    };
+  }
+  if (grant.type === 'midnightSubRatifier') {
+    return {
+      key,
+      to: grant.contract,
+      data: encodeFunctionData({
+        abi: midnightAdapterAbi,
+        functionName: 'isSubRatifier',
+        args: [grant.authorized],
+      }),
+    };
+  }
+  if (grant.type === 'midnightRootRatification') {
+    return {
+      key,
+      to: grant.contract,
+      data: encodeFunctionData({
+        abi: midnightAdapterRateRatifierV1Abi,
+        functionName: 'isRootRatified',
+        args: [grant.owner, grant.root],
       }),
     };
   }
@@ -289,37 +334,39 @@ function toMidnightReads({ marketId, market, account }: MidnightSubject): readon
 }
 
 /**
- * Midnight market structs named anywhere in the plan's step inputs, once each, for the plan's
- * account. A struct is recognised by its `midnight` address and `collateralParams` list.
+ * Midnight market structs named anywhere in the plan's step inputs, once each, for the signer
+ * or the adapter holding redeemed credit. A struct is recognised by its `midnight` address and `collateralParams` list.
  */
 function findMidnightMarkets(plan: TransactionPlan): readonly MidnightSubject[] {
   const found = new Map<string, MidnightSubject>();
-  const visit = (value: unknown, depth: number) => {
+  const visit = (value: unknown, { depth, account }: { depth: number; account: Address }) => {
     if (depth > 6 || typeof value !== 'object' || value === null) {
       return;
     }
     if (Array.isArray(value)) {
       for (const item of value) {
-        visit(item, depth + 1);
+        visit(item, { depth: depth + 1, account });
       }
       return;
     }
     if (isMidnightMarket(value)) {
       const market = MidnightMarketUtils.toStruct(value);
       const marketId = MidnightMarketUtils.toId(market);
-      found.set(marketId.toLowerCase(), {
+      found.set(midnightKey(marketId, account), {
         marketId,
         market,
-        account: getAddress(plan.account),
+        account: getAddress(account),
       });
       return;
     }
     for (const child of Object.values(value)) {
-      visit(child, depth + 1);
+      visit(child, { depth: depth + 1, account });
     }
   };
   for (const step of plan.steps) {
-    visit(step.action.inputs, 0);
+    const account =
+      step.action.type === 'vaultV2MidnightRedeem' ? step.action.inputs.adapter : plan.account;
+    visit(step.action.inputs, { depth: 0, account });
   }
   return [...found.values()];
 }

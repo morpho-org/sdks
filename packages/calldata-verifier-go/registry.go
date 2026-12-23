@@ -24,9 +24,12 @@ type Deployment struct {
 	MidnightBundlesV2       string `json:"midnightBundlesV2"`
 	ZeroExLeverageBundlesV1 string `json:"zeroExLeverageBundlesV1"`
 	// MidnightAdapterBundlesV1 is the trusted, unaudited Vault V2 order bundle.
-	MidnightAdapterBundlesV1 string `json:"midnightAdapterBundlesV1"`
-	PriceRatifierV1          string `json:"priceRatifierV1"`
-	RateRatifierV1           string `json:"rateRatifierV1"`
+	MidnightAdapterBundlesV1      string `json:"midnightAdapterBundlesV1"`
+	MidnightMempool               string `json:"midnightMempool"`
+	MidnightAdapterRateRatifierV1 string `json:"midnightAdapterRateRatifierV1"`
+	MidnightAdapterFactory        string `json:"midnightAdapterFactory"`
+	PriceRatifierV1               string `json:"priceRatifierV1"`
+	RateRatifierV1                string `json:"rateRatifierV1"`
 	// MidnightBlueBuyCallbackFactory derives the BlueBuyCallback that funds variable-rate make_lend offers.
 	MidnightBlueBuyCallbackFactory string `json:"midnightBlueBuyCallbackFactory"`
 	// BlueFallbackRolling rolls a borrower's Midnight debt into a Morpho Blue market.
@@ -66,6 +69,9 @@ func NewRegistry(additions map[uint64]Deployment) (*Registry, error) {
 			{"midnight", &base.Midnight, update.Midnight},
 			{"midnightBundlesV2", &base.MidnightBundlesV2, update.MidnightBundlesV2},
 			{"midnightAdapterBundlesV1", &base.MidnightAdapterBundlesV1, update.MidnightAdapterBundlesV1},
+			{"midnightMempool", &base.MidnightMempool, update.MidnightMempool},
+			{"midnightAdapterRateRatifierV1", &base.MidnightAdapterRateRatifierV1, update.MidnightAdapterRateRatifierV1},
+			{"midnightAdapterFactory", &base.MidnightAdapterFactory, update.MidnightAdapterFactory},
 			{"priceRatifierV1", &base.PriceRatifierV1, update.PriceRatifierV1},
 			{"rateRatifierV1", &base.RateRatifierV1, update.RateRatifierV1},
 			{"midnightBlueBuyCallbackFactory", &base.MidnightBlueBuyCallbackFactory, update.MidnightBlueBuyCallbackFactory},

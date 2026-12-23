@@ -16,11 +16,13 @@ import { morphoViemExtension } from '../../src/client/index.js';
 import { computeVaultMaxShareAllowance } from '../../src/helpers/index.js';
 import {
   buildTransactions,
+  parseTransactionPlan,
   prepareVaultV1Deposit,
   prepareVaultV1InKindRedeem,
   prepareVaultV1MigrateToV2,
   prepareVaultV1Redeem,
   prepareVaultV1Withdraw,
+  serializeTransactionPlan,
 } from '../../src/transactionPlan/index.js';
 import {
   IN_KIND_ASSET,
@@ -184,7 +186,7 @@ function withdraw(row: WithdrawCase<VaultV1Fixture>) {
         vaultData,
         deadline,
         assets,
-        slippageTolerance: DEFAULT_SLIPPAGE_TOLERANCE,
+        slippageTolerance: row.slippageTolerance ?? DEFAULT_SLIPPAGE_TOLERANCE,
       }),
   });
   return {
@@ -194,6 +196,7 @@ function withdraw(row: WithdrawCase<VaultV1Fixture>) {
         chainId,
         account: signerAddress,
         assets,
+        slippageTolerance: row.slippageTolerance,
         ...intents.plan,
       }),
     entity: () =>
@@ -201,6 +204,7 @@ function withdraw(row: WithdrawCase<VaultV1Fixture>) {
         amount: assets,
         vaultData,
         userAddress: signerAddress,
+        slippageTolerance: row.slippageTolerance,
         ...intents.entity,
       }),
   };
@@ -398,8 +402,14 @@ describe('Vault V1 deposit parity', () => {
 describe('Vault V1 withdraw parity', () => {
   test.each(vaultV1WithdrawCases)('$name', async (row) => {
     const { plan, entity } = withdraw(row);
+    const prepared = await plan();
+    if (row.slippageTolerance !== undefined) {
+      const saved = serializeTransactionPlan(prepared);
+      expect(saved).not.toContain('"slippageTolerance"');
+      expect(parseTransactionPlan(saved)).toEqual(prepared);
+    }
     await expectParity({
-      plan: await plan(),
+      plan: prepared,
       entity: entity(),
       abi: vaultBundlesV1Abi,
       kinds: caseKinds(row),
