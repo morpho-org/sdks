@@ -1,5 +1,6 @@
+import type { Address, Hex } from 'viem';
+
 import { _try } from '@morpho-org/morpho-ts';
-import { type Address, type Hex, zeroAddress } from 'viem';
 
 import type { BigIntish, Hash } from '../../types.js';
 import type { AccrualVault } from '../Vault.js';
@@ -11,6 +12,7 @@ import { MathLib } from '../../math/MathLib.js';
 import { CapacityLimitReason } from '../../utils.js';
 import { VaultV2Adapter } from './VaultV2Adapter.js';
 import { VaultV2Utils } from './VaultV2Utils.js';
+import { limitVaultV2Withdrawal } from './vaultV2WithdrawCapacity.js';
 
 /** Plain input shape for a Vault V2 adapter investing in a MetaMorpho V1 vault. */
 export interface IVaultV2MorphoVaultV1Adapter extends Omit<IVaultV2Adapter, 'adapterId' | 'type'> {
@@ -438,17 +440,7 @@ export class AccrualVaultV2MorphoVaultV1Adapter
       }
       // As fetched, the wrapped vault's stored totals miss pending fees, gains and losses, so the
       // onchain post-accrual snapshot values the shares and the wrapped vault only bounds liquidity.
-      const { assetBalance, liquidityAdapter, accrualLiquidityAdapter, liquidityData } =
-        this.accrualVaultV2;
-      const liquidity =
-        assetBalance +
-        (liquidityAdapter === zeroAddress || accrualLiquidityAdapter == null
-          ? 0n
-          : accrualLiquidityAdapter.maxWithdraw(liquidityData).value);
-      if (this.underlyingVaultV2Assets > liquidity) {
-        return { value: liquidity, limiter: CapacityLimitReason.liquidity };
-      }
-      return { value: this.underlyingVaultV2Assets, limiter: CapacityLimitReason.balance };
+      return limitVaultV2Withdrawal(this.accrualVaultV2, this.underlyingVaultV2Assets);
     }
     return this.accrualVaultV1.maxWithdraw(this.shares);
   }

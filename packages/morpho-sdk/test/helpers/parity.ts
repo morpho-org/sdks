@@ -163,6 +163,7 @@ export type PermitDomain =
 const nameSelector = toFunctionSelector('function name()');
 const eip712DomainSelector = toFunctionSelector('function eip712Domain()');
 const domainSeparatorSelector = toFunctionSelector('function DOMAIN_SEPARATOR()');
+const versionSelector = toFunctionSelector('function version()');
 
 /** Serves `token`'s ERC-20 metadata and the ERC-2612 domain `permitDomain` describes. */
 export function mockPermitDomain(
@@ -222,6 +223,7 @@ export function mockPermitDomain(
   const key = (selector: Hex) => `${token.toLowerCase()}|${selector}`;
   if (['separatorOnly', 'separatorMismatch', 'separatorRevert', 'missing'].includes(permitDomain)) {
     handle.dispatch.set(key(eip712DomainSelector), '0x');
+    handle.dispatch.set(key(versionSelector), '0x');
   }
   if (permitDomain === 'missing') {
     handle.dispatch.set(key(nameSelector), '0x');

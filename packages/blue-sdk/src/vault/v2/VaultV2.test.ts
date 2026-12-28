@@ -42,6 +42,8 @@ import {
 
 class TestVaultV2Adapter extends VaultV2Adapter {}
 
+const MARKET_V1_ADAPTER_FACTORY = '0x133baC94306B99f6dAD85c381a5be851d8DD717c';
+
 function adapterBaseInput(): Omit<IVaultV2Adapter, 'adapterId' | 'type'> {
   const { adapterId: _adapterId, type: _type, ...adapter } = vaultV2AdapterInput();
   return adapter;
@@ -121,6 +123,41 @@ describe('AccrualVaultV2.maxDeposit', () => {
     const vault = accrualVaultV2(null);
 
     expect(() => vault.maxDeposit(42n)).toThrow(VaultV2Errors.UnsupportedLiquidityAdapter);
+  });
+
+  test('error: UnsupportedLiquidityAdapter names the factory of a first-generation market adapter', () => {
+    const adapter = new AccrualVaultV2MorphoMarketV1Adapter(
+      {
+        ...adapterBaseInput(),
+        address: LIQUIDITY_ADAPTER,
+        marketParamsList: [marketParams()],
+        factory: MARKET_V1_ADAPTER_FACTORY,
+      },
+      [],
+    );
+    const vault = accrualVaultV2(adapter, { liquidityAllocations: undefined });
+
+    expect(() => vault.maxDeposit(42n)).toThrow(VaultV2Errors.UnsupportedLiquidityAdapter);
+    expect(() => vault.maxDeposit(42n)).toThrow(
+      expect.objectContaining({ address: LIQUIDITY_ADAPTER, factory: MARKET_V1_ADAPTER_FACTORY }),
+    );
+  });
+
+  test('behavior: UnsupportedLiquidityAdapter has no factory when the liquidity adapter carries none', () => {
+    const marketV1Adapter = new AccrualVaultV2MorphoMarketV1Adapter(
+      { ...adapterBaseInput(), address: LIQUIDITY_ADAPTER, marketParamsList: [marketParams()] },
+      [],
+    );
+
+    for (const vault of [
+      accrualVaultV2(null),
+      accrualVaultV2(accrualAdapter(), { liquidityAllocations: undefined }),
+      accrualVaultV2(marketV1Adapter, { liquidityAllocations: undefined }),
+    ]) {
+      expect(() => vault.maxDeposit(42n)).toThrow(
+        expect.objectContaining({ address: LIQUIDITY_ADAPTER, factory: undefined }),
+      );
+    }
   });
 
   test('applies the liquidity adapter limit', () => {
@@ -691,6 +728,34 @@ describe('VaultV2MorphoMarketV1Adapter', () => {
       VaultV2MorphoMarketV1Adapter.collateralCapId(params.collateralToken),
       VaultV2MorphoMarketV1Adapter.adapterMarketCapId(adapter.address, params),
     ]);
+  });
+
+  test('behavior: factory is kept through the accrual adapter and accrueInterest', () => {
+    const position = accrualPosition({ supplyShares: 100n });
+    const adapter = new AccrualVaultV2MorphoMarketV1Adapter(
+      {
+        ...adapterBaseInput(),
+        marketParamsList: [position.market.params],
+        factory: MARKET_V1_ADAPTER_FACTORY,
+      },
+      [position],
+    );
+
+    expect(new VaultV2MorphoMarketV1Adapter(adapter).factory).toBe(MARKET_V1_ADAPTER_FACTORY);
+    expect(adapter.factory).toBe(MARKET_V1_ADAPTER_FACTORY);
+    expect(adapter.accrueInterest(position.market.lastUpdate + 1n).factory).toBe(
+      MARKET_V1_ADAPTER_FACTORY,
+    );
+  });
+
+  test('behavior: an adapter built without a factory has no factory field', () => {
+    const adapter = new VaultV2MorphoMarketV1Adapter({
+      ...adapterBaseInput(),
+      marketParamsList: [marketParams()],
+    });
+
+    expect(adapter.factory).toBeUndefined();
+    expect(Object.hasOwn(adapter, 'factory')).toBe(false);
   });
 });
 

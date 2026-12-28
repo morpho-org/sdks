@@ -79,7 +79,16 @@ describe('error classes', () => {
 
   test('UnsupportedVaultV2AdapterError preserves address', () => {
     const err = new UnsupportedVaultV2AdapterError(ADDRESS);
+    expect(err).toBeInstanceOf(Error);
     expect(err.address).toBe(ADDRESS);
+    expect(err.factory).toBeUndefined();
+  });
+
+  test('UnsupportedVaultV2AdapterError preserves factory', () => {
+    const factory = '0xbBbBBBBbbBBBbbbBbbBbbbbBBbBbbbbBbBbbBBbB' as Address;
+    const err = new UnsupportedVaultV2AdapterError(ADDRESS, factory);
+    expect(err.address).toBe(ADDRESS);
+    expect(err.factory).toBe(factory);
   });
 
   test('UnknownFactory has no fields', () => {
@@ -156,6 +165,19 @@ describe('VaultV2Errors namespace', () => {
   test('UnsupportedLiquidityAdapter preserves address', () => {
     const err = new VaultV2Errors.UnsupportedLiquidityAdapter(ADDRESS);
     expect(err.address).toBe(ADDRESS);
+  });
+
+  test('UnsupportedLiquidityAdapter names the factory only when known', () => {
+    const factory = '0x133baC94306B99f6dAD85c381a5be851d8DD717c' as Address;
+    const named = new VaultV2Errors.UnsupportedLiquidityAdapter(ADDRESS, factory);
+    const unnamed = new VaultV2Errors.UnsupportedLiquidityAdapter(ADDRESS);
+
+    expect(named.factory).toBe(factory);
+    expect(named.message).toBe(
+      `unsupported liquidity adapter "${ADDRESS}" created by factory "${factory}". The SDK doesn't load liquidity caps for adapters from this factory, so it can't compute maxDeposit.`,
+    );
+    expect(unnamed.factory).toBeUndefined();
+    expect(unnamed.message).toBe(`unsupported liquidity adapter "${ADDRESS}"`);
   });
 });
 

@@ -1,7 +1,8 @@
 # Morpho Calldata Verifier for Go
 
 Check ordered Morpho Actions API wallet calls against the original intent
-before signing. `VerifyCalldata` returns decoded calls or a typed error. It is
+before signing. `VerifyActionResponse` returns the checked calls of an
+authenticated response or a typed error. It is
 synchronous and offline: it does not make HTTP or RPC requests, simulate, or
 read chain state.
 
@@ -44,12 +45,24 @@ intent := calldataverifier.VaultCalldataIntent{
     Amount: calldataverifier.Amount{Unit: "assets", Value: "1000000"},
     Funding: &calldataverifier.Funding{Type: "erc20"},
 }
-verified, err := calldataverifier.VerifyCalldata(intent, responseCalls)
+now := float64(time.Now().Unix())
+result, err := calldataverifier.VerifyActionResponse(calldataverifier.ActionResponseInput{
+    Intent:   intent,
+    Request:  request, // ActionProofRequest: method, exact path, Content-Type and body as sent
+    Response: calldataverifier.ActionResponse{Status: res.StatusCode, Header: res.Header, Body: body},
+    JWKS:     trustedJWKS, // fetched from the trusted Actions origin, never from the response
+    Now:      &now,
+})
 if err != nil {
     return err // Do not sign.
 }
-// Use verified[i].Call in order, on intent.ChainID from intent.Account.
+if result.Decision == "approved" {
+    // Use result.Calls[i].Call in order, on intent.ChainID from intent.Account.
+}
 ```
+
+Send only signed action decisions to `VerifyActionResponse`; see
+[Verify an Actions API response](#verify-an-actions-api-response).
 
 See the runnable [verification examples](example_test.go) for a prepared
 response, typed errors, and a signed response.
@@ -324,8 +337,10 @@ value returns `CalldataAmountError` on `config.<name>`, for example
   caller incentive, and whether the rolled position is healthy on Blue.
   Simulate the calls before signing.
 
-For `midnight.roll_to_blue`, pass one `MidnightRollingIntent` and the whole
-response's ordered calls to `VerifyCalldata`. Supply the common fields,
+For `midnight.roll_to_blue`, pass one `MidnightRollingIntent` as `Intent`,
+with the whole exchange, to `VerifyActionResponse`. Send only the returned
+`Calls` of an `approved` result, in order, and check `Data["expires_at"]` again
+before each send. Supply the common fields,
 `Market`, `BlueMarket`, and the decimal strings `Assets` (positive full debt in
 loan-token base units) and `Start` (Unix seconds). Leave `Config`, `User` and
 `Enabled` unset. After the optional authorizations in the order above, the
@@ -369,6 +384,13 @@ to a call. Do not sign when any error is returned.
   `Funding.Type: "native"` does not require a nonzero transaction `Value`.
   Nonzero value is checked against the funding budget and the deposit; if your
   policy requires payment in native currency, check the value separately.
+- As in the TypeScript verifier, a Blue ERC-20 repay by shares or for all
+  debt accepts any positive `maxRepayAssets`. Before signing, compare the
+  decoded `Args[3]` of the verified `blueBundlesV1RepayAndWithdrawCollateral`
+  call with a funding cap you chose independently. Apply this check whenever
+  that call's `Value` is zero, including for requests that allowed native
+  funding, because such requests don't have to use it. Simulating net spend
+  does not bound the upfront pull, because unused funds can be refunded.
 
 A successful check does not establish execution safety, prove current position
 sizes or allowances, or read a vault's underlying token. Permit and
@@ -400,6 +422,61 @@ simulate before signing. Approvals can persist beyond the action.
   Separately bound deallocation or proceeds through simulation. In-kind
   redemption should bound idle assets or Blue supply shares received, not
   rely on a simulated penalty quote.
+
+### Verify an Actions API response
+
+`VerifyActionResponse` is the entry point for every signed action decision of
+the Actions API. HTTP errors carry no `Morpho-Action-Proof`, such as a `410`
+for a retired API version or a `422` asking to restart a continuation: handle
+them before verifying, as diagnostics, and never send anything to a wallet for
+them.
+Pass `ActionResponseInput` with the intent built from what the user approved,
+the request as sent (`ActionProofRequest`), the response status, `http.Header`
+and body bytes after HTTP decompression, the trusted JWKS JSON and the current
+Unix time in seconds. It authenticates the `Morpho-Action-Proof` for every
+decision, requires the signed `action`, `chain_id` and `account` to match the
+intent, and for an approved response requires an unexpired `expires_at` and
+runs every call check. For a `signature_required` response it requires an
+unexpired `expires_at` and a nonempty `continuation` string, and checks every
+signature request with the same rules
+as the TypeScript package: a `Permit` on the intent's chain for the token or
+vault the action funds, owned by the intent's account, for the registered
+bundle that pulls the funds and a nonzero intended value (an asset-mode repay
+permit may cover the referral fee capped at `max_fee_bps`, a permit for a repay
+in shares or `all` returns `CalldataUnsupportedError` (request it with
+`signature_mode` `none` and cap its funding as [Known limitations](#known-limitations)
+describes), and share permits may be unlimited but cover at least
+the shares of an exact-shares withdrawal), or a
+Blue `Authorization` from the intent's account to BlueBundlesV1 for withdraw,
+withdraw_collateral, borrow, refinance and a repay that withdraws a positive
+collateral amount.
+A force-withdraw of `all` takes no permit, and an intent with `SignatureMode`
+`none` refuses every `signature_required` response. Deadlines must be after
+`Now` and at most the response's `expires_at` and the intent's `ExpiresAt`,
+when set. A Blue permit needs `BlueCalldataIntent.MarketParams`,
+whose id must equal `Market`. It returns the signed decision, the checked calls
+when the decision is `approved`, the checked `Signatures` when it is
+`signature_required`, and the authenticated `data` without `calls` and
+`signatures`: send only the returned `Calls` to a wallet, and sign only the
+returned `Signatures`' typed data. The verifier does not compare a permit
+domain's `name`, `version` or `salt` with the token, or any `nonce` with its
+live onchain value; it only checks that they are well formed. A wrong value
+there makes the signature fail onchain rather than grant more, so let
+simulation or the signer confirm them. A signature deadline only bounds when it
+can be submitted. A permit allowance stays in place until it is spent or
+revoked, and a Morpho Blue authorization stays in place after the action until
+it is revoked. Fields in `Data` that
+calldata and intent cannot prove, such as simulation results and resolved
+funding, are authenticated but not compared with the intent. `Deprecation` is
+the signed sunset notice from the same body, or nil on a current API version:
+warn with it instead of parsing the response. `unsimulated` and
+`rejected` responses return no calls and no signatures. Set `Registry` to use a registry from `NewRegistry` instead of the shipped
+one, both for the call checks and for the permit spender, Blue contract and
+authorization operator a signature request must name. Simulate before signing, and check `expires_at`
+again before each send. The key and exchange rules below apply.
+
+`VerifyCalldata` is deprecated in favor of `VerifyActionResponse` and is
+removed at the next major version.
 
 ### Authenticate an Actions API response
 
@@ -455,9 +532,11 @@ configurable.
 On a deprecated version, the response body carries a `deprecation` object
 that the proof covers. `ReadActionsDeprecation(body)` returns it (`Version`,
 `Replacement`, `SunsetAt`, `MinVerifier`), or `nil` when the body has no
-well-formed notice. Read it only from a body `VerifyCalldata` authenticated,
-and use it to warn and plan the upgrade; it never blocks verification. After
-`SunsetAt` the API answers the old version with `410`.
+well-formed notice. `VerifyActionResponse` returns the same notice as
+`Deprecation`, so its callers don't call this helper; on the deprecated
+`VerifyCalldata` path, read it only from a body that call authenticated. Use it
+to warn and plan the upgrade; it never blocks verification. After `SunsetAt`
+the API answers the old version with `410`.
 
 Only a breaking release moves to a new API version. While the module is 0.x,
 that is a minor release, so check the changelog before upgrading a 0.x minor.

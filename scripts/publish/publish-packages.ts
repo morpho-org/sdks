@@ -6,10 +6,16 @@ import { parseArgs } from 'node:util';
 import type { ReleaseChannel } from './verify-release-set.ts';
 
 import { isMain, reportCliError } from '../workflow.ts';
-import { compareVersions, fetchRegistryState, type RegistryFetch } from './plan-npm-publish.ts';
+import {
+  assertLatestVersion,
+  fetchRegistryState,
+  planPublish,
+  REGISTRY,
+  STABLE_VERSION,
+  type RegistryFetch,
+} from './plan-npm-publish.ts';
 import { waitForNpmVersion } from './wait-for-npm-version.ts';
 
-const REGISTRY = 'https://registry.npmjs.org';
 const ATTEMPTS = 3;
 
 /** What npm holds for one exact version, compared with a local tarball. */
@@ -45,10 +51,13 @@ export async function fetchPublishedState(
     readonly version: string;
     readonly integrity: string;
   },
-  fetchFn: RegistryFetch = (url) => fetch(url, { headers: { accept: 'application/json' } }),
+  fetchFn: RegistryFetch = fetch,
 ): Promise<PublishedState> {
   const url = `${REGISTRY}/${name.replace('/', '%2F')}/${encodeURIComponent(version)}`;
-  const response = await fetchFn(url);
+  const response = await fetchFn(url, {
+    headers: { accept: 'application/json', 'cache-control': 'no-cache' },
+    signal: AbortSignal.timeout(30_000),
+  });
   if (response.status === 404) return 'absent';
   if (!response.ok) throw new Error(`GET ${url} returned ${response.status}.`);
   const body: unknown = await response.json();
@@ -65,15 +74,13 @@ export async function fetchPublishedState(
 }
 
 /**
- * Publishes one tarball with provenance under `tag`. A failed `npm publish` is checked against
- * npm before deciding, because a timed-out request or a stale read in plan-npm-publish.ts can
- * hide that the version is already there: the exact bytes with `tag` at or above the version
- * count as published, other bytes fail at once, and anything else (absent, unreadable, a lagging
- * tag) is retried, three tries in all.
+ * Revalidates the release plan before writing and retries failed publishes. If npm already
+ * has the version, only the exact tarball bytes under a channel that hasn't fallen behind
+ * count as a completed publish.
  *
  * @param row - Package name, version and tarball path, as plan-npm-publish.ts prints them.
  * @param options - Dist-tag and injectable npm, registry, sleep and log.
- * @throws If npm holds other bytes, or the version isn't published under `tag` after three tries.
+ * @returns The channel visibility required before publishing dependents.
  */
 export async function publishTarball(
   row: {
@@ -88,15 +95,81 @@ export async function publishTarball(
     readonly sleep?: (ms: number) => Promise<void>;
     readonly log?: (message: string) => void;
   },
-): Promise<void> {
+): Promise<'exact' | 'at-least'> {
   const { name, version, tgz } = row;
   const { tag, runNpm, fetchFn } = options;
   const sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   const log = options.log ?? ((message) => process.stdout.write(`${message}\n`));
   const integrity = tarballIntegrity(readFileSync(tgz));
-  let problem = '';
-  for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
-    log(`Publishing ${name}@${version} (attempt ${attempt})`);
+  let problem = 'the registry state is unknown';
+  const checkPublishedBytes = async () => {
+    let state: PublishedState;
+    try {
+      state = await fetchPublishedState({ name, version, integrity }, fetchFn);
+    } catch (error: unknown) {
+      problem = `the exact-version check failed: ${String(error)}`;
+      return undefined;
+    }
+    if (state === 'different') {
+      throw new Error(`${name}@${version} is on npm with different bytes than this run's tarball.`);
+    }
+    if (state === 'identical') log(`${name}@${version} is already on npm with these exact bytes.`);
+    return state;
+  };
+  let attemptedPublish = false;
+  for (let attempt = 0; attempt <= ATTEMPTS; attempt++) {
+    if (attempt > 0 && attempt < ATTEMPTS) {
+      await sleep(attempt * 30_000);
+    }
+    if (attemptedPublish) {
+      const state = await checkPublishedBytes();
+      if (state === 'identical') {
+        if (tag === 'latest') {
+          let observed;
+          try {
+            observed = await fetchRegistryState(name, fetchFn);
+          } catch (error: unknown) {
+            problem = `the registry check failed: ${String(error)}`;
+            continue;
+          }
+          if (observed == null) {
+            problem = `the full packument for ${name} is not visible yet`;
+            continue;
+          }
+          assertLatestVersion({ name, version }, observed.versions);
+        }
+        return 'exact';
+      }
+      if (state !== 'absent') continue;
+    }
+    if (attempt === ATTEMPTS) break;
+
+    let observed;
+    try {
+      observed = await fetchRegistryState(name, fetchFn);
+    } catch (error: unknown) {
+      problem = `the registry check failed: ${String(error)}`;
+      continue;
+    }
+    if (attemptedPublish && observed?.versions.includes(version)) {
+      problem = `the packument lists ${name}@${version}, but the version document is missing`;
+      continue;
+    }
+    const operation = planPublish({ name, version, tag, integrity }, observed);
+    if (operation === 'promote') {
+      throw new Error(`${name}@${version} now needs promotion to ${tag}. Rerun the release plan.`);
+    }
+    if (operation === 'skip') {
+      const state = await checkPublishedBytes();
+      if (state === 'identical') return 'at-least';
+      if (state === 'absent') {
+        problem = `the packument lists ${name}@${version}, but the version document is missing`;
+      }
+      continue;
+    }
+
+    log(`Publishing ${name}@${version} (attempt ${attempt + 1})`);
+    attemptedPublish = true;
     const code = runNpm([
       'publish',
       tgz,
@@ -109,53 +182,36 @@ export async function publishTarball(
       '--registry',
       REGISTRY,
     ]);
-    if (code === 0) return;
+    if (code === 0) return 'exact';
     problem = `npm publish exited with ${code}`;
-    try {
-      const state = await fetchPublishedState({ name, version, integrity }, fetchFn);
-      if (state === 'different') {
-        throw new Error(
-          `${name}@${version} is on npm with different bytes than this run's tarball.`,
-        );
-      }
-      if (state === 'identical') {
-        const current = (await fetchRegistryState(name, fetchFn))?.[tag];
-        if (current != null && compareVersions(version, current) <= 0) {
-          log(`${name}@${version} is already on npm with these exact bytes.`);
-          return;
-        }
-        problem = `${name}@${version} is on npm, but ${tag} points to ${current ?? 'nothing'}`;
-      }
-    } catch (error: unknown) {
-      if (error instanceof Error && error.message.includes('different bytes')) {
-        throw error;
-      }
-      problem = `the registry check failed: ${error instanceof Error ? error.message : String(error)}`;
-    }
-    if (attempt < ATTEMPTS) await sleep(attempt * 30_000);
   }
-  throw new Error(`Publishing ${name}@${version} failed ${ATTEMPTS} times; last: ${problem}.`);
+  throw new Error(`Could not confirm publication of ${name}@${version}; last: ${problem}.`);
 }
 
-function readRows(file: string) {
+function readRows(file: string, allowPin = false) {
   return readFileSync(file, 'utf8')
     .split('\n')
     .filter((line) => line !== '')
     .map((line) => {
-      const [name, version, tgz, ...rest] = line.split('\t');
-      if (!name || !version || !tgz || rest.length > 0) {
+      const [name, version, tgz, pin, ...rest] = line.split('\t');
+      if (
+        !name ||
+        !version ||
+        !tgz ||
+        rest.length > 0 ||
+        (pin != null && (!allowPin || !STABLE_VERSION.test(pin)))
+      ) {
         throw new Error(`Invalid publish row ${JSON.stringify(line)}.`);
       }
-      return { name, version, tgz };
+      return { name, version, tgz, pin };
     });
 }
 
 /**
- * `publish-packages.ts [--tag latest|next] [--already-published <tsv>] <to-publish.tsv>` publishes each
- * `<name>\t<version>\t<file>` row that plan-npm-publish.ts printed, in order, stopping at the
- * first failure. Confirms each version is visible to installs before publishing the next.
- * When --already-published is supplied, validates its rows and awaits visibility of all
- * those versions before publishing anything. A failed wait prevents publishing.
+ * Publishes the rows that plan-npm-publish.ts printed in dependency order.
+ * Confirms both version and channel visibility before publishing the next row.
+ * When --already-published is supplied, waits for those rows first using any
+ * rollback pin recorded by the planner.
  *
  * @param argv - Command-line arguments.
  * @param options - Injectable npm, registry, visibility wait and sleep, for tests.
@@ -189,13 +245,21 @@ export async function main(
     options.runNpm ?? ((args) => spawnSync('npm', args, { stdio: 'inherit' }).status ?? 1);
   const waitForVersion = options.waitForVersion ?? waitForNpmVersion;
   if (values['already-published'] != null) {
-    for (const row of readRows(values['already-published'])) {
-      await waitForVersion(row);
+    for (const { pin, ...row } of readRows(values['already-published'], tag === 'latest')) {
+      await waitForVersion({
+        ...row,
+        fetchFn: options.fetchFn,
+        channel: { tag, ...(pin == null ? {} : { pin }) },
+      });
     }
   }
   for (const row of readRows(file)) {
-    await publishTarball(row, { ...options, tag, runNpm });
-    await waitForVersion(row);
+    const visibility = await publishTarball(row, { ...options, tag, runNpm });
+    await waitForVersion({
+      ...row,
+      fetchFn: options.fetchFn,
+      channel: { tag, ...(visibility === 'exact' ? { exact: true } : {}) },
+    });
   }
 }
 

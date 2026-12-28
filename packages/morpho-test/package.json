@@ -1,6 +1,6 @@
 {
   "name": "@morpho-org/morpho-test",
-  "version": "4.5.1",
+  "version": "4.5.2",
   "description": "Framework-agnostic extension of `@morpho-org/blue-sdk` that exports test fixtures and registry-driven E2E chain selection for tests on forks.",
   "homepage": "https://github.com/morpho-org/sdks",
   "bugs": {

@@ -7,7 +7,9 @@ import { VaultV2Errors } from '../../errors.js';
 import { MathLib, type RoundingDirection } from '../../math/index.js';
 import { type IToken, WrappedToken } from '../../token/index.js';
 import { type CapacityLimit, CapacityLimitReason } from '../../utils.js';
+import { VaultV2MorphoMarketV1Adapter } from './VaultV2MorphoMarketV1Adapter.js';
 import { VaultV2Utils } from './VaultV2Utils.js';
+import { limitVaultV2Withdrawal } from './vaultV2WithdrawCapacity.js';
 
 /** Plain input shape for one Vault V2 liquidity allocation. */
 export interface IVaultV2Allocation {
@@ -281,7 +283,8 @@ export class AccrualVaultV2 extends VaultV2 implements IAccrualVaultV2 {
    * @param assets - Maximum underlying assets to deposit, in the asset token's smallest unit.
    * @returns A capacity limit containing the depositable asset amount and its binding reason.
    * @throws {VaultV2Errors.UnsupportedLiquidityAdapter} when a nonzero liquidity adapter lacks
-   *   hydrated adapter state or allocation-cap state.
+   *   hydrated adapter state or allocation-cap state, such as a first-generation
+   *   `MorphoMarketV1Adapter`; the error names that adapter's `factory` when it is known.
    * @throws {InvalidMarketParamsError} when a configured Morpho Blue market liquidity adapter's
    *   liquidity data cannot be decoded.
    * @example
@@ -313,7 +316,12 @@ export class AccrualVaultV2 extends VaultV2 implements IAccrualVaultV2 {
     }
 
     if (this.liquidityAllocations == null || liquidityAdapterLimit == null) {
-      throw new VaultV2Errors.UnsupportedLiquidityAdapter(this.liquidityAdapter);
+      throw new VaultV2Errors.UnsupportedLiquidityAdapter(
+        this.liquidityAdapter,
+        this.accrualLiquidityAdapter instanceof VaultV2MorphoMarketV1Adapter
+          ? this.accrualLiquidityAdapter.factory
+          : undefined,
+      );
     }
 
     // At this stage: `liquidityAdapterLimit.value <= assets`
@@ -363,24 +371,7 @@ export class AccrualVaultV2 extends VaultV2 implements IAccrualVaultV2 {
    * ```
    */
   public maxWithdraw(shares: BigIntish): CapacityLimit {
-    const assets = this.toAssets(shares);
-
-    let liquidity = this.assetBalance;
-    if (this.liquidityAdapter !== zeroAddress && this.accrualLiquidityAdapter != null) {
-      liquidity += this.accrualLiquidityAdapter.maxWithdraw(this.liquidityData).value;
-    }
-
-    if (assets > liquidity) {
-      return {
-        value: liquidity,
-        limiter: CapacityLimitReason.liquidity,
-      };
-    }
-
-    return {
-      value: assets,
-      limiter: CapacityLimitReason.balance,
-    };
+    return limitVaultV2Withdrawal(this, this.toAssets(shares));
   }
 
   /**

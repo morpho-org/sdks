@@ -168,6 +168,11 @@ describe('vault_v2.midnight_adapter_sell', () => {
       error(CalldataTargetError, 'vault'),
     );
   });
+  test('checks the call sequence before the missing vault', () => {
+    const { vault: _vault, ...request } = intent;
+    // @ts-expect-error Exercise an unvalidated request.
+    expect(() => verifyCalldata(request, [])).toThrow(error(CalldataCallError, 'calls'));
+  });
   test.each([252, 8453])('fails closed without a registered bundle on chain %i', (chain_id) => {
     expect(() => verifyCalldata({ ...intent, chain_id }, [call()])).toThrow(
       error(CalldataTargetError, 'to'),

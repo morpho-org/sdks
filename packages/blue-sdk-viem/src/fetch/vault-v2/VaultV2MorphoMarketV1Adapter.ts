@@ -31,7 +31,8 @@ import { fetchAccrualPosition } from '../Position.js';
  * @param parameters.blockTag - Optional block tag for historical reads.
  * @param parameters.stateOverride - Optional viem state override.
  * @param parameters.deployless - Optional deployless read mode; defaults to `true`.
- * @returns The hydrated `VaultV2MorphoMarketV1Adapter` entity.
+ * @returns The hydrated `VaultV2MorphoMarketV1Adapter` entity, with `factory` set to the chain's
+ *   registered `morphoMarketV1AdapterFactory`, which created it.
  * @throws {UnsupportedChainIdError} when the client's chain is absent from the address registry.
  * @throws {UnknownFactory} when the configured chain has no MorphoMarketV1Adapter factory.
  * @throws {UnknownOfFactory} when `address` is not an adapter from the configured factory.
@@ -80,6 +81,7 @@ export async function fetchVaultV2MorphoMarketV1Adapter(
         ...adapter,
         marketParamsList: [...adapter.marketParamsList],
         address,
+        factory: morphoMarketV1AdapterFactory,
       });
     } catch (error) {
       if (deployless === 'force' || isTransportError(error)) {
@@ -142,6 +144,7 @@ export async function fetchVaultV2MorphoMarketV1Adapter(
     skimRecipient,
     address,
     marketParamsList,
+    factory: morphoMarketV1AdapterFactory,
   });
 }
 

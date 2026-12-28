@@ -12,6 +12,7 @@ import {
   morphoVaultV1AdapterFactoryAbi,
 } from '../../abis.js';
 import { catchRevertOnly } from '../../utils.js';
+import { withVaultV2AdapterFactory } from './unsupportedVaultV2Adapter.js';
 import {
   fetchAccrualVaultV2MidnightAdapter,
   fetchVaultV2MidnightAdapter,
@@ -143,7 +144,10 @@ export async function fetchVaultV2Adapter(
     return fetchVaultV2MidnightAdapter(address, client, parameters);
   }
 
-  throw new UnsupportedVaultV2AdapterError(address);
+  throw await withVaultV2AdapterFactory(client, {
+    error: new UnsupportedVaultV2AdapterError(address),
+    parameters,
+  });
 }
 
 /**
@@ -184,6 +188,26 @@ export async function fetchVaultV2Adapter(
  */
 // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
 export async function fetchAccrualVaultV2Adapter(
+  address: Address,
+  client: Client,
+  parameters: DeploylessFetchParameters = {},
+) {
+  try {
+    return await readAccrualVaultV2Adapter(address, client, parameters);
+  } catch (error) {
+    throw await withVaultV2AdapterFactory(client, { error, parameters });
+  }
+}
+
+/**
+ * Reads one Vault V2 accrual adapter for {@link fetchAccrualVaultV2Adapter} and the Vault V2
+ * accrual fetchers. An unsupported adapter error does not name the adapter's factory, so a caller
+ * that discards it makes no extra read.
+ *
+ * @internal
+ */
+// oxlint-disable-next-line eslint/max-params -- internal reader preserves the public fetch signature
+export async function readAccrualVaultV2Adapter(
   address: Address,
   client: Client,
   { ...parameters }: DeploylessFetchParameters = {},

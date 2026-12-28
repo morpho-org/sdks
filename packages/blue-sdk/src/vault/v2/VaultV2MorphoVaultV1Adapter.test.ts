@@ -112,6 +112,36 @@ describe('AccrualVaultV2MorphoVaultV1Adapter with a hydrated Vault V2', () => {
     });
   });
 
+  test.each([
+    { adapterAssets: 80n, value: 90n, limiter: CapacityLimitReason.liquidity },
+    { adapterAssets: 90n, value: 100n, limiter: CapacityLimitReason.balance },
+  ])(
+    'behavior: counts idle and adapter liquidity for a fresh wrapped withdrawal ($adapterAssets)',
+    ({ adapterAssets, value, limiter }) => {
+      const liquidityData = '0xabcd';
+      const maxWithdraw = vi.fn(() => ({
+        value: adapterAssets,
+        limiter: CapacityLimitReason.balance,
+      }));
+      const adapter: IAccrualVaultV2Adapter = {
+        ...vaultV2AdapterInput(),
+        realAssets: () => 100n,
+        maxDeposit: () => ({ value: 0n, limiter: CapacityLimitReason.cap }),
+        maxWithdraw,
+      };
+      const nested = new AccrualVaultV2(
+        vaultV2Input({ liquidityAdapter: adapter.address, liquidityData }),
+        adapter,
+        [adapter],
+        10n,
+        {},
+      );
+
+      expect(wrapper(nested).maxWithdraw(EMPTY_HEX)).toEqual({ value, limiter });
+      expect(maxWithdraw).toHaveBeenCalledExactlyOnceWith(liquidityData);
+    },
+  );
+
   test('behavior: values fresh withdrawals at the onchain redeemable snapshot', () => {
     const nested = wrappedVaultV2(1_000n);
     const adapter = (snapshot: bigint) =>

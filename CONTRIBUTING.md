@@ -159,7 +159,13 @@ Update `_addressesRegistry` in `packages/morpho-ts/src/addresses.ts`:
 },
 ```
 
-Register USDC only when it supports ERC-2612 permit version 2. Add Permit2 when available so transactional flows can use Permit2 instead of classic ERC-20 approval.
+Look the chain up in Circle's [USDC](https://developers.circle.com/stablecoins/usdc-contract-addresses) and [EURC](https://developers.circle.com/stablecoins/eurc-contract-addresses) address lists, and register the addresses they give as `usdc` and `eurc`. Register USDC or EURC only when it supports ERC-2612 permit version 2. `packages/blue-sdk-viem/test/permitV2Tokens.integration.test.ts` checks that on a fork of each chain, and fails until it covers the new one. Run it yourself when the chain forks from a public node, because pull request CI leaves those chains to the nightly run:
+
+```bash
+bun run test run --project blue-sdk-viem-fork packages/blue-sdk-viem/test/permitV2Tokens.integration.test.ts -t YourNewChain
+```
+
+Add Permit2 when available so transactional flows can use Permit2 instead of classic ERC-20 approval.
 
 ### 4. Add Deployment Blocks
 

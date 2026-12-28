@@ -72,7 +72,9 @@ type ActionsMinVerifier struct {
 
 // ReadActionsDeprecation reads the deprecation notice from an Actions API
 // response body, { data, deprecation? }. The proof's response hash covers the
-// notice, so read it from a body VerifyCalldata authenticated. Use it to warn:
+// notice, so read it only from an authenticated body. VerifyActionResponse
+// already returns it as Deprecation; this helper serves the deprecated
+// VerifyCalldata path. Use it to warn:
 // it never blocks verification, and the API itself answers 410 after the
 // sunset.
 //

@@ -151,28 +151,44 @@ type VerifyOptions struct {
 // VerifyCalldata checks ordered Actions API calls against an independently
 // retained intent, without simulation, network access, or input mutation.
 // When Proof is supplied, it authenticates the calls before the static checks.
+//
+// Deprecated: Use VerifyActionResponse, which also authenticates the response
+// for every decision and binds it to the intent. VerifyCalldata is removed at
+// the next major version.
 func VerifyCalldata(intent CalldataIntent, calls []CalldataCall, options ...VerifyOptions) ([]DecodedCalldataCall, error) {
 	if len(options) > 1 {
 		return nil, callError("options", nil)
 	}
-	if intent == nil || (reflect.ValueOf(intent).Kind() == reflect.Pointer && reflect.ValueOf(intent).IsNil()) {
+	if isNilIntent(intent) {
 		return nil, callError("action", nil)
 	}
-	commonIntent := intent.calldataIntent()
-	if len(options) != 0 && options[0].Proof != nil {
-		var err error
-		calls, err = authenticateCalls(*options[0].Proof, calls, commonIntent.ChainID)
-		if err != nil {
-			return nil, err
+	var registry *Registry
+	if len(options) != 0 {
+		registry = options[0].Registry
+		if options[0].Proof != nil {
+			var err error
+			calls, err = authenticateCalls(*options[0].Proof, calls, intent.calldataIntent().ChainID)
+			if err != nil {
+				return nil, err
+			}
 		}
 	}
+	return verifyCalls(intent, calls, registry)
+}
+
+func isNilIntent(intent CalldataIntent) bool {
+	return intent == nil || (reflect.ValueOf(intent).Kind() == reflect.Pointer && reflect.ValueOf(intent).IsNil())
+}
+
+func verifyCalls(intent CalldataIntent, calls []CalldataCall, registry *Registry) ([]DecodedCalldataCall, error) {
+	commonIntent := intent.calldataIntent()
 	var first *CalldataCall
 	if len(calls) != 0 {
 		first = &calls[0]
 	}
 	chains := defaultSnapshot.Deployments
-	if len(options) != 0 && options[0].Registry != nil && options[0].Registry.chains != nil {
-		chains = options[0].Registry.chains
+	if registry != nil && registry.chains != nil {
+		chains = registry.chains
 	}
 	chain, ok := chains[commonIntent.ChainID]
 	if commonIntent.ChainID == 0 || commonIntent.ChainID > 1<<53-1 {
@@ -185,22 +201,10 @@ func VerifyCalldata(intent CalldataIntent, calls []CalldataCall, options ...Veri
 	if !nonzeroAddress(commonIntent.Account) {
 		return nil, &CalldataRecipientError{detail("account", first, nil)}
 	}
-	var vault *VaultCalldataIntent
-	var adapter *MidnightAdapterIntent
-	switch i := intent.(type) {
-	case VaultCalldataIntent:
-		vault = &i
-	case *VaultCalldataIntent:
-		vault = i
-	case MidnightAdapterIntent:
-		adapter = &i
-	case *MidnightAdapterIntent:
-		adapter = i
-	}
-	if commonIntent.invalidVault || (vault != nil && !nonzeroAddress(vault.Vault)) ||
-		(adapter != nil && adapter.Vault != "" && !nonzeroAddress(adapter.Vault)) {
+	if invalidIntentVault(intent) {
 		return nil, &CalldataTargetError{detail("vault", first, nil)}
 	}
+	vault, adapter := vaultIntents(intent)
 	if commonIntent.MaxFeeBPS < 0 || commonIntent.MaxFeeBPS > 10_000 {
 		return nil, &CalldataFeeError{detail("max_fee_bps", first, nil)}
 	}
@@ -311,4 +315,25 @@ type CalldataProofError struct{ errorDetail }
 
 func callError(field string, call *CalldataCall) error {
 	return &CalldataCallError{detail(field, call, nil)}
+}
+
+func vaultIntents(intent CalldataIntent) (vault *VaultCalldataIntent, adapter *MidnightAdapterIntent) {
+	switch i := intent.(type) {
+	case VaultCalldataIntent:
+		vault = &i
+	case *VaultCalldataIntent:
+		vault = i
+	case MidnightAdapterIntent:
+		adapter = &i
+	case *MidnightAdapterIntent:
+		adapter = i
+	}
+	return vault, adapter
+}
+
+// invalidIntentVault reports an intent vault that is malformed or the zero address.
+func invalidIntentVault(intent CalldataIntent) bool {
+	vault, adapter := vaultIntents(intent)
+	return intent.calldataIntent().invalidVault || (vault != nil && !nonzeroAddress(vault.Vault)) ||
+		(adapter != nil && adapter.Vault != "" && !nonzeroAddress(adapter.Vault))
 }

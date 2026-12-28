@@ -28,3 +28,9 @@ export const ReEcosystemUsdcVaultV2 = {
   address: '0xD1E9242e075Db4bdd3f3c721D7d5fd4180A94A7e',
   asset: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
 } as const;
+
+/** The address registry does not list its asset, cbBTC, whose permits use version "2". */
+export const HyperithmCbBtcVaultV2 = {
+  address: '0xCdbe4A5B5bAd2BC04492052Df2F881B5727d034d',
+  asset: '0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf',
+} as const;

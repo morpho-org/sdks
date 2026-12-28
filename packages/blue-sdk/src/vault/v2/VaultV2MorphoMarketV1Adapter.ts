@@ -15,6 +15,12 @@ import { VaultV2Utils } from './VaultV2Utils.js';
 export interface IVaultV2MorphoMarketV1Adapter extends Omit<IVaultV2Adapter, 'adapterId' | 'type'> {
   type?: 'VaultV2MorphoMarketV1Adapter';
   marketParamsList: IMarketParams[];
+  /**
+   * Factory that created the adapter: the chain's registered `morphoMarketV1AdapterFactory`, which
+   * the `@morpho-org/blue-sdk-viem` fetchers check before setting it. `undefined` when the adapter
+   * was built without it.
+   */
+  factory?: Address;
 }
 
 /** Represents a Vault V2 adapter investing in Morpho Blue markets. */
@@ -86,8 +92,9 @@ export class VaultV2MorphoMarketV1Adapter
   }
 
   public marketParamsList: MarketParams[];
+  declare public readonly factory?: Address;
 
-  constructor({ marketParamsList, ...vaultV2Adapter }: IVaultV2MorphoMarketV1Adapter) {
+  constructor({ marketParamsList, factory, ...vaultV2Adapter }: IVaultV2MorphoMarketV1Adapter) {
     super({
       ...vaultV2Adapter,
       type: 'VaultV2MorphoMarketV1Adapter',
@@ -95,6 +102,10 @@ export class VaultV2MorphoMarketV1Adapter
     });
 
     this.marketParamsList = marketParamsList.map((params) => new MarketParams(params));
+    // Only set when known, so adapters built without a factory keep their previous shape.
+    if (factory != null) {
+      this.factory = factory;
+    }
   }
 
   /**

@@ -44,7 +44,10 @@ export const getE2eAssets = (chainId: number): readonly E2eAsset[] => {
       symbol: addresses.wNative == null ? 'fallback' : 'wNative',
       address: getE2eAsset(chainId).address,
     },
-    ...(addresses.usdc == null ? [] : [{ symbol: 'USDC', address: addresses.usdc }]),
+    // Arc's USDC keeps balances in the chain's native ledger, where `deal` can't write them.
+    ...(addresses.usdc == null || chainId === ChainId.ArcMainnet
+      ? []
+      : [{ symbol: 'USDC', address: addresses.usdc }]),
     ...(chainId === ChainId.EthMainnet
       ? [
           {

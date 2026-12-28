@@ -260,6 +260,25 @@ describe('addressesRegistry', () => {
     expect(getChainAddress(ChainId.WorldChainMainnet, 'usdc')).toBe(usdc);
   });
 
+  test.each([
+    [ChainId.CronosMainnet, 'usdc', '0x3D7F2C478aAfdB65542BCB44bCeeC05849999d2D'],
+    [ChainId.CronosMainnet, 'eurc', '0xA6dE01a2d62C6B5f3525d768f34d276652C554c8'],
+    [ChainId.XdcMainnet, 'usdc', '0xfA2958CB79b0491CC627c1557F441eF849Ca8eb1'],
+    [ChainId.SonicMainnet, 'usdc', '0x29219dd400f2Bf60E5a23d13Be72B486D4038894'],
+    [ChainId.XLayerMainnet, 'usdc', '0xB6CEceAB302E2E4948951eE7843FC24E92933061'],
+    [ChainId.PharosMainnet, 'usdc', '0xC879C018dB60520F4355C26eD1a6D572cdAC1815'],
+    [ChainId.MorphMainnet, 'usdc', '0xCfb1186F4e93D60E60a8bDd997427D1F33bc372B'],
+    [ChainId.ArcMainnet, 'usdc', '0x3600000000000000000000000000000000000000'],
+    [ChainId.ArcMainnet, 'eurc', '0xbEf5f6d51CB62b58e6A8f77868681825C6fe21c1'],
+    [ChainId.InkMainnet, 'eurc', '0x7956dB5b0e49d12CF9f1216BBb8f60e2D719A63f'],
+    [ChainId.PlumeMainnet, 'usdc', '0x222365EF19F7947e5484218551B56bb3965Aa7aF'],
+  ] as const)(
+    'behavior: exposes the permit v2 token on chain %i as %s',
+    (chainId, label, address) => {
+      expect(getChainAddress(chainId, label)).toBe(address);
+    },
+  );
+
   test('behavior: exposes Base Midnight deployment addresses', () => {
     expect(getChainAddress(ChainId.BaseMainnet, 'midnight')).toBe(
       '0xAdedD8ab6dE832766Fedf0FaC4992E5C4D3EA18A',

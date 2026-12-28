@@ -32,35 +32,33 @@ export async function getTokenPermit(
     return undefined;
   }
 
-  return readErc2612Permit(client, {
+  const typedData = await readErc2612Permit(client, {
     token,
     owner,
     resolve: async (nonce) => {
       const deadline = await validateErc2612Permit(client, params);
 
-      const typedData = getPermitTypedData(
-        {
-          erc20: await fetchToken(token, client, {
-            deployless: supportDeployless,
-          }),
-          owner,
-          spender,
-          allowance: amount,
-          nonce,
-          deadline,
-        },
-        chainId,
-      );
-      const domain = { ...typedData.domain };
+      const erc20 = await fetchToken(token, client, {
+        deployless: supportDeployless,
+      });
       return {
-        domain,
-        result: {
-          id,
-          kind: 'permit' as const,
-          typedData: { ...typedData, domain },
-          args: { spender, amount, deadline, nonce },
-        },
+        erc20,
+        typedData: getPermitTypedData(
+          { erc20, owner, spender, allowance: amount, nonce, deadline },
+          chainId,
+        ),
       };
     },
   });
+  if (typedData === undefined) {
+    return undefined;
+  }
+
+  const { nonce, deadline } = typedData.message;
+  return {
+    id,
+    kind: 'permit',
+    typedData,
+    args: { spender, amount, deadline, nonce },
+  };
 }

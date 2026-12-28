@@ -73,23 +73,20 @@ For direct Vault V2 Midnight allocator calls, supply a trusted `CalldataIntent` 
 
 ## Usage
 
-```ts
-import { verifyCalldata } from "@morpho-org/calldata-verifier";
+Verify each Actions API response with `verifyActionResponse`, as [Verify an Actions API response](#verify-an-actions-api-response) shows. The intent is the original request body plus the action, chain and target:
 
-verifyCalldata(
-  {
-    ...requestBody,
-    action: "vault_v2.deposit",
-    chain_id: 8453,
-    vault,
-    asset,
-    max_fee_bps: 0,
-  },
-  response.data.calls,
-);
+```ts
+const intent = {
+  ...requestBody,
+  action: "vault_v2.deposit",
+  chain_id: 8453,
+  vault,
+  asset,
+  max_fee_bps: 0,
+} as const satisfies CalldataIntent;
 ```
 
-Pass the original request body, not values copied from the response. A successful check returns the decoded calls; a mismatch throws.
+Pass the original request body, not values copied from the response. An approved response returns the decoded calls; a mismatch throws. The rules below apply to those calls.
 
 Every Vault intent requires `asset`, the underlying token address from a source independent of the calldata response. The verifier checks it against deposit approvals (including zero resets), the chain's wrapped native token for native deposits, and any encoded Blue market loan token in in-kind redemptions and force-redeem deallocation legs. Standard withdrawals, exact-asset force withdrawals, and empty adapter data do not encode the underlying token. Deposit bundle arguments and ERC-2612 or Permit2 payloads do not encode a token address either; the bundle reads `vault.asset()` at execution.
 
@@ -130,7 +127,7 @@ Prerequisites, in order before the main call: for a Lever, one approval to the b
 
 Pass `{ proof }` as the optional third argument to require a valid `Morpho-Action-Proof` header. Fetch the JWKS yourself from `/.well-known/morpho-actions-jwks.json` on your independently trusted Actions origin. The verifier never fetches keys. The expected issuer defaults to `https://api.morpho.org/v0/actions`; override it only for a different trusted environment.
 
-Follow Morpho's [response verification guide](https://docs.morpho.org/api/actions/verify-responses/): send requests to your keyed origin without following redirects, cache its JWKS for at most 60 seconds, and refetch on an unknown `kid`. The wallet integration must check the action's `expires_at` separately from the proof expiry. This verifier does not handle signature-required continuations or typed-data signatures.
+Follow Morpho's [response verification guide](https://docs.morpho.org/api/actions/verify-responses/): send requests to your keyed origin without following redirects, cache its JWKS for at most 60 seconds, and refetch on an unknown `kid`. The wallet integration must check the action's `expires_at` separately from the proof expiry. `verifyCalldata` does not check signature-required continuations or typed-data contents: use `verifyActionResponse` for `signature_required` responses.
 
 Retain the exact request body bytes as sent and the response body bytes after HTTP decompression, before parsing JSON. Do not reserialize either body. Pass the exact request path and content type, response status and content type, response `X-Request-Id`, and the current time in Unix seconds as `now`. The verifier does not read the clock. For example, given your original `intent`, sent `request`, received `response`, and `trustedJwks`:
 
@@ -154,6 +151,49 @@ const verified = verifyCalldata(intent, data.calls, {
 ```
 
 Verification stays synchronous and throws `CalldataProofError` if the signature, freshness, exchange, or supplied calls do not match, or if the signed response is not prepared with a successful simulation and an approved decision. The signed response must include a `chain_id` matching the intent. A valid proof authenticates the bytes as attested by Morpho; it does not bind the host or prevent replay within the proof's short validity window. It does not establish transaction safety or current chain state. Proof mode still runs the static checks; use simulation and independent state-dependent bounds before signing.
+
+### Verify an Actions API response
+
+`verifyActionResponse` is the entry point for every signed action decision of the Actions API. HTTP errors carry no `Morpho-Action-Proof`, such as a `410` for a retired API version or a `422` asking to restart a continuation: handle them before verifying, as diagnostics, and never send anything to a wallet for them. Pass the intent built from what the user approved, the exact request and response bytes, the trusted JWKS and the current time. It authenticates the `Morpho-Action-Proof` for every decision, checks that the response answers your intent (`action`, `chain_id`, `account`), and for an approved response requires an unexpired `expires_at` and runs every call check. It returns the decision with the authenticated `data`, plus the decoded calls when the decision is `approved` and the checked typed data when it is `signature_required`. `unsimulated` and `rejected` decisions return neither. Any failure throws a typed error.
+
+For a `signature_required` response it requires an unexpired `expires_at` and a nonempty `continuation` string, and checks every signature request before returning its typed data:
+
+- **Permit** (EIP-2612): the domain's `chainId` is the intent's chain and its `verifyingContract` is the token or vault the action funds: the vault's `asset` for a vault deposit, the vault itself for a withdraw, `force_withdraw` (except of `all`, which never calls the exit bundle) or `redeem_in_kind`, and the loan or collateral token of `market_params` for a Blue supply, collateral supply, borrow (collateral) or repay. `owner` is the intent's account, `spender` is the registered bundle that pulls the funds (VaultBundlesV1, VaultExitBundlesV1 for exits, BlueBundlesV1), and `value` equals the intended assets. An asset-mode repay permit may also cover the referral fee, capped at `max_fee_bps`, and a permit for a repay in shares or `all` throws `CalldataUnsupportedError`, as the intent gives it no amount: request those repays with `signature_mode: 'none'` and cap their funding as [Scope](#scope) describes for Blue ERC-20 repays by shares or for all debt. Share permits may be unlimited, and cover at least the requested shares of an exact-shares withdrawal. A zero-value permit throws.
+- **Authorization** (Morpho Blue): only for `blue.withdraw`, `withdraw_collateral`, `borrow`, `refinance`, and a `repay` that withdraws a positive `collateral_amount`, on the Blue contract of the intent's chain, from the intent's account to BlueBundlesV1, with `isAuthorized: true`.
+- Every deadline is after `now` and at most the response's `expires_at` and the intent's `expires_at`, when set; an intent `expires_at` that is not a non-negative safe integer throws `CalldataCallError('expires_at')`. The typed data must have exactly the expected types and fields. An intent with `signature_mode: 'none'` refuses every `signature_required` response. At most one permit and one authorization; any other kind throws `CalldataUnsupportedError`.
+
+A Blue permit needs `market_params` on the intent (the trusted parameters of `market`, whose id must equal `market`); without them the response throws `CalldataUnsupportedError` with field `market_params`.
+
+```ts
+import { verifyActionResponse } from "@morpho-org/calldata-verifier";
+
+if (!response.headers.has("Morpho-Action-Proof")) {
+  // An unsigned HTTP error (410, 422, ...): report or recover; no wallet action.
+  throw new Error(`Actions API error ${response.status}`);
+}
+const result = verifyActionResponse({
+  intent,
+  request, // { method, path, contentType, body: Uint8Array } as sent
+  response: {
+    status: response.status,
+    headers: response.headers, // Fetch Headers or a plain object
+    body: new Uint8Array(await response.arrayBuffer()),
+  },
+  jwks: trustedJwks,
+  now: Math.floor(Date.now() / 1000),
+});
+if (result.decision === "approved") {
+  // Send result.calls in order; check `expires_at` again before each send.
+} else if (result.decision === "signature_required") {
+  // Sign each result.signatures[i].typedData with viem's signTypedData and send it back under its id.
+}
+```
+
+The returned `data` is read only from the authenticated bytes and leaves out `calls` and `signatures`: send only the checked `calls` of the result to a wallet, and sign only the checked `signatures`. Fields that calldata and intent cannot prove, such as simulation results and resolved funding, are authenticated but not compared with your intent. `deprecation` is the signed sunset notice from the same bytes, or `null` on a current API version: warn with it instead of parsing the response.
+
+The verifier proves who a permit or authorization grants, to whom, how much, and the deadline. The deadline only bounds when the signature can be submitted. A permit allowance stays in place until it is spent or revoked, and a Morpho Blue authorization stays in place after the action until it is revoked. The permit spender, the Blue contract and the authorization operator come from the morpho-ts registry, including addresses added with `registerCustomAddresses`: register only addresses you have verified independently, because they decide who receives a permit or an operator grant. It does not compare a permit domain's `name`, `version` or `salt` with the token, or any `nonce` with its live onchain value: it only checks that they are well formed. A wrong value there makes the signature fail onchain rather than grant more. Let simulation or the signer confirm these values.
+
+`verifyCalldata` is deprecated in favor of `verifyActionResponse` and will be removed at the next major.
 
 ### Actions API version
 
@@ -200,7 +240,7 @@ if (notice) logger.warn(`Actions API ${notice.version} ends ${notice.sunset_at}`
 
 The proof signs the version it was served under as `api_version`. Proof mode throws `CalldataProofError` with field `proof.api_version` when that claim is missing or differs from `ACTIONS_API_VERSION`; the comparison is exact. To move to a newer API version, upgrade the verifier: the version is not configurable.
 
-On a deprecated version, the response body carries a `deprecation` object covered by the proof. `readActionsDeprecation(body)` returns it (`version`, `replacement`, `sunset_at`, `min_verifier`) or `null` when the body has no well-formed notice. Use it to warn and plan the upgrade; it never blocks verification. After `sunset_at` the API answers the old version with `410`.
+On a deprecated version, the response body carries a `deprecation` object covered by the proof. `readActionsDeprecation(body)` returns it (`version`, `replacement`, `sunset_at`, `min_verifier`) or `null` when the body has no well-formed notice. Use it to warn and plan the upgrade; it never blocks verification. After `sunset_at` the API answers the old version with `410`. `verifyActionResponse` returns the same notice as `deprecation`, so its callers don't call this helper.
 
 Release policy: only a breaking release moves to a new API version (a breaking calldata or proof change). From 1.0.0 that is a major release; while the package is 0.x, it is a minor release, and 0.11.0 is the first release that requires `2026-12-02`, rejecting proofs signed `v1` or without a version. Other releases add actions, chains or optional fields, or fix bugs, under the same version. Check the changelog before upgrading a 0.x minor.
 
@@ -211,7 +251,7 @@ Release policy: only a breaking release moves to a new API version (a breaking c
 - `midnight.set_blue_fallback_rolling` also passes `enabled`. With `enabled: true`, the calls may first include Midnight `setIsAuthorized(blueFallbackRolling, true, account)` and then Morpho Blue `setAuthorization(blueFallbackRolling, true)`, each at most once and in that order; any other operator, owner, revocation or function is rejected. Then exactly one `setConfig` for `account` on `market` and `blue_market`, with `enabled` as requested. With `enabled: false`, the only call is that `setConfig`; it does not revoke the authorizations. Beyond the exact match, the verifier only rejects values `setConfig` itself reverts on (`start >= end`, a decreasing incentive or an incentive above 100%): it imposes no incentive cap or minimum, so check that the `config` you approve pays callers what you intend.
 - `midnight.roll` passes the borrower as `user` and the Midnight debt to roll as `assets`, a decimal string. The only call is one `roll` whose Midnight market hashes to `market` on the intended chain and Midnight deployment, whose Blue market params hash to `blue_market`, and whose `user`, configuration and `assets` equal the request. Anyone may send a roll and the caller earns the configured incentive, so `account` is only the sender and is not compared with `user`.
 
-For a manual self-roll, verify the entire ordered response once with this intent:
+For a manual self-roll, pass the whole exchange to `verifyActionResponse` with this intent, and send only the calls it returns:
 
 ```ts
 const intent = {
@@ -224,7 +264,10 @@ const intent = {
   start: windowStart.toString(),
   max_fee_bps: 0,
 } as const satisfies CalldataIntent;
-verifyCalldata(intent, calls, { proof });
+const result = verifyActionResponse({ intent, request, response, jwks: trustedJwks, now });
+if (result.decision === "approved") {
+  // Send result.calls in order; check result.data.expires_at again before each send.
+}
 ```
 
 Use the reviewed full debt in loan-token base units for `assets` (positive) and Unix seconds for `start`. The optional Midnight and Blue authorizations follow the enabling order above. Exactly one enabling `setConfig` and one `roll` must follow, both for `account` and the requested markets. Both calls must use the same window from `start` to `start + 900`, zero incentives and the maximum uint256 minimum roll size. The verifier derives these terms. Check current debt, prior authorizations, timing and execution against chain state separately.

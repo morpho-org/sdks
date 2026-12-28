@@ -74,6 +74,10 @@ describe('E2E_FORK_BLOCKS', () => {
   ])('uses the shared target on chain $chainId', ({ chainId, block }) => {
     expect(E2E_FORK_BLOCKS[chainId]).toBe(block);
   });
+
+  test('behavior: forks Cronos after its USDC was deployed', () => {
+    expect(E2E_FORK_BLOCKS[ChainId.CronosMainnet]).toBeGreaterThan(76_694_534n);
+  });
 });
 
 describe('getE2eEligibility', () => {

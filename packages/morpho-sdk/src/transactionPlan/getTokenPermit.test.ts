@@ -8,6 +8,7 @@ import {
   HttpRequestError,
   hashDomain,
   maxUint256,
+  parseAbi,
   type TypedData,
   zeroAddress,
 } from 'viem';
@@ -103,6 +104,44 @@ test('returns the ERC-2612 requirement when nonce, domain and separator match', 
     nonce: 0n,
     deadline: 200n,
   });
+});
+
+test('signs a version 2 permit for cbBTC, which the address registry does not list', async () => {
+  const token = '0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf';
+  const handle = createMockClient(mainnet);
+  for (const [functionName, result] of [
+    ['decimals', 8],
+    ['symbol', 'cbBTC'],
+    ['name', 'Coinbase Wrapped BTC'],
+  ] as const) {
+    mockRead(handle, { address: token, abi: erc20Abi, functionName, result });
+  }
+  mockRead(handle, { address: token, abi: erc2612Abi, functionName: 'nonces', result: 0n });
+  // As deployed; the token has no eip712Domain().
+  mockRead(handle, {
+    address: token,
+    abi: erc2612Abi,
+    functionName: 'DOMAIN_SEPARATOR',
+    result: '0xc494d0a26b417710c9dadc1c9a60d2baef40670a17dfca62c744ab733ad9c5d4',
+  });
+  mockRead(handle, {
+    address: token,
+    abi: parseAbi(['function version() view returns (string)']),
+    functionName: 'version',
+    result: '2',
+  });
+  handle.dispatch.set(`${token.toLowerCase()}|0x84b0196e`, '0x');
+
+  const permit = await getTokenPermit(handle.client, { ...params, token });
+
+  expect(permit?.typedData.domain).toEqual({
+    name: 'Coinbase Wrapped BTC',
+    version: '2',
+    chainId: mainnet.id,
+    verifyingContract: token,
+  });
+  // nonces, the four metadata reads, DOMAIN_SEPARATOR and version().
+  expect(handle.request.mock.calls.filter(([call]) => call.method === 'eth_call')).toHaveLength(7);
 });
 
 test('returns undefined for DAI without reading its nonce', async () => {

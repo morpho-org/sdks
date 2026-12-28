@@ -1,5 +1,15 @@
 # @morpho-org/morpho-ts
 
+## 4.11.0
+
+### Minor Changes
+
+- Register Circle's USDC on Cronos, XDC, Sonic, X Layer, Pharos, Morph and Arc, and its EURC on Cronos, Arc and Ink. Direct calls to `getPermitTypedData` and `encodeErc20Permit` now use permit version `"2"` for these tokens, which reject the `"1"` they got before.
+
+  Correct Plume's USDC to `0x222365EF19F7947e5484218551B56bb3965Aa7aF`, the token Circle lists. The registry held `0xc98E8c6cB80AC48E4bbD3B56f5895DD64dA7d10a`, the implementation contract behind it, which has no supply, symbol or decimals.
+
+  Upgrade note: if you already pass a different `usdc` or `eurc` to `registerCustomAddresses` on one of these chains, such as the bridged USDC.e on X Layer, the call now throws `RegistryValueAlreadyRegisteredError` and rejects all its entries. Remove those entries before upgrading.
+
 ## 4.10.0
 
 ### Minor Changes

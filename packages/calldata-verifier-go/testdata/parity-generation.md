@@ -11,7 +11,8 @@ bun packages/calldata-verifier-go/generate-snapshot.ts
 
 It writes `sdk-snapshot.json` (the default registry and ABIs), the shared
 `*-vectors.json`, and copies of the Action Proof fixtures, then runs
-`generate-parity.py`. That script uses Python 3.9+ and Node.js 22+ to run the
+`generate-parity.py`. That script uses Python 3.9+ and the Node.js version in
+`.nvmrc` (26+, whose `node:crypto` signs ML-DSA-65 test responses) to run the
 `@morpho-org/calldata-verifier` Vitest suite with an in-memory capture plugin.
 It updates the parity fixtures for every action family, including Action
 Proof, and the declaration inventory in [ts-parity.md](ts-parity.md).
@@ -41,7 +42,7 @@ on Windows. Git attributes preserve the committed bytes of the generated JSON,
 the copied proof fixtures and their sources in `packages/calldata-verifier/src/test`
 even when `core.autocrlf` is enabled.
 
-A new TypeScript test file that calls `verifyCalldata` makes the generator stop
+A new TypeScript test file, whichever entry point it calls, makes the generator stop
 until every test in it is ported (the file listed in `owner` in
 `generate-parity.py`, with its cases ported to Go), mapped to a Go test in
 `mapped`, or listed with a reason in `js_only`. The generator fails on a

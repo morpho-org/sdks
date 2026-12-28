@@ -10,6 +10,7 @@ import {
   VaultV2MidnightAdapterUtils,
   VaultV2MorphoMarketV1Adapter,
   VaultV2MorphoMarketV1AdapterV2,
+  VaultV2Errors,
   VaultV2MorphoVaultV1Adapter,
 } from '@morpho-org/blue-sdk';
 import {
@@ -146,6 +147,7 @@ describe('VaultV2Adapter', () => {
           parentVault: vaultAddress,
           skimRecipient: zeroAddress,
           marketParamsList: [marketParams],
+          factory: addressesRegistry[client.chain.id].morphoMarketV1AdapterFactory,
         }),
       );
     });
@@ -201,6 +203,7 @@ describe('VaultV2Adapter', () => {
           parentVault: vaultAddress,
           skimRecipient: zeroAddress,
           marketParamsList: [marketParams],
+          factory: addressesRegistry[client.chain.id].morphoMarketV1AdapterFactory,
         }),
       );
     });
@@ -954,6 +957,38 @@ describe('LiquidityAdapter marketV1', () => {
       });
     });
   });
+});
+
+describe('LiquidityAdapter first-generation marketV1', () => {
+  for (const deployless of [true, false]) {
+    vaultV2Test(
+      `error: maxDeposit names the adapter factory (deployless: ${deployless})`,
+      async ({ client }) => {
+        const { usdc, morphoMarketV1AdapterFactory } = addressesRegistry[client.chain.id];
+        const vaultAddress = await deployVaultV2(client as AnvilTestClient, usdc);
+        const { address: adapterAddress } = await deployMorphoMarketV1Adapter(
+          client as AnvilTestClient,
+          vaultAddress,
+          '1',
+          { marketParams, deposit: parseUnits('1000', 6) },
+        );
+
+        const accrualVaultV2 = await fetchAccrualVaultV2(vaultAddress, client, { deployless });
+
+        expect(accrualVaultV2.liquidityAdapter).toBe(adapterAddress);
+        expect(accrualVaultV2.liquidityAllocations).toBeUndefined();
+        expect(() => accrualVaultV2.maxDeposit(parseUnits('1000', 6))).toThrow(
+          VaultV2Errors.UnsupportedLiquidityAdapter,
+        );
+        expect(() => accrualVaultV2.maxDeposit(parseUnits('1000', 6))).toThrow(
+          expect.objectContaining({
+            address: adapterAddress,
+            factory: morphoMarketV1AdapterFactory,
+          }),
+        );
+      },
+    );
+  }
 });
 
 describe('LiquidityAdapter marketV1 V2', () => {

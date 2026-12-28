@@ -1,5 +1,7 @@
 import type { Address, Hex } from 'viem';
 
+import type { ActionsDeprecation } from './actionsVersion.js';
+
 type ReferralFee = {
   /** Requested rate in basis points; encoded fees must not exceed this or `max_fee_bps`. */
   readonly bps: number;
@@ -135,7 +137,24 @@ export type VaultCalldataIntent =
 
 type MarketSelector = `${number}:${Hex}`;
 type MarketAmount = Amount<'assets' | 'shares'> | All;
-type BlueMarketIntent = PreparedIntent & { readonly market: Hex };
+/** Blue market parameters, as the Actions API names them. */
+export interface BlueMarketParams {
+  readonly loan_token: Address;
+  readonly collateral_token: Address;
+  readonly oracle: Address;
+  readonly irm: Address;
+  /** WAD-scaled liquidation LTV, as a decimal string. */
+  readonly lltv: string;
+}
+
+type BlueMarketIntent = PreparedIntent & {
+  readonly market: Hex;
+  /**
+   * Trusted parameters of `market`; their id must equal `market`. Required to check the token of a
+   * permit a `signature_required` response asks for; without them that response throws.
+   */
+  readonly market_params?: BlueMarketParams;
+};
 type WithFunding = { readonly funding: Funding };
 type WithReferral = { readonly referral_fee?: ReferralFee };
 type WithReallocationPenalty = {
@@ -649,6 +668,105 @@ export interface ActionProofInput {
   readonly issuer?: string;
   /** Current verification time in Unix seconds, supplied by the caller. */
   readonly now: number;
+}
+
+/** @internal */
+export type ActionProofDecision = 'approved' | 'signature_required' | 'unsimulated' | 'rejected';
+
+/**
+ * Response headers as received: a Fetch `Headers` object, or a plain object whose keys are matched
+ * case-insensitively. Only `Morpho-Action-Proof`, `Content-Type` and `X-Request-Id` are read.
+ */
+export type ActionResponseHeaders =
+  | { get(name: string): string | null }
+  | Readonly<Record<string, string | undefined>>;
+
+/** An Actions API exchange to verify against the request the user approved. */
+export interface ActionResponseInput {
+  /** Original request plus action, target, chain and fee limit, built from what the user approved, never from the response. */
+  readonly intent: CalldataIntent;
+  /** HTTP request as sent, before any parsing or reserialization. `path` is the exact request target (path and query as sent). */
+  readonly request: ActionProofInput['request'];
+  /** HTTP response status, headers and decompressed body bytes before JSON parsing. */
+  readonly response: {
+    readonly status: number;
+    readonly headers: ActionResponseHeaders;
+    readonly body: Uint8Array;
+  };
+  /** Trusted Morpho JWKS fetched from the trusted Actions origin; never take it from the action response. */
+  readonly jwks: unknown;
+  /** Current verification time in Unix seconds, supplied by the caller. */
+  readonly now: number;
+  /** Trusted expected issuer. Defaults to `https://api.morpho.org/v0/actions`. */
+  readonly issuer?: string;
+}
+
+/**
+ * The `data` object of an authenticated Actions API response without its `calls` and `signatures`,
+ * deeply frozen. Morpho signed these bytes, but only the fields `verifyActionResponse` documents as
+ * checked were compared with the intent. Only the result's checked `calls` may be sent to a wallet.
+ */
+export type ActionResponseData = Readonly<Record<string, unknown>>;
+
+/** Result of `verifyActionResponse`, discriminated by the decision Morpho signed. */
+export type ActionResponseVerification =
+  | {
+      /** Prepared response with a successful simulation: its calls passed every check and may be sent in order. */
+      readonly decision: 'approved';
+      /** Checked calls with their decoded arguments, in transaction order. */
+      readonly calls: readonly DecodedCalldataCall[];
+      /** Authenticated body; `expires_at` was checked to be a safe integer after `now`. */
+      readonly data: ActionResponseData & { readonly expires_at: number };
+      /** Signed sunset notice when the API version that answered is deprecated, else `null`. */
+      readonly deprecation: ActionsDeprecation | null;
+    }
+  | {
+      /** The action needs EIP-712 signatures first; every request passed the signature rules. */
+      readonly decision: 'signature_required';
+      /** Checked signature requests, in response order. Sign each `typedData` with the intent's account. */
+      readonly signatures: readonly ActionSignatureRequest[];
+      /** Authenticated body; `expires_at` was checked to be a safe integer after `now`, and `continuation` to be a nonempty string. */
+      readonly data: ActionResponseData & {
+        readonly expires_at: number;
+        readonly continuation: string;
+      };
+      /** Signed sunset notice when the API version that answered is deprecated, else `null`. */
+      readonly deprecation: ActionsDeprecation | null;
+    }
+  | {
+      /** `unsimulated`: the simulation was unavailable; `rejected`: any other non-approved response. No calls may be sent. */
+      readonly decision: 'unsimulated' | 'rejected';
+      readonly data: ActionResponseData;
+      /** Signed sunset notice when the API version that answered is deprecated, else `null`. */
+      readonly deprecation: ActionsDeprecation | null;
+    };
+
+/**
+ * EIP-712 typed data of a checked signature request, ready for viem's `signTypedData`: unsigned
+ * integers are `bigint`, `domain.chainId` is a number.
+ */
+export interface SignatureTypedData {
+  readonly domain: {
+    readonly name?: string;
+    readonly version?: string;
+    readonly chainId: number;
+    readonly verifyingContract: Address;
+    readonly salt?: Hex;
+  };
+  readonly types: Readonly<
+    Record<string, readonly { readonly name: string; readonly type: string }[]>
+  >;
+  readonly primaryType: 'Permit' | 'Authorization';
+  readonly message: Readonly<Record<string, Address | bigint | boolean>>;
+}
+
+/** A signature request of a `signature_required` response that passed every signature rule. */
+export interface ActionSignatureRequest {
+  /** API requirement id; send the signature back under it. */
+  readonly id: string;
+  /** `permit`: an EIP-2612 `Permit`; `authorization`: a Morpho Blue `Authorization` for BlueBundlesV1. */
+  readonly kind: 'permit' | 'authorization';
+  readonly typedData: SignatureTypedData;
 }
 
 /** An Actions API call to review; `kind` does not select verification rules. */

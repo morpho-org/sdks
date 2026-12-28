@@ -330,6 +330,12 @@ route below determines the requirements:
 | Insufficient allowance, `supportSignature: true`, `useSimplePermit` omitted or true, compatible ERC-2612 token | Read the token nonce and metadata; return a signable permit naming VaultBundlesV1 only when DOMAIN_SEPARATOR matches the signing domain. Missing, mismatched, or unsupported domains fall back to approval. |
 | Insufficient allowance, no available signature route                                                           | Return a classic VaultBundlesV1 approval using the allowance already read.                                                                                                                                  |
 
+The signing domain is the token's EIP-5267 domain. For a token without one, it is the token's
+`name()` with whichever of its `version()`, `"1"` and `"2"` hashes to `DOMAIN_SEPARATOR`, so the
+token need not be in the address registry. `version()` alone isn't enough: many permit tokens lack it,
+and some return a release number. It is read in parallel with `DOMAIN_SEPARATOR`, so a client with
+`batch.multicall` sends both in one `eth_call`. BlueBundlesV1 funding uses the same check.
+
 Concurrent `getRequirements()` calls share one in-flight read and its first caller's options.
 After that read settles, the next call refreshes allowance and nonce state using its own options.
 `buildTx()` validates token permits against the exact pull amount and vault-share permits against

@@ -1,5 +1,8 @@
+import type { Token } from '@morpho-org/blue-sdk';
+
 import {
   erc2612Abi,
+  type getPermitTypedData,
   InvalidPermitDomainChainIdError,
   InvalidPermitDomainVerifyingContractError,
   isContractRevertError,
@@ -8,7 +11,7 @@ import {
   MissingPermitDomainNameError,
   UnsupportedPermitDomainExtensionsError,
 } from '@morpho-org/blue-sdk-viem';
-import { _try, Time } from '@morpho-org/morpho-ts';
+import { _try, isDefined, Time } from '@morpho-org/morpho-ts';
 import {
   type Address,
   type Client,
@@ -79,11 +82,29 @@ function matchesPermitDomainSeparator(domain: TypedDataDomain, separator: Hex): 
   );
 }
 
+type PermitTypedData = ReturnType<typeof getPermitTypedData>;
+
+/** In no ERC: a token may omit it, or return its release number instead of its domain version. */
+const versionAbi = [
+  {
+    type: 'function',
+    name: 'version',
+    stateMutability: 'view',
+    inputs: [],
+    outputs: [{ type: 'string' }],
+  },
+] as const;
+
+/** Domain versions tried after the token's `version()`, which many permit tokens lack. */
+const FALLBACK_DOMAIN_VERSIONS = ['1', '2'] as const;
+
 /**
- * @internal Reads the owner nonce and checks the resolved signing domain against the token.
+ * @internal Reads the owner nonce and returns the resolved permit with the signing domain that
+ * hashes to the token's DOMAIN_SEPARATOR: its EIP-5267 domain or, when it exposes none, the
+ * resolved domain with the token's `version()`, "1" or "2".
  * Returns undefined for an unsupported permit, while RPC transport failures propagate.
  */
-export async function readErc2612Permit<T>(
+export async function readErc2612Permit(
   client: Client,
   {
     token,
@@ -94,9 +115,9 @@ export async function readErc2612Permit<T>(
     readonly owner: Address;
     readonly resolve: (
       nonce: bigint,
-    ) => Promise<{ readonly domain?: TypedDataDomain; readonly result: T }>;
+    ) => Promise<{ readonly erc20: Token; readonly typedData: PermitTypedData }>;
   },
-): Promise<T | undefined> {
+): Promise<PermitTypedData | undefined> {
   const nonce = await readContract(client, {
     abi: erc2612Abi,
     address: token,
@@ -118,13 +139,29 @@ export async function readErc2612Permit<T>(
     return undefined;
   }
 
-  const separator = await readContract(client, {
-    abi: erc2612Abi,
-    address: token,
-    functionName: 'DOMAIN_SEPARATOR',
-  }).catch(unsupportedPermitRead);
-  if (separator === undefined || !matchesPermitDomainSeparator(permit.domain ?? {}, separator)) {
+  const { erc20, typedData } = permit;
+  const hasPublishedDomain = erc20.eip5267Domain != null;
+  const [separator, version] = await Promise.all([
+    readContract(client, {
+      abi: erc2612Abi,
+      address: token,
+      functionName: 'DOMAIN_SEPARATOR',
+    }).catch(unsupportedPermitRead),
+    hasPublishedDomain
+      ? undefined
+      : readContract(client, { abi: versionAbi, address: token, functionName: 'version' }).catch(
+          unsupportedPermitRead,
+        ),
+  ]);
+  if (separator === undefined) {
     return undefined;
   }
-  return permit.result;
+
+  const candidates = hasPublishedDomain
+    ? [{ ...typedData.domain }]
+    : [version, ...FALLBACK_DOMAIN_VERSIONS]
+        .filter(isDefined)
+        .map((candidate) => ({ ...typedData.domain, version: candidate }));
+  const domain = candidates.find((candidate) => matchesPermitDomainSeparator(candidate, separator));
+  return domain && { ...typedData, domain };
 }

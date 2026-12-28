@@ -7,6 +7,10 @@ import type { TarballIdentity } from './read-tarball-identity.ts';
 import type { ReleaseChannel } from './verify-release-set.ts';
 
 import { isMain, reportCliError, writeStdout } from '../workflow.ts';
+import { SEMVER_PATTERN } from './verify-tarball-manifest.ts';
+
+/** Stable version format accepted by the release plan and rollback pins. */
+export const STABLE_VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
 /** npm registry URL used by release planning and version visibility checks. */
 export const REGISTRY = 'https://registry.npmjs.org';
@@ -38,7 +42,7 @@ export function parseRollbackPins(value: unknown): ReadonlyMap<string, RollbackP
     if (
       Object.keys(pin).some((key) => key !== 'version' && key !== 'reason') ||
       typeof pin.version !== 'string' ||
-      !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(pin.version) ||
+      !STABLE_VERSION.test(pin.version) ||
       typeof pin.reason !== 'string' ||
       pin.reason.trim() === ''
     ) {
@@ -66,7 +70,11 @@ export interface RegistryState {
 }
 
 /** Fetches the full packument, so `time` lists every version ever published. */
-export type RegistryFetch = (url: string) => Promise<Response>;
+export type RegistryFetch = (url: string, init: RequestInit) => Promise<Response>;
+
+function compareDigits(a: string, b: string): number {
+  return a.length - b.length || (a === b ? 0 : a < b ? -1 : 1);
+}
 
 /**
  * Compares two versions by SemVer precedence: the `x.y.z` core, then a prerelease
@@ -77,17 +85,16 @@ export type RegistryFetch = (url: string) => Promise<Response>;
  */
 export function compareVersions(a: string, b: string): number {
   const [left, right] = [a, b].map((version) => {
-    const match =
-      /^(\d+)\.(\d+)\.(\d+)(?:-([0-9a-z-]+(?:\.[0-9a-z-]+)*))?(?:\+[0-9a-z.-]+)?$/i.exec(version);
+    const match = SEMVER_PATTERN.exec(version);
     if (!match) throw new Error(`Unrecognized version "${version}".`);
     return {
-      core: [Number(match[1]), Number(match[2]), Number(match[3])],
+      core: [match[1], match[2], match[3]],
       prerelease: match[4]?.split('.') ?? [],
     };
   });
   if (left == null || right == null) throw new Error('Unreachable.');
   for (let i = 0; i < 3; i++) {
-    const diff = (left.core[i] ?? 0) - (right.core[i] ?? 0);
+    const diff = compareDigits(left.core[i] ?? '', right.core[i] ?? '');
     if (diff !== 0) return diff;
   }
   if (left.prerelease.length === 0 || right.prerelease.length === 0) {
@@ -99,11 +106,28 @@ export function compareVersions(a: string, b: string): number {
     if (l === r) continue;
     const lNum = /^\d+$/.test(l);
     const rNum = /^\d+$/.test(r);
-    if (lNum && rNum) return Number(l) - Number(r);
+    if (lNum && rNum) return compareDigits(l, r);
     if (lNum !== rNum) return lNum ? -1 : 1;
     return l < r ? -1 : 1;
   }
   return left.prerelease.length - right.prerelease.length;
+}
+
+/**
+ * Rejects a proposed or observed unpinned latest below a published stable version.
+ */
+export function assertLatestVersion(
+  { name, version }: TarballIdentity,
+  versions: readonly string[],
+): void {
+  const newer = versions.find(
+    (published) => STABLE_VERSION.test(published) && compareVersions(published, version) > 0,
+  );
+  if (newer != null) {
+    throw new Error(
+      `latest cannot be ${version} while ${name}@${newer} is already on npm. Investigate the registry state before releasing.`,
+    );
+  }
 }
 
 /**
@@ -119,6 +143,7 @@ export function compareVersions(a: string, b: string): number {
  * @throws If a rollback pin disagrees with npm or would hide an unpublished release version.
  * @throws If an existing version is ahead of its channel without an exact next-to-latest match.
  * @throws If a promotion lacks a matching SHA-512 integrity for the verified tarball.
+ * @throws If an unpinned latest would point below a stable version npm lists after the plan.
  */
 export function planPublish(
   {
@@ -156,12 +181,13 @@ export function planPublish(
   if (state == null) return 'publish';
   const current = state[tag];
   if (state.versions.includes(version)) {
-    if (current != null && compareVersions(version, current) > 0) {
-      if (
-        tag === 'latest' &&
-        state.next === version &&
-        /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)
-      ) {
+    if (current == null) {
+      throw new Error(
+        `${name}@${version} is already on npm, but ${tag} is missing. Verify the intended channel version before repairing the tag and rerunning.`,
+      );
+    }
+    if (compareVersions(version, current) > 0) {
+      if (tag === 'latest' && state.next === version && STABLE_VERSION.test(version)) {
         if (
           integrity == null ||
           !/^sha512-[A-Za-z0-9+/]{86}==$/.test(integrity) ||
@@ -171,11 +197,15 @@ export function planPublish(
             `${name}@${version} cannot be promoted: npm's SHA-512 integrity is missing or differs from the verified release tarball. Investigate the published bytes and release a new version if they differ.`,
           );
         }
+        assertLatestVersion({ name, version }, state.versions);
         return 'promote';
       }
       throw new Error(
         `${name}@${version} is already on npm, but ${tag} still points to the older ${current}, so installs keep resolving ${current}. If the tag was left behind, run "npm dist-tag add ${name}@${version} ${tag}" and rerun. If latest was moved back on purpose, record a rollback pin in scripts/publish/npm-tag-rollbacks.json before rerunning main. Otherwise release a new version.`,
       );
+    }
+    if (tag === 'latest') {
+      assertLatestVersion({ name, version: current }, state.versions);
     }
     return 'skip';
   }
@@ -189,6 +219,9 @@ export function planPublish(
       `${name}@${version} is not newer than ${tag} ${current}; publishing it would move ${tag} back. Release a new version.`,
     );
   }
+  if (tag === 'latest') {
+    assertLatestVersion({ name, version }, state.versions);
+  }
   return 'publish';
 }
 
@@ -201,10 +234,13 @@ export function planPublish(
  */
 export async function fetchRegistryState(
   name: string,
-  fetchFn: RegistryFetch = (url) => fetch(url, { headers: { accept: 'application/json' } }),
+  fetchFn: RegistryFetch = fetch,
 ): Promise<RegistryState | undefined> {
   const url = `${REGISTRY}/${name.replace('/', '%2F')}`;
-  const response = await fetchFn(url);
+  const response = await fetchFn(url, {
+    headers: { accept: 'application/json', 'cache-control': 'no-cache' },
+    signal: AbortSignal.timeout(30_000),
+  });
   if (response.status === 404) return undefined;
   if (!response.ok) {
     throw new Error(`GET ${url} returned ${response.status}.`);
@@ -295,7 +331,7 @@ export async function fetchRegistryState(
  * Each tarball must remain available; promotions require its SHA-512 to match npm.
  * Skipped rows are reported on stderr.
  * When `--already-published-output <path>` is given, skipped rows already on npm are also
- * written to that path in the same `<name>\t<version>\t<file>` format.
+ * written to that path with a fourth column only for rows held by a rollback pin.
  *
  * @param argv - Command-line arguments.
  * @param io - Registry fetch and output writers, injectable for tests.
@@ -364,7 +400,7 @@ export async function main(
       alreadyPublishedRows.push(`${line}\n`);
       promotions.push(`${name}\t${version}\n`);
     } else {
-      alreadyPublishedRows.push(`${line}\n`);
+      alreadyPublishedRows.push(pin == null ? `${line}\n` : `${line}\t${pin.version}\n`);
       stderr(
         pin == null
           ? `Already on npm: ${name}@${version}\n`

@@ -11,7 +11,8 @@ import {
   isRequirementSignature,
   morphoViemExtension,
 } from '../../../src/index.js';
-import { KeyrockUsdcVaultV2 } from '../../fixtures/vaultV2.js';
+import { HyperithmCbBtcVaultV2, KeyrockUsdcVaultV2 } from '../../fixtures/vaultV2.js';
+import { satisfyBlueBundlesV1Requirements } from '../../helpers/blueBundlesV1.js';
 import { testInvariants } from '../../helpers/invariants.js';
 import { vaultBundlesV1Test as test } from '../../helpers/vaultBundlesV1.js';
 
@@ -73,6 +74,31 @@ describe('Permit', () => {
     expect(finalState.userAssetBalance).toEqual(initialState.userAssetBalance - amount);
     expect(finalState.morphoAssetBalance).toEqual(initialState.morphoAssetBalance + amount);
     expect(finalState.userSharesBalance).toBeGreaterThan(initialState.userSharesBalance);
+  });
+
+  test('should deposit cbBTC, which is not registered, with permit version 2', async ({
+    client,
+  }) => {
+    const { address, asset } = HyperithmCbBtcVaultV2;
+    const amount = parseUnits('0.1', 8);
+    await client.deal({ erc20: asset, amount });
+
+    const vault = client
+      .extend(morphoViemExtension({ supportSignature: true }))
+      .morpho.vaultV2(address, mainnet.id);
+    const deposit = vault.deposit({
+      userAddress: client.account.address,
+      amount,
+      vaultData: await vault.getData(),
+    });
+    const requirements = await deposit.getRequirements();
+    expect(requirements.map(({ action }) => action.type)).toEqual(['permit']);
+
+    const signatures = await satisfyBlueBundlesV1Requirements(client, { requirements });
+    await client.sendTransaction(deposit.buildTx(signatures));
+
+    expect(await client.balanceOf({ erc20: asset })).toBe(0n);
+    expect(await client.balanceOf({ erc20: address })).toBeGreaterThan(0n);
   });
 });
 

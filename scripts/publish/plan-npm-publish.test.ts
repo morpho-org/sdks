@@ -32,6 +32,8 @@ describe('compareVersions', () => {
     { a: '1.0.0', b: '1.0.0-beta.1', sign: 1 },
     { a: '1.0.0-beta.2', b: '1.0.0-beta.1', sign: 1 },
     { a: '1.0.0-beta.10', b: '1.0.0-beta.9', sign: 1 },
+    { a: '1.0.0-beta.99999999999999999998', b: '1.0.0-beta.99999999999999999999', sign: -1 },
+    { a: '99999999999999999999.0.0', b: '99999999999999999998.0.0', sign: 1 },
     { a: '1.0.0-alpha', b: '1.0.0-beta', sign: -1 },
     { a: '1.0.0-1', b: '1.0.0-alpha', sign: -1 },
     { a: '1.0.0-beta', b: '1.0.0-beta.1', sign: -1 },
@@ -41,8 +43,8 @@ describe('compareVersions', () => {
     expect(Math.sign(compareVersions(a, b))).toBe(sign);
   });
 
-  test('rejects a malformed version', () => {
-    expect(() => compareVersions('v1', '1.0.0')).toThrow('Unrecognized');
+  test.each(['v1', '01.0.0', '1.0.0-beta.01'])('rejects malformed version %s', (invalid) => {
+    expect(() => compareVersions(invalid, '1.0.0')).toThrow('Unrecognized');
   });
 });
 
@@ -68,8 +70,12 @@ describe('planPublish', () => {
       'is already on npm, but latest still points to the older 7.2.0',
     );
     expect(() => planPublish(pkg, published)).toThrow('record a rollback pin');
-    expect(planPublish({ ...pkg, version: '7.2.0' }, published)).toBe('skip');
-    expect(planPublish({ ...pkg, version: '7.1.0' }, published)).toBe('skip');
+    expect(() => planPublish({ ...pkg, version: '7.2.0' }, published)).toThrow(
+      'latest cannot be 7.2.0',
+    );
+    expect(() => planPublish({ ...pkg, version: '7.1.0' }, published)).toThrow(
+      'latest cannot be 7.2.0',
+    );
   });
 
   test('refuses a version that was unpublished', () => {
@@ -82,6 +88,22 @@ describe('planPublish', () => {
     expect(() => planPublish(pkg, state({ versions: ['7.4.0'], latest: '7.4.0' }))).toThrow(
       'would move latest back',
     );
+  });
+
+  test('refuses an unpublished stable version older than a listed stable version', () => {
+    expect(() => planPublish(pkg, state({ versions: ['7.2.0', '7.4.0', '8.0.0-next.1'] }))).toThrow(
+      'latest cannot be 7.3.0',
+    );
+    expect(planPublish(pkg, state({ versions: ['7.2.0', '8.0.0-next.1'] }))).toBe('publish');
+  });
+
+  test('accepts an existing stable version only under the current stable release or an explicit pin', () => {
+    const published = state({ versions: [pkg.version, '7.4.0'], latest: pkg.version });
+    expect(() => planPublish(pkg, published)).toThrow('latest cannot be 7.3.0');
+    expect(planPublish(pkg, { ...published, latest: '7.4.0' })).toBe('skip');
+    expect(
+      planPublish({ ...pkg, pin: { version: pkg.version, reason: 'Rollback' } }, published),
+    ).toBe('skip');
   });
 
   test('under next, compares with the next tag only', () => {
@@ -104,7 +126,7 @@ describe('planPublish', () => {
       'but next still points to the older 7.3.0-next.0',
     );
     expect(planPublish(pre, { ...published, next: '7.3.0-next.1' })).toBe('skip');
-    expect(planPublish(pre, published)).toBe('skip');
+    expect(() => planPublish(pre, published)).toThrow('next is missing');
   });
 
   test("refuses a package's first publish under next", () => {
@@ -252,8 +274,9 @@ describe('fetchRegistryState', () => {
 
   test('reads versions, history and latest from the full packument', async () => {
     let requested = '';
-    const result = await fetchRegistryState(pkg.name, async (url) => {
+    const result = await fetchRegistryState(pkg.name, async (url, init) => {
       requested = url;
+      expect(new Headers(init.headers).get('cache-control')).toBe('no-cache');
       return Response.json({
         'dist-tags': { latest: '7.2.0' },
         versions: { '7.2.0': { dist: { integrity } } },

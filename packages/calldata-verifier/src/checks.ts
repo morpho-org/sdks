@@ -9,9 +9,10 @@ import {
   isAddressEqual,
   isHex,
   maxUint256,
+  zeroAddress,
 } from 'viem';
 
-import type { CalldataCall, DecodedCalldataCall } from './types.js';
+import type { CalldataCall, CalldataIntent, DecodedCalldataCall } from './types.js';
 
 import {
   CalldataAmountError,
@@ -211,6 +212,30 @@ export function mainCall(calls: readonly CalldataCall[], maxCount: number) {
 /** @internal */
 export function isCallAddress(value: Address) {
   return typeof value === 'string' && isAddress(value, { strict: false });
+}
+
+const VAULT_ACTIONS: ReadonlySet<unknown> = new Set([
+  'vault_v1.deposit',
+  'vault_v1.withdraw',
+  'vault_v2.deposit',
+  'vault_v2.withdraw',
+  'vault_v2.force_withdraw',
+  'vault_v2.redeem_in_kind',
+]);
+
+/** @internal */
+export function requireIntentVault(intent: CalldataIntent, callId?: string) {
+  // Untyped callers can omit `vault`; a Vault V1 or V2 action is refused without it, as Go's
+  // VaultCalldataIntent is. Midnight adapter intents reach their own rule.
+  if (!('vault' in intent)) {
+    if (VAULT_ACTIONS.has(intent.action)) {
+      throw new CalldataTargetError('vault', callId);
+    }
+    return;
+  }
+  if (!isCallAddress(intent.vault) || sameAddress(intent.vault, zeroAddress)) {
+    throw new CalldataTargetError('vault', callId);
+  }
 }
 
 /** @internal */

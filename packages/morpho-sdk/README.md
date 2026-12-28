@@ -933,7 +933,9 @@ Supported action types are `erc20Approval`, `morphoAuthorization`, `zeroExLevera
 `blueWithdrawCollateral`, `blueWithdrawBuyCallback`, `blueRepayWithdrawCollateral`, `blueRefinance`, `blueDelever`, `blueClose`, `blueLever`, `vaultV1Deposit`, `vaultV1Withdraw`,
 `vaultV1Redeem`, `vaultV1InKindRedeem`, `vaultV1MigrateToV2`,
 `vaultV2Deposit`, `vaultV2Withdraw`, `vaultV2Redeem`,
-`vaultV2ForceWithdraw`, `vaultV2ForceRedeem`, `vaultV2InKindRedeem`, `midnightAuthorization`,
+`vaultV2ForceWithdraw`, `vaultV2ForceRedeem`, `vaultV2InKindRedeem`,
+`vaultV2MidnightRedeem`, `vaultV2MidnightCancel`, `vaultV2MidnightEnable`, `vaultV2MidnightApprove`, `vaultV2MidnightPost`,
+`midnightAuthorization`,
 `midnightTakeLend`, `midnightTakeBorrow`, `midnightSupplyCollateralTakeBorrow`, `midnightTakeWithdraw`, `midnightTakeRepayWithdrawCollateral`, `midnightSupplyCollateral`, `midnightSupplyCollateralWithNative`, `midnightSupplyCollateralBatch`, `midnightWithdrawCollateral`, `midnightWithdrawCollateralBatch`, `midnightRedeem`, `midnightCancelOffers`, `midnightRepayWithdrawCollateral`, `midnightMakeBorrow`, `midnightMakeLend`, `midnightMakeWithdraw`, `midnightMakeRepay`, `midnightSupplyCollateralMakeBorrow` and `midnightSupplyBlueMakeLend`. Builders return plain `Readonly<Transaction>` objects without step metadata.
 
 | Prepare function                             | Operation                                                                                                     |
@@ -970,9 +972,9 @@ Supported action types are `erc20Approval`, `morphoAuthorization`, `zeroExLevera
 | `prepareMidnightTakeRepayWithdrawCollateral` | Repay Midnight debt by taking borrow offers, optionally repaying the rest directly and withdrawing collateral |
 | `prepareMidnightCancelOffers`                | Cancel Midnight offer groups in full with a direct Midnight call                                              |
 | `prepareMidnightRepayWithdrawCollateral`     | Repay Midnight debt directly or withdraw collateral without filling offers                                    |
-| `vaultV2MidnightRedeem`                      | Call Vault V2 `deallocate` to redeem adapter credit into the vault                                            |
-| `vaultV2MidnightCancel`                      | Call MidnightAdapter `setConsumed` to cancel an offer group                                                   |
-| `vaultV2MidnightMakeLend`                    | MidnightAdapter (if needed) → AdapterRateRatifierV1 → Midnight mempool for single or multi-market rate lends  |
+| `prepareVaultV2MidnightRedeem`               | Call Vault V2 `deallocate` to redeem adapter credit into the vault                                            |
+| `prepareVaultV2MidnightCancel`               | Call MidnightAdapter `setConsumed` to cancel an offer group                                                   |
+| `prepareVaultV2MidnightMakeLend`             | MidnightAdapter (if needed) → AdapterRateRatifierV1 → Midnight mempool for single or multi-market rate lends  |
 | `prepareVaultV2Deposit`                      | Deposit assets into Vault V2                                                                                  |
 | `prepareVaultV2Withdraw`                     | Withdraw assets from Vault V2                                                                                 |
 | `prepareVaultV2Redeem`                       | Redeem an exact number of Vault V2 shares                                                                     |

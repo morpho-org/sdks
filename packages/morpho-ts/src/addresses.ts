@@ -456,6 +456,8 @@ const _addressesRegistry = {
     wNative: '0x4200000000000000000000000000000000000006',
     /** USDC token with permit version 2 support required by permit flows. */
     usdc: '0xF1815bd50389c46847f0Bda824eC8da914045D14',
+    /** EURC token with permit version 2 support required by permit flows. */
+    eurc: '0x7956dB5b0e49d12CF9f1216BBb8f60e2D719A63f',
   },
   [ChainId.Unichain]: {
     blue: '0x8f5ae9CddB9f68de460C77730b018Ae7E04a140A',
@@ -506,6 +508,8 @@ const _addressesRegistry = {
     registryList: '0x1fbF65D5C905ac9144afbB2f410F4e12F69edF5D',
 
     wNative: '0x039e2fB66102314Ce7b64Ce5Ce3E5183bc94aD38',
+    /** USDC token with permit version 2 support required by permit flows. */
+    usdc: '0x29219dd400f2Bf60E5a23d13Be72B486D4038894',
   },
   [ChainId.HemiMainnet]: {
     blue: '0xa4Ca2c2e25b97DA19879201bA49422bc6f181f42',
@@ -561,7 +565,7 @@ const _addressesRegistry = {
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
     preLiquidationFactory: '0xF184156Cf6Ad4D3dA7F6449D40755A0f9de97ef3',
 
-    usdc: '0xc98E8c6cB80AC48E4bbD3B56f5895DD64dA7d10a',
+    usdc: '0x222365EF19F7947e5484218551B56bb3965Aa7aF',
     wNative: '0xEa237441c92CAe6FC17Caaf9a7acB3f953be4bd1',
   },
   [ChainId.CampMainnet]: {
@@ -807,6 +811,10 @@ const _addressesRegistry = {
     preLiquidationFactory: '0x8bedC738f5F0D54dF7E003297AAc6692b870F3Ed',
 
     wNative: '0x5C7F8A570d578ED84E63fdFA7b1eE72dEae1AE23',
+    /** USDC token with permit version 2 support required by permit flows. */
+    usdc: '0x3D7F2C478aAfdB65542BCB44bCeeC05849999d2D',
+    /** EURC token with permit version 2 support required by permit flows. */
+    eurc: '0xA6dE01a2d62C6B5f3525d768f34d276652C554c8',
   },
   [ChainId.CeloMainnet]: {
     blue: '0xd24ECdD8C1e0E57a4E26B1a7bbeAa3e95466A569',
@@ -937,6 +945,8 @@ const _addressesRegistry = {
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
     preLiquidationFactory: '0x37511F85B0Eff260d429f693247339dC91C76f90',
     wNative: '0x52C48d4213107b20bC583832b0d951FB9CA8F0B0',
+    /** USDC token with permit version 2 support required by permit flows. */
+    usdc: '0xC879C018dB60520F4355C26eD1a6D572cdAC1815',
   },
   [ChainId.GensynMainnet]: {
     blue: '0x8c45B34999883FF4B47cD3be095D585682cd9227',
@@ -973,6 +983,8 @@ const _addressesRegistry = {
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
     preLiquidationFactory: '0xe3845262d726a827817C7196143CDa9a4404218d',
     wNative: '0x951857744785E80e2De051c32EE7b25f9c458C42',
+    /** USDC token with permit version 2 support required by permit flows. */
+    usdc: '0xfA2958CB79b0491CC627c1557F441eF849Ca8eb1',
   },
   [ChainId.KaiaMainnet]: {
     blue: '0xA8BEebdca34d83C697c302A0594f3c41f3994cd2',
@@ -1018,6 +1030,10 @@ const _addressesRegistry = {
     setterRatifier: '0x3915156EBFC246Ee9aC3236af561546B7D9D924c',
     priceRatifierV1: '0x55163660Ff35955712339d465dc6D9D583dA8ac2',
     rateRatifierV1: '0x9b11e691E79d6978c78BF8de8B898CDeb89bEADf',
+    /** USDC token with permit version 2 support required by permit flows. */
+    usdc: '0x3600000000000000000000000000000000000000',
+    /** EURC token with permit version 2 support required by permit flows. */
+    eurc: '0xbEf5f6d51CB62b58e6A8f77868681825C6fe21c1',
   },
   [ChainId.MorphMainnet]: {
     blue: '0xAd10d07901Dc3195c3cb5e78E061F4EA8D9B4905',
@@ -1031,6 +1047,8 @@ const _addressesRegistry = {
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
     preLiquidationFactory: '0x41581344ba49B07EFA758a0F2a199b90f05Cc866',
     wNative: '0x5300000000000000000000000000000000000011',
+    /** USDC token with permit version 2 support required by permit flows. */
+    usdc: '0xCfb1186F4e93D60E60a8bDd997427D1F33bc372B',
   },
   [ChainId.MegaEthMainnet]: {
     blue: '0x18120312A7cf44DcfEc6dCe5632a431579ED9100',
@@ -1095,6 +1113,8 @@ const _addressesRegistry = {
     registryList: '0xe9F2A824Eb33B97D0F7b3266A569d71342104829',
     chainlinkOracleFactory: '0x625Eb26d759ef8077202d4a5A63098B4B28616Db',
     wNative: '0xe538905cf8410324e03A5A23C1c177a474D59b2b',
+    /** USDC token with permit version 2 support required by permit flows. */
+    usdc: '0xB6CEceAB302E2E4948951eE7843FC24E92933061',
   },
   [ChainId.AlpenMainnet]: {
     blue: '0x056Bc53136978BC5C4e5223376e5bb597acd1C7D',

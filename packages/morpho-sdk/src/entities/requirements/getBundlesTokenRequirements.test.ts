@@ -1,6 +1,6 @@
 import { addressesRegistry, UnknownTokenError } from '@morpho-org/blue-sdk';
 import { erc2612Abi, erc5267Abi } from '@morpho-org/blue-sdk-viem';
-import { Time } from '@morpho-org/morpho-ts';
+import { getChainAddress, Time } from '@morpho-org/morpho-ts';
 import { expectFailClosed } from '@morpho-org/test/chaos';
 import { createMockClient, expectReadCall, mockRead } from '@morpho-org/test/mock';
 import {
@@ -13,12 +13,13 @@ import {
   hashDomain,
   LimitExceededRpcError,
   maxUint256,
+  parseAbi,
   RpcRequestError,
   type TypedData,
   zeroAddress,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { mainnet } from 'viem/chains';
+import { base as baseChain, mainnet } from 'viem/chains';
 import { describe, expect, test } from 'vitest';
 
 import { MalformedTokenMetadataError } from '../../errors.js';
@@ -38,6 +39,7 @@ const account = privateKeyToAccount(
   '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80',
 );
 const ERC2612_NONCES_SELECTOR = '0x7ecebe00';
+const versionAbi = parseAbi(['function version() view returns (string)']);
 
 describe('getBundlesTokenRequirements', () => {
   test('DAI uses a direct allowance without probing nonces even when simple permits are enabled', async () => {
@@ -715,6 +717,7 @@ describe('getBundlesTokenRequirements', () => {
               types: { EIP712Domain: getTypesForEIP712Domain({ domain }) },
             }),
     });
+    mockRead(handle, { address: usdc, abi: versionAbi, functionName: 'version', result: '2' });
     if (scenario === 'revert' || scenario === 'transport') {
       const base = handle.request.getMockImplementation()!;
       handle.request.mockImplementation(async (call) => {
@@ -768,6 +771,94 @@ describe('getBundlesTokenRequirements', () => {
         }),
       ).toHaveLength(1);
   });
+
+  // Domain, version() and DOMAIN_SEPARATOR as deployed. No token is its chain's registered USDC or EURC.
+  test.each([
+    {
+      chain: baseChain,
+      token: '0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf',
+      name: 'Coinbase Wrapped BTC',
+      version: '2',
+      eip5267: false,
+      separator: '0xd07a5d4403cc54c2ab3db887e06953046c3e6e2493ff894b093b1710750aa97e',
+    },
+    {
+      chain: mainnet,
+      token: addressesRegistry[mainnet.id].sDai,
+      name: 'Savings Dai',
+      version: '1',
+      eip5267: false,
+      separator: '0xb9b66c6658faaf7d181a8532a21ea61d221439b542335af9f2d4b741965a5e2c',
+    },
+    {
+      chain: mainnet,
+      token: '0x04ACaF8D2865c0714F79da09645C13FD2888977f',
+      name: 'Wrapped Frax',
+      version: '1.2.0',
+      eip5267: true,
+      separator: '0xeb32e14ab34b4cde19a05a4a5869920806f1629c20481556012b680828074a8b',
+    },
+  ] as const)(
+    'behavior: $name on $chain.name without an allowance signs a version $version permit',
+    async ({ chain, token, name, version, eip5267, separator }) => {
+      const handle = createMockClient(chain);
+      for (const [functionName, result] of [
+        ['allowance', 0n],
+        ['decimals', 6],
+        ['symbol', name],
+        ['name', name],
+      ] as const)
+        mockRead(handle, { address: token, abi: erc20Abi, functionName, result });
+      mockRead(handle, { address: token, abi: erc2612Abi, functionName: 'nonces', result: 0n });
+      mockRead(handle, {
+        address: token,
+        abi: erc2612Abi,
+        functionName: 'DOMAIN_SEPARATOR',
+        result: separator,
+      });
+      if (eip5267)
+        mockRead(handle, {
+          address: token,
+          abi: erc5267Abi,
+          functionName: 'eip712Domain',
+          result: ['0x0f', name, version, BigInt(chain.id), token, `0x${'00'.repeat(32)}`, []],
+        });
+      else {
+        handle.dispatch.set(`${token.toLowerCase()}|0x84b0196e`, '0x');
+        mockRead(handle, {
+          address: token,
+          abi: versionAbi,
+          functionName: 'version',
+          result: version,
+        });
+      }
+
+      const requirements = await getBundlesTokenRequirements(handle.client, {
+        token,
+        spender: getChainAddress(chain.id, 'bundles.vaultBundlesV1'),
+        amount: 1_000_000n,
+        owner: account.address,
+        chainId: chain.id,
+        deadline: maxUint256,
+        supportSignature: true,
+        supportDeployless: false,
+      });
+
+      expect(requirements.map(({ action }) => action)).toMatchObject([
+        {
+          type: 'permit',
+          typedData: {
+            domain: { name, version, chainId: chain.id, verifyingContract: token },
+          },
+        },
+      ]);
+      // allowance, nonces, the four metadata reads and DOMAIN_SEPARATOR, plus version() when the
+      // token publishes no domain.
+      expect(handle.request.mock.calls.filter(([call]) => call.method === 'eth_call')).toHaveLength(
+        eip5267 ? 7 : 8,
+      );
+    },
+  );
 
   test.each([undefined, true, false])(
     'behavior: a working permit domain with useSimplePermit=%s honours the selection and overridden now',

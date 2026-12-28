@@ -34,6 +34,8 @@ export interface E2eScenario {
 export const E2E_FORK_BLOCKS: { readonly [chainId: number]: bigint } = {
   [ChainId.EthMainnet]: MAINNET_FORK_BLOCK,
   [ChainId.OptimismMainnet]: OPTIMISM_FORK_BLOCK,
+  // After Cronos's USDC, which is newer than the contracts its scenarios require.
+  [ChainId.CronosMainnet]: 114_000_000n,
   [ChainId.Unichain]: 60_620_000n,
   [ChainId.PolygonMainnet]: 95_110_000n,
   [ChainId.MonadMainnet]: 111_305_000n,

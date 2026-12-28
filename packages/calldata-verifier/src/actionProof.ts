@@ -1,7 +1,7 @@
 import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
 import { sha256 } from 'viem';
 
-import type { ActionProofInput, CalldataCall } from './types.js';
+import type { ActionProofDecision, ActionProofInput, CalldataCall } from './types.js';
 
 import { ACTIONS_API_VERSION } from './actionsVersion.js';
 import { CalldataProofError } from './errors.js';
@@ -105,7 +105,7 @@ function verifyClaims(
   }
 }
 
-function responseDecision(data: Record<string, unknown>) {
+function responseDecision(data: Record<string, unknown>): ActionProofDecision {
   const simulation = isObject(data.simulation) ? data.simulation.status : undefined;
   if (data.status === 'signature_required') {
     return 'signature_required';
@@ -119,7 +119,8 @@ function responseDecision(data: Record<string, unknown>) {
   return 'rejected';
 }
 
-function verifyExchange({
+/** @internal */
+export function verifyExchange({
   header,
   jwks,
   request,
@@ -189,7 +190,8 @@ function verifyExchange({
   ) {
     throw new CalldataProofError('proof.exchange');
   }
-  const { data } = parseObject(responseBody, 'proof.response');
+  const body = parseObject(responseBody, 'proof.response');
+  const { data } = body;
   if (!isObject(data)) {
     throw new CalldataProofError('proof.response');
   }
@@ -201,11 +203,24 @@ function verifyExchange({
   ) {
     throw new CalldataProofError('proof.response');
   }
-  return { data, decision };
+  return { data, decision, body };
 }
 
-function isCall(value: unknown): value is CalldataCall {
+/** @internal */
+export function isCall(value: unknown): value is CalldataCall {
   return isObject(value) && callFields.every((field) => typeof value[field] === 'string');
+}
+
+/** @internal */
+export function authenticate<T>(verify: () => T): T {
+  try {
+    return verify();
+  } catch (cause) {
+    if (cause instanceof CalldataProofError) {
+      throw cause;
+    }
+    throw new CalldataProofError('proof', { cause });
+  }
 }
 
 /** @internal */
@@ -213,7 +228,7 @@ export function authenticateCalls(
   proof: ActionProofInput,
   { calls, chainId }: { calls: readonly CalldataCall[]; chainId: number },
 ): readonly CalldataCall[] {
-  try {
+  return authenticate(() => {
     const { data, decision } = verifyExchange(proof);
     if (decision !== 'approved') {
       throw new CalldataProofError('proof.decision');
@@ -235,10 +250,5 @@ export function authenticateCalls(
       throw new CalldataProofError('proof.calls');
     }
     return signedCalls;
-  } catch (cause) {
-    if (cause instanceof CalldataProofError) {
-      throw cause;
-    }
-    throw new CalldataProofError('proof', { cause });
-  }
+  });
 }

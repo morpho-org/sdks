@@ -86,6 +86,7 @@ const SECOND_TARGET_ADAPTER = '0x000000000000000000000000000000000000000C';
 const THIRD_VAULT = '0x0000000000000000000000000000000000000014';
 const THIRD_TARGET_ADAPTER = '0x0000000000000000000000000000000000000015';
 const LEGACY_MARKET_ADAPTER = '0x000000000000000000000000000000000000000d';
+const LEGACY_MARKET_ADAPTER_FACTORY = '0x133baC94306B99f6dAD85c381a5be851d8DD717c';
 const VAULT_V1_ADAPTER = '0x000000000000000000000000000000000000000E';
 const NESTED_VAULT = '0x000000000000000000000000000000000000000F';
 
@@ -2028,6 +2029,7 @@ describe('VaultV2BlueReallocationData.computeVaultV2BlueReallocations', () => {
         parentVault: VAULT,
         skimRecipient: zeroAddress,
         marketParamsList: [targetParams],
+        factory: LEGACY_MARKET_ADAPTER_FACTORY,
       },
       [legacyPosition],
     );
@@ -2173,6 +2175,7 @@ describe('VaultV2BlueReallocationData.computeVaultV2BlueReallocations', () => {
       .accrualAdapters.find((adapter) => adapter instanceof AccrualVaultV2MorphoVaultV1Adapter);
 
     expect(clonedLegacy).not.toBe(inputLegacy);
+    expect(clonedLegacy?.factory).toBe(LEGACY_MARKET_ADAPTER_FACTORY);
     expect(clonedLegacy?.positions[0]).not.toBe(inputLegacy?.positions[0]);
     expect(clonedLegacy?.positions[0]?.market).not.toBe(inputLegacy?.positions[0]?.market);
     expect(clonedNested).not.toBe(inputNested);

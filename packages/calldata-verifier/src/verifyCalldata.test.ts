@@ -60,6 +60,14 @@ describe('verifyCalldata', () => {
     },
   );
 
+  it('rejects a symbol action on an intent without a vault', () => {
+    const { vault: _vault, ...request } = depositIntent;
+    expect(() =>
+      // @ts-expect-error Test an unvalidated intent.
+      verifyCalldata({ ...request, action: Symbol('vault_v1.deposit') }, depositCalls),
+    ).toThrow(expect.objectContaining({ constructor: CalldataCallError, field: 'action' }));
+  });
+
   it.each([vaultCases.v1Deposit, vaultCases.v2Deposit, vaultCases.v2Force, vaultCases.v2InKind])(
     'rejects a non-asset unit on $intent.action even when the value matches',
     ({ intent, calls }) => {

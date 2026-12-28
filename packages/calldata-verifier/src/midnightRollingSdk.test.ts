@@ -19,6 +19,7 @@ import {
   CalldataProofError,
   CalldataRecipientError,
   CalldataTargetError,
+  verifyActionResponse,
   verifyCalldata,
 } from './index.js';
 import { account, chainId, market } from './test/midnightSdk.js';
@@ -231,6 +232,40 @@ describe('midnight.roll_to_blue', () => {
       CalldataAmountError,
     );
     expect(() => verifyCalldata(intent, calls.slice(1), { proof })).toThrow(CalldataProofError);
+  });
+
+  it('default: verifyActionResponse returns the ordered calls of a signed roll and its deadline', () => {
+    const calls = [...authorizations, setup, execute].map((call, index) => ({
+      ...call,
+      id: String(index),
+    }));
+    const expiresAt = Number(intent.start) + 720;
+    const proof = rollProof(intent, calls, { account: intent.account, expires_at: expiresAt });
+    const result = verifyActionResponse({
+      intent,
+      request: proof.request,
+      response: {
+        status: proof.response.status,
+        headers: {
+          'content-type': proof.response.contentType,
+          'x-request-id': proof.response.requestId,
+          'morpho-action-proof': proof.header,
+        },
+        body: proof.response.body,
+      },
+      jwks: proof.jwks,
+      now: proof.now,
+    });
+    expect(result.decision).toBe('approved');
+    if (result.decision !== 'approved') return;
+    expect(result.calls.map(({ call }) => call.id)).toEqual(['0', '1', '2', '3']);
+    expect(result.calls.map(({ functionName }) => functionName)).toEqual([
+      'setIsAuthorized',
+      'setAuthorization',
+      'setConfig',
+      'roll',
+    ]);
+    expect(result.data.expires_at).toBe(expiresAt);
   });
 
   it('error: rejects missing, reordered, duplicate and extra calls', () => {

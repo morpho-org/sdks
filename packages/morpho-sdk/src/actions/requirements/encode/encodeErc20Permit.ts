@@ -75,6 +75,10 @@ export const parseErc20Permit = (
  * EIP-712 payload so it can be inspected or displayed before signing. Deadline defaults to two
  * hours from `params.now` (the deprecated fallback uses the device clock).
  *
+ * Does not check the payload against the token's `DOMAIN_SEPARATOR`. For a token without an
+ * EIP-5267 domain, the version is `"2"` for the chain's registered USDC and EURC and `"1"` for any
+ * other, which some tokens reject. `getBundlesTokenRequirements` signs the version that matches.
+ *
  * @param viemClient - Connected viem `Client` whose `chain.id` matches `params.chainId`.
  * @param params - Permit encoding parameters.
  * @param params.token - ERC-20 token address (must support EIP-2612).
@@ -152,14 +156,23 @@ export const encodeErc20Permit = async (
   return encodeParsedErc20Permit({ viemClient }, parseErc20Permit(viemClient, params));
 };
 
-/** Completes dynamic time defaults and consumes the checked permit before RPC. @internal */
+/** Encodes the checked permit with the domain its token metadata resolves to. @internal */
 export const encodeParsedErc20Permit = async (
+  context: { readonly viemClient: Client; readonly chainCheck?: ChainCheck },
+  params: Erc20PermitInput,
+): Promise<Requirement<Erc2612RequirementSignature>> => {
+  const { typedData } = await resolveErc20PermitTypedData(context, params);
+  return buildErc20PermitRequirement(params.token, typedData);
+};
+
+/** Completes dynamic time defaults and consumes the checked permit before RPC. @internal */
+export const resolveErc20PermitTypedData = async (
   {
     viemClient,
     chainCheck: providedChainCheck,
   }: { readonly viemClient: Client; readonly chainCheck?: ChainCheck },
   params: Erc20PermitInput,
-): Promise<Requirement<Erc2612RequirementSignature>> => {
+) => {
   const chainCheck = providedChainCheck ?? createChainCheck(viemClient, params.chainId);
   const { token, owner, spender, amount, chainId, nonce, supportDeployless } = params;
   const timestamp = params.now ?? Time.timestamp();
@@ -169,13 +182,13 @@ export const encodeParsedErc20Permit = async (
   const deadline = params.deadline ?? timestamp + Time.s.from.h(2n);
 
   await chainCheck();
-  const tokenData = await fetchToken(token, viemClient, {
+  const erc20 = await fetchToken(token, viemClient, {
     deployless: supportDeployless,
   });
 
-  const permitTypedData = getPermitTypedData(
+  const typedData = getPermitTypedData(
     {
-      erc20: tokenData,
+      erc20,
       owner,
       spender,
       allowance: amount,
@@ -184,6 +197,15 @@ export const encodeParsedErc20Permit = async (
     },
     chainId,
   );
+  return { erc20, typedData };
+};
+
+/** Builds the signable requirement once the permit's domain is settled. @internal */
+export const buildErc20PermitRequirement = (
+  token: Address,
+  permitTypedData: ReturnType<typeof getPermitTypedData>,
+): Requirement<Erc2612RequirementSignature> => {
+  const { owner, spender, value: amount, nonce, deadline } = permitTypedData.message;
   const typedData = deepFreeze({
     ...permitTypedData,
     domain: { ...permitTypedData.domain },

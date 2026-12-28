@@ -12,7 +12,7 @@ import type {
 
 import { authenticateCalls } from './actionProof.js';
 import { blueRules } from './blue.js';
-import { isCallAddress, sameAddress } from './checks.js';
+import { isCallAddress, requireIntentVault, sameAddress } from './checks.js';
 import {
   CalldataCallError,
   CalldataChainError,
@@ -47,6 +47,9 @@ const rules: Readonly<Partial<Record<string, Rule>>> = {
 
 /**
  * Statically checks Actions API calldata against the original request before signing; does not simulate execution.
+ *
+ * @deprecated Use `verifyActionResponse`, which also authenticates the response proof for every decision
+ * and binds the response to the intent. `verifyCalldata` is removed at the next major.
  *
  * **Unaudited:** `vault_v2.midnight_adapter_buy` and `vault_v2.midnight_adapter_sell` call MidnightAdapterBundlesV1,
  * which has not been audited.
@@ -134,7 +137,8 @@ export function verifyCalldata(
   );
 }
 
-function verifyCalls(
+/** @internal */
+export function verifyCalls(
   intent: CalldataIntent,
   calls: readonly CalldataCall[],
 ): readonly DecodedCalldataCall[] {
@@ -168,12 +172,7 @@ function verifyCalls(
   if (!isCallAddress(intent.account) || sameAddress(intent.account, zeroAddress)) {
     throw new CalldataRecipientError('account', first);
   }
-  if (
-    'vault' in intent &&
-    (!isCallAddress(intent.vault) || sameAddress(intent.vault, zeroAddress))
-  ) {
-    throw new CalldataTargetError('vault', first);
-  }
+  requireIntentVault(intent, first);
   if (
     !Number.isInteger(intent.max_fee_bps) ||
     intent.max_fee_bps < 0 ||

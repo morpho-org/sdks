@@ -1,5 +1,20 @@
 # @morpho-org/calldata-verifier
 
+## 0.15.0
+
+### Minor Changes
+
+- Add `verifyActionResponse`, the single entry point to verify an Actions API response before acting on it. For every decision it authenticates the `Morpho-Action-Proof` (ML-DSA-65 signature, claims, freshness, signed `api_version` and the exact request and response binding) and checks that the response's `action`, `chain_id` and `account` match the intent. For an `approved` response it also requires an unexpired `expires_at` and runs every call check. It reads response headers from a Fetch `Headers` object or a plain object, and returns the signed decision with the deeply frozen authenticated `data` (without its `calls` and `signatures`) and the signed `deprecation` notice, or `null` on a current API version, plus the decoded calls for `approved`. For a `signature_required` response it requires an unexpired `expires_at`, checks every EIP-2612 `Permit` and Morpho Blue `Authorization` request against the intent (chain, token or vault, owner, registered bundle spender, value, deadline and exact typed-data shape), and returns the checked typed data ready for `signTypedData`. Blue permits need the new optional `market_params` field on Blue intents. `unsimulated` and `rejected` responses return no calls and no signature requests. A Midnight withdrawal answered on the withdraw route as a face-value redeem is verified as that redeem.
+
+  `verifyCalldata` is deprecated in favor of `verifyActionResponse` and will be removed at the next major.
+
+### Patch Changes
+
+- Updated dependencies
+  - @morpho-org/morpho-ts@4.11.0
+  - @morpho-org/morpho-sdk@10.16.1
+  - @morpho-org/blue-sdk-viem@7.10.1
+
 ## 0.14.0
 
 ### Minor Changes

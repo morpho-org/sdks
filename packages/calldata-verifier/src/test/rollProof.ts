@@ -7,10 +7,14 @@ import type { ActionProofInput, CalldataCall, MidnightRollToBlueIntent } from '.
 import { ACTIONS_API_VERSION } from '../actionsVersion.js';
 import jwks from './action-proof-jwks.json' with { type: 'json' };
 
-/** Signs a deterministic manual-roll exchange with the public test-vector key for both parity suites. */
+/**
+ * Signs a deterministic manual-roll exchange with the public test-vector key for both parity suites.
+ * `data` adds response data fields, such as the `account` and `expires_at` `verifyActionResponse` requires.
+ */
 export function rollProof(
   intent: MidnightRollToBlueIntent,
   calls: readonly CalldataCall[],
+  data: Readonly<Record<string, unknown>> = {},
 ): ActionProofInput {
   const now = Number(intent.start) + 120;
   const kid = 'morpho-actions-test-vectors';
@@ -43,6 +47,7 @@ export function rollProof(
           chain_id: intent.chain_id,
           status: 'prepared',
           simulation: { status: 'success' },
+          ...data,
           calls,
         },
       }),

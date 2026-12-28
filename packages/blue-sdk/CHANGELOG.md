@@ -1,5 +1,25 @@
 # @morpho-org/blue-sdk
 
+## 8.9.0
+
+### Minor Changes
+
+- `VaultV2Errors.UnsupportedLiquidityAdapter` takes an optional second `factory` argument, exposed as the readonly `factory` field. When it is set, the message names that factory and says the SDK can't compute `maxDeposit` for adapters from it. `VaultV2MorphoMarketV1Adapter` and `AccrualVaultV2MorphoMarketV1Adapter` gain an optional readonly `factory` field, kept by `accrueInterest`. `AccrualVaultV2.maxDeposit` passes the liquidity adapter's `factory` to the error when the vault's liquidity adapter is a first-generation `MorphoMarketV1Adapter`, which the SDK does not support as a liquidity adapter.
+
+  The `@morpho-org/blue-sdk-viem` fetchers that hydrate a first-generation `MorphoMarketV1Adapter` (`fetchVaultV2MorphoMarketV1Adapter`, `fetchVaultV2Adapter`, `fetchAccrualVaultV2Adapter` and `fetchAccrualVaultV2`) set its `factory` to the chain's registered `morphoMarketV1AdapterFactory`, which they already check created the adapter. No extra call is made.
+
+  `@morpho-org/morpho-sdk` keeps the adapter's `factory` when it clones Vault V2 adapters for BluePublicAllocator reallocation data.
+
+- `UnsupportedVaultV2AdapterError` takes an optional second `factory` argument, exposed as the readonly `factory` field: the address the adapter's own `factory()` returns, which nothing verifies. Its message names that factory when known.
+
+  When `fetchVaultV2`, `fetchAccrualVaultV2`, `fetchVaultV2Adapter` or `fetchAccrualVaultV2Adapter` in `@morpho-org/blue-sdk-viem` throws `UnsupportedVaultV2AdapterError`, the message now says how to fix the read: a MorphoVaultV1 liquidity adapter is read only when the vault's liquidity data is empty, and any other adapter needs an upgraded SDK or a factory registered for the chain. Before throwing, these fetchers read the adapter's `factory()` with CCIP-Read disabled: at the block `fetchAccrualVaultV2` pinned for its sequential reads, otherwise with the caller's block parameters, so with a moving tag such as `latest` the read can land on a later block. The error's `cause` is the original rejection. The read is best-effort: if it fails for any reason, the error is thrown without the factory, so these fetchers fail with the same error classes as before. Reads that succeed, including a fee wrapper whose wrapped vault uses an unsupported adapter, make no extra call. With `@morpho-org/blue-sdk` older than this release, the error is thrown without the factory.
+
+### Patch Changes
+
+- Share Vault V2 withdrawal liquidity checks between direct vaults and fee wrappers without changing the quoted capacity.
+- Updated dependencies
+  - @morpho-org/morpho-ts@4.11.0
+
 ## 8.8.0
 
 ### Minor Changes

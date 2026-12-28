@@ -99,6 +99,8 @@ export const parseGetBundlesTokenRequirements = (
  * Reads the direct allowance first for nonzero amounts. Only when it is insufficient does
  * the selected signature path try ERC-2612 nonce and metadata reads. A permit is returned only
  * when the token's DOMAIN_SEPARATOR matches the domain to be signed; otherwise use approval.
+ * For a token without an EIP-5267 domain, that domain uses whichever of its `version()`, `"1"` and
+ * `"2"` matches.
  *
  * @param viemClient - Connected viem client used for allowance and nonce reads.
  * @param params - Token requirement parameters.

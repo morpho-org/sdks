@@ -1,6 +1,13 @@
 // Package calldataverifier checks ordered Morpho Actions API wallet calls against
 // the original intent without network access or execution.
 //
+// VerifyActionResponse authenticates an Actions API response for every
+// decision, binds it to the intent, checks the calls of an approved response
+// and the EIP-712 permit and authorization requests of a signature_required
+// response. Its optional Registry applies to both: it fixes the call targets
+// and the permit spender, Blue contract and authorization operator a signature
+// request must name. VerifyCalldata is deprecated in its favor.
+//
 // VerifyCalldata checks Vault, Blue, and supported Midnight market, offer and
 // BlueFallbackRolling calls, returning typed errors for failed checks. Supply the original intent,
 // funding, and fee limits independently of the response.

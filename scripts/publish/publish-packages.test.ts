@@ -3,7 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
+import { main as plan } from './plan-npm-publish.ts';
 import { fetchPublishedState, main, publishTarball, tarballIntegrity } from './publish-packages.ts';
+import { waitForNpmVersion } from './wait-for-npm-version.ts';
 
 const bytes = new TextEncoder().encode('tarball bytes');
 const integrity = tarballIntegrity(bytes);
@@ -14,6 +16,8 @@ writeFileSync(tgz, bytes);
 
 const json = (status: number, body?: unknown) =>
   new Response(body === undefined ? null : JSON.stringify(body), { status });
+const stablePackument = () =>
+  json(200, { versions: { '7.2.0': {} }, time: { '7.2.0': '' }, 'dist-tags': { latest: '7.2.0' } });
 
 /** Registry stub: the version document, then the packument with a `next` tag. */
 const registry =
@@ -42,7 +46,11 @@ function run(options: {
         calls.push(args);
         return options.npmExits[calls.length - 1] ?? 1;
       },
-      fetchFn: options.fetchFn ?? (async () => json(503)),
+      fetchFn: async (url) => {
+        if (calls.length === 0) return stablePackument();
+        if (options.fetchFn != null) return options.fetchFn(url);
+        return url.endsWith(`/${version}`) ? json(404) : stablePackument();
+      },
       sleep: async (ms) => {
         sleeps.push(ms);
       },
@@ -146,18 +154,22 @@ describe('publishTarball', () => {
     { tag: 'next', tags: { latest: '7.2.0', next: '7.3.0-next.0' } },
     { tag: 'latest', tags: { latest: '7.2.0', next: version } },
   ] as const)(
-    'behavior: fails when identical bytes stay under a lagging $tag tag',
+    'behavior: fails before publishing when an existing version has a lagging $tag tag',
     async ({ tag, tags }) => {
-      const { result, calls } = run({
-        npmExits: [1, 1, 1],
-        tag,
-        fetchFn: registry({
-          versionDoc: () => json(200, { dist: { integrity } }),
-          tags,
-        }),
-      });
-      await expect(result).rejects.toThrow(`${tag} points to ${tags[tag]}`);
-      expect(calls).toHaveLength(3);
+      let publishes = 0;
+      const result = publishTarball(
+        { name, version, tgz },
+        {
+          tag,
+          fetchFn: registry({
+            versionDoc: () => json(200, { dist: { integrity } }),
+            tags,
+          }),
+          runNpm: () => ++publishes,
+        },
+      );
+      await expect(result).rejects.toThrow(`${tag} still points to the older ${tags[tag]}`);
+      expect(publishes).toBe(0);
     },
   );
 
@@ -175,23 +187,218 @@ describe('publishTarball', () => {
   });
 
   test('behavior: retries while the version is absent or unreadable, then succeeds', async () => {
-    const { result, calls, sleeps } = run({ npmExits: [1, 1, 0] });
+    let reads = 0;
+    const { result, calls, sleeps } = run({
+      npmExits: [1, 0],
+      fetchFn: async (url) => {
+        if (url.endsWith(`/${version}`)) return json(404);
+        return ++reads === 1 ? json(503) : stablePackument();
+      },
+    });
     await result;
-    expect(calls).toHaveLength(3);
+    expect(calls).toHaveLength(2);
     expect(sleeps).toEqual([30_000, 60_000]);
   });
 
   test('behavior: gives up after three failed tries', async () => {
     const { result, calls } = run({
       npmExits: [1, 1, 1],
-      fetchFn: registry({ versionDoc: () => json(404) }),
     });
-    await expect(result).rejects.toThrow('failed 3 times');
+    await expect(result).rejects.toThrow('npm publish exited with 1');
     expect(calls).toHaveLength(3);
+  });
+
+  test('does not retry a publish after the refreshed channel has advanced', async () => {
+    const { result, calls } = run({
+      npmExits: [1, 0],
+      fetchFn: async (url) => {
+        if (url.endsWith(`/${version}`)) return json(404);
+        return json(200, {
+          versions: { '7.2.0': {}, '7.4.0-next.1': {} },
+          time: { '7.2.0': '', '7.4.0-next.1': '' },
+          'dist-tags': { latest: '7.2.0', next: '7.4.0-next.1' },
+        });
+      },
+    });
+    await expect(result).rejects.toThrow('would move next back');
+    expect(calls).toHaveLength(1);
+  });
+
+  test.each([false, true])(
+    'checks the full stable history after an ambiguous latest upload (newer: %s)',
+    async (newer) => {
+      const release = '7.3.0';
+      let publishes = 0;
+      const result = publishTarball(
+        { name, version: release, tgz },
+        {
+          tag: 'latest',
+          runNpm: () => ++publishes,
+          fetchFn: async (url) => {
+            if (publishes === 0) return stablePackument();
+            if (url.endsWith(`/${release}`)) return Response.json({ dist: { integrity } });
+            return Response.json({
+              versions: { [release]: {}, ...(newer ? { '7.4.0': {} } : {}) },
+              time: { [release]: '' },
+              'dist-tags': { latest: release },
+            });
+          },
+          sleep: async () => {},
+          log: () => {},
+        },
+      );
+      if (newer) {
+        await expect(result).rejects.toThrow(`latest cannot be ${release}`);
+      } else {
+        await expect(result).resolves.toBe('exact');
+      }
+      expect(publishes).toBe(1);
+    },
+  );
+
+  test('does not invoke npm when the preflight cannot read registry state', async () => {
+    let attempts = 0;
+    await expect(
+      publishTarball(
+        { name, version, tgz },
+        {
+          tag: 'next',
+          fetchFn: async () => json(503),
+          runNpm: () => ++attempts,
+          sleep: async () => {},
+        },
+      ),
+    ).rejects.toThrow('503');
+    expect(attempts).toBe(0);
   });
 });
 
 describe('main', () => {
+  test('waits for a channel after an ambiguous upload even if the full listing lags', async () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'publish-packages-')), 'rows.tsv');
+    writeFileSync(file, `${name}\t${version}\t${tgz}\n`);
+    let publishes = 0;
+    let installReads = 0;
+    await main(['--tag', 'next', file], {
+      runNpm: () => ++publishes,
+      fetchFn: async (url) =>
+        url.endsWith(`/${version}`) && publishes > 0
+          ? json(200, { dist: { integrity } })
+          : stablePackument(),
+      sleep: async () => {},
+      log: () => {},
+      waitForVersion: (options) =>
+        waitForNpmVersion({
+          ...options,
+          fetchFn: async () =>
+            Response.json({
+              versions: { [version]: {} },
+              'dist-tags': ++installReads === 1 ? {} : { next: version },
+            }),
+          sleep: async () => {},
+        }),
+    });
+    expect(publishes).toBe(1);
+    expect(installReads).toBe(2);
+  });
+
+  test('uses the rollback pin recorded by the planner without reopening its config', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'publish-packages-'));
+    const rollbacks = join(dir, 'rollbacks.json');
+    const published = join(dir, 'published.tsv');
+    const release = join(dir, 'release.tsv');
+    const pending = join(dir, 'pending.tsv');
+    const pin = '7.2.0';
+    const stable = '7.3.0';
+    const packument = () =>
+      Response.json({
+        versions: { [stable]: {}, [pin]: {} },
+        time: { [stable]: '', [pin]: '' },
+        'dist-tags': { latest: pin },
+      });
+    writeFileSync(rollbacks, JSON.stringify({ [name]: { version: pin, reason: 'Rollback' } }));
+    writeFileSync(release, `${name}\t${stable}\t${tgz}\n`);
+    await plan(['--rollbacks', rollbacks, '--already-published-output', published, release], {
+      fetchFn: async () => packument(),
+      stderr: () => {},
+      stdout: (rows) => writeFileSync(pending, rows),
+    });
+    const observed: string[] = [];
+    await main(['--already-published', published, pending], {
+      runNpm: () => {
+        throw new Error('unexpected publish');
+      },
+      fetchFn: async () => packument(),
+      waitForVersion: (options) => {
+        observed.push(options.version);
+        return waitForNpmVersion({
+          ...options,
+          sleep: async () => {
+            throw new Error('unexpected wait');
+          },
+        });
+      },
+    });
+    expect(observed).toEqual([stable]);
+  });
+
+  test.each([
+    { tag: 'latest', pin: 'not-a-version' },
+    { tag: 'next', pin: '7.2.0' },
+  ])('rejects unsupported rollback pin $pin for $tag', async ({ tag, pin }) => {
+    const dir = mkdtempSync(join(tmpdir(), 'publish-packages-'));
+    const published = join(dir, 'published.tsv');
+    const pending = join(dir, 'pending.tsv');
+    writeFileSync(published, `${name}\t${version}\t${tgz}\t${pin}\n`);
+    writeFileSync(pending, '');
+    await expect(
+      main(['--tag', tag, '--already-published', published, pending], {
+        fetchFn: async () => {
+          throw new Error('unexpected registry read');
+        },
+        runNpm: () => {
+          throw new Error('unexpected npm command');
+        },
+      }),
+    ).rejects.toThrow('Invalid publish row');
+  });
+
+  test.each([false, true])(
+    'rechecks the latest floor for already-published rows (advanced: %s)',
+    async (advanced) => {
+      const dir = mkdtempSync(join(tmpdir(), 'publish-packages-'));
+      const published = join(dir, 'published.tsv');
+      const pending = join(dir, 'pending.tsv');
+      const existing = '7.3.0';
+      const newest = '7.4.0';
+      writeFileSync(published, `${name}\t${existing}\t${tgz}\n`);
+      writeFileSync(pending, '');
+
+      const result = main(['--already-published', published, pending], {
+        runNpm: () => {
+          throw new Error('unexpected publish');
+        },
+        fetchFn: async () =>
+          Response.json({
+            versions: { [existing]: {}, [newest]: {} },
+            'dist-tags': { latest: advanced ? newest : existing },
+          }),
+        waitForVersion: (options) =>
+          waitForNpmVersion({
+            ...options,
+            sleep: async () => {
+              throw new Error('unexpected wait');
+            },
+          }),
+      });
+      if (advanced) {
+        await expect(result).resolves.toBeUndefined();
+      } else {
+        await expect(result).rejects.toThrow(`latest cannot be ${existing}`);
+      }
+    },
+  );
+
   test.each([
     {
       label: 'multiple rows',
@@ -207,6 +414,7 @@ describe('main', () => {
     writeFileSync(pending, `${name}\t${version}\t${tgz}\n`);
     const events: string[] = [];
     await main(['--already-published', published, pending], {
+      fetchFn: async () => stablePackument(),
       waitForVersion: async (identity) => {
         events.push(identity.version);
       },
@@ -260,7 +468,9 @@ describe('main', () => {
     const calls: (readonly string[])[] = [];
     const visible: string[] = [];
     await main(['--tag', 'next', file], {
+      fetchFn: async () => stablePackument(),
       waitForVersion: async (identity) => {
+        expect(identity.channel).toEqual({ tag: 'next', exact: true });
         visible.push(`${identity.name}@${identity.version}`);
       },
       runNpm: (args) => {
@@ -278,6 +488,7 @@ describe('main', () => {
     writeFileSync(file, `${name}\t${version}\t${tgz}\n${name}\t7.4.0\t${tgz}\n`);
     const events: string[] = [];
     await main([file], {
+      fetchFn: async () => stablePackument(),
       runNpm: () => {
         events.push('publish');
         return 0;
@@ -296,6 +507,7 @@ describe('main', () => {
     let publishes = 0;
     await expect(
       main([file], {
+        fetchFn: async () => stablePackument(),
         runNpm: () => {
           publishes++;
           return 0;

@@ -98,7 +98,7 @@ If you are unsure whether an activity is covered, ask security@morpho.org first.
 - Missing, wrong or bypassable slippage, share-price, deadline or LLTV-buffer protection.
 - Wrong EIP-712 typed data, domain separator, chain id, spender, nonce or deadline in a signature request.
 - Wrong or missing per-chain addresses in the registry, or a registry that can be silently overridden.
-- Unsafe defaults in bundler flows: approvals to unregistered spenders, leftover balances, or funds routed to the wrong receiver. Unlimited approvals to registered spenders are accepted under the unlimited-approvals ADR (`ADR-2026-10-21-unlimited-sdk-approvals`); see the threat model.
+- Unsafe defaults in bundler flows: approvals to unregistered spenders, leftover balances, or funds routed to the wrong receiver. Unlimited approvals to registered spenders are the default under the unlimited-approvals ADRs (`ADR-2026-10-21-unlimited-sdk-approvals`, `ADR-2026-12-18-unlimited-approvals-by-default`); see the threat model.
 - Deployless-query bytecode or decoding bugs that mis-report state with an honest RPC.
 - Simulation results from `evm-simulation` that diverge from the on-chain outcome with an honest backend.
 - Supply-chain or CI issues that could alter a published package.
@@ -109,7 +109,7 @@ If you are unsure whether an activity is covered, ask security@morpho.org first.
 - Bugs in deployed smart contracts; see [SDK or protocol?](#sdk-or-protocol).
 - Findings whose only precondition is malicious code in the GitHub runner, a pinned action, the pinned Node and npm, or a script of the release commit while the npm `publish` job holds its publishing credential. See [`THREAT_MODEL.md`](./THREAT_MODEL.md#npm-publishing-credential).
 - Findings whose only precondition is a malicious or compromised RPC, simulation, bundler or paymaster endpoint, unless the report shows a check the SDK could make against a source the endpoint cannot forge.
-- The accepted unlimited approvals to registered Bundles/Midnight spenders and the lack of an on-chain share-burn bound for asset-mode Vault V1/V2 withdrawals, the asset-mode `migrateToV2` source leg, and in-kind redemptions, as documented in the unlimited-approvals ADR (`ADR-2026-10-21-unlimited-sdk-approvals`) and the threat model.
+- The default unlimited approvals to spenders shipped in the address registry and the lack of an on-chain share-burn bound for asset-mode Vault V1/V2 withdrawals, the asset-mode `migrateToV2` source leg, and in-kind redemptions, as documented in the unlimited-approvals ADRs (`ADR-2026-10-21-unlimited-sdk-approvals`, `ADR-2026-12-18-unlimited-approvals-by-default`) and the threat model.
 - Findings whose only precondition is a malicious integrator: a wrong client-to-chain pairing, an attacker-chosen address passed in or registered by the integrator, or a modified SDK.
 - Findings whose only precondition is malicious dependency code already running in the release `pack` job and rewriting file contents or manifest fields other than identity and `publishConfig`. Getting malicious code into the lockfile, changing package identity or `publishConfig`, or bypassing the publish job's checksum, layout or collision checks stays in scope. See [`THREAT_MODEL.md`](./THREAT_MODEL.md#pack-job-tarball-contents-bin-lib-manifest-fields).
 - Social engineering, denial of service against npm or GitHub, and physical attacks.

@@ -63,7 +63,8 @@ import { catchRevertOnly, isContractRevertError, isTransportError } from '../../
 import { fetchMarket } from '../Market.js';
 import { fetchAccrualPosition } from '../Position.js';
 import { fetchToken } from '../Token.js';
-import { fetchAccrualVaultV2Adapter } from './VaultV2Adapter.js';
+import { withVaultV2AdapterFactory } from './unsupportedVaultV2Adapter.js';
+import { readAccrualVaultV2Adapter } from './VaultV2Adapter.js';
 import {
   toAccrualVaultV2MidnightAdapter,
   toVaultV2MidnightAdapter,
@@ -129,6 +130,23 @@ import {
  */
 // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
 export async function fetchVaultV2(
+  address: Address,
+  client: Client,
+  parameters: DeploylessFetchParameters = {},
+) {
+  try {
+    return await readVaultV2(address, client, parameters);
+  } catch (error) {
+    throw await withVaultV2AdapterFactory(client, { error, parameters });
+  }
+}
+
+/**
+ * Reads one Vault V2 for {@link fetchVaultV2}. An unsupported adapter error does not name the
+ * adapter's factory, so internal callers that discard it make no extra read.
+ */
+// oxlint-disable-next-line eslint/max-params -- internal reader preserves the public fetch signature
+async function readVaultV2(
   address: Address,
   client: Client,
   { deployless = true, ...parameters }: DeploylessFetchParameters = {},
@@ -568,7 +586,8 @@ async function fetchVaultV2Liquidity(
  * `fetchVaultV2` only loads allocations for `MorphoVaultV1Adapter`,
  * `MorphoMarketV1AdapterV2` and `VaultV2MidnightAdapter`. Calling `maxDeposit` on the returned
  * `AccrualVaultV2` therefore throws `VaultV2Errors.UnsupportedLiquidityAdapter` for a non-V2
- * market adapter liquidity adapter.
+ * market adapter liquidity adapter, with the error's `factory` set to the chain's registered
+ * `morphoMarketV1AdapterFactory` that created it.
  * When no `blockNumber` is supplied and `blockTag` is `"latest"` (the default), a sequential
  * fallback or `deployless: false` first resolves the latest block number and pins every read to it,
  * so the snapshot is block-consistent at the cost of one extra `eth_blockNumber` call. A
@@ -636,13 +655,17 @@ export async function fetchAccrualVaultV2(
     deployless,
     parameters,
     hydrateWrappedVaultV2: true,
+    nameAdapterFactory: true,
   });
 }
 
 /**
  * Reads the accrual tree of one Vault V2. With `hydrateWrappedVaultV2`, also reads the Vault V2
  * wrapped by its liquidity adapter, without hydrating that vault's own wrapped vault, so
- * a cycle of wrappers cannot recurse.
+ * a cycle of wrappers cannot recurse. With `nameAdapterFactory`, an unsupported adapter error
+ * names the adapter's factory. The extra read reuses the caller's block selector unless the
+ * fetch has resolved it to a block number, and is pinned only when a concrete block number is
+ * available. Leave the option off if the error is discarded to avoid the extra read.
  */
 async function fetchAccrualVaultV2Tree(
   client: Client,
@@ -651,13 +674,18 @@ async function fetchAccrualVaultV2Tree(
     deployless,
     parameters,
     hydrateWrappedVaultV2,
+    nameAdapterFactory,
   }: {
     readonly address: Address;
     readonly deployless: NonNullable<DeploylessFetchParameters['deployless']>;
     readonly parameters: FetchParameters;
     readonly hydrateWrappedVaultV2: boolean;
+    readonly nameAdapterFactory: boolean;
   },
 ) {
+  const toThrown = async (error: unknown, readAt: FetchParameters) =>
+    nameAdapterFactory ? withVaultV2AdapterFactory(client, { error, parameters: readAt }) : error;
+
   // The entire accrual tree can be read in a single deployless call. When it succeeds there is
   // nothing left to fetch, so return early and skip the sequential multicall fan-out below.
   // Deterministic errors would be raised identically by the multicall path, so they are not retried;
@@ -683,7 +711,7 @@ async function fetchAccrualVaultV2Tree(
         error instanceof UnsupportedVaultV2AdapterError ||
         error instanceof MarketParamsIdMismatchError
       ) {
-        throw error;
+        throw await toThrown(error, parameters);
       }
     }
   }
@@ -745,7 +773,7 @@ async function fetchAccrualVaultV2Tree(
         error instanceof UnsupportedVaultV2AdapterError ||
         error instanceof MarketParamsIdMismatchError
       ) {
-        throw error;
+        throw await toThrown(error, readParameters);
       }
     }
   }
@@ -763,7 +791,7 @@ async function fetchAccrualVaultV2Sequentially(
     readonly readParameters: FetchParameters;
   },
 ) {
-  const vaultV2 = await fetchVaultV2(address, client, {
+  const vaultV2 = await readVaultV2(address, client, {
     ...readParameters,
     deployless,
   });
@@ -778,13 +806,13 @@ async function fetchAccrualVaultV2Sequentially(
     }),
     vaultV2.liquidityAdapter === zeroAddress
       ? undefined
-      : fetchAccrualVaultV2Adapter(vaultV2.liquidityAdapter, client, {
+      : readAccrualVaultV2Adapter(vaultV2.liquidityAdapter, client, {
           ...readParameters,
           deployless,
         }),
     ...vaultV2.adapters.map(async (adapter) => {
       const [accrualAdapter, forceDeallocatePenalty] = await Promise.all([
-        fetchAccrualVaultV2Adapter(adapter, client, {
+        readAccrualVaultV2Adapter(adapter, client, {
           ...readParameters,
           deployless,
         }),
@@ -981,6 +1009,7 @@ async function fillWrappedLiquidityVaultV2(
       deployless,
       parameters: readParameters,
       hydrateWrappedVaultV2: false,
+      nameAdapterFactory: false,
     });
   } catch (error) {
     // A revert in the wrapped vault's own reads, such as a fee-recipient gate, must not fail the
@@ -1088,7 +1117,13 @@ function toNestedVaultV2Adapter(adapter: AccrualVaultV2QueryResponse['adapters']
 /** @internal Rebuilds one accrued adapter from a deployless `GetAccrualVaultV2` adapter response. */
 function toAccrualAdapter(
   adapter: AccrualVaultV2QueryResponse['adapters'][number],
-  adaptiveCurveIrm: Address,
+  {
+    adaptiveCurveIrm,
+    morphoMarketV1AdapterFactory,
+  }: {
+    readonly adaptiveCurveIrm: Address;
+    readonly morphoMarketV1AdapterFactory: Address | undefined;
+  },
 ): IAccrualVaultV2Adapter {
   const base = {
     address: adapter.adapter,
@@ -1205,6 +1240,8 @@ function toAccrualAdapter(
           marketParamsList: adapter.marketV1Positions.map(
             (entry) => new MarketParams(entry.marketParams),
           ),
+          // The query classifies an adapter as MorphoMarketV1 only when this factory created it.
+          factory: morphoMarketV1AdapterFactory,
         }),
         positions,
       );
@@ -1365,11 +1402,14 @@ async function fetchAccrualVaultV2WithQuery(
             isAddressEqual(adapter, liquidityAdapterInfo.adapter),
           ) ?? liquidityAdapterInfo)
         : liquidityAdapterInfo;
-    accrualLiquidityAdapter = toAccrualAdapter(liquidityAdapter, adaptiveCurveIrm);
+    accrualLiquidityAdapter = toAccrualAdapter(liquidityAdapter, {
+      adaptiveCurveIrm,
+      morphoMarketV1AdapterFactory,
+    });
   }
 
   const accrualAdapters = response.adapters.map((adapter) =>
-    toAccrualAdapter(adapter, adaptiveCurveIrm),
+    toAccrualAdapter(adapter, { adaptiveCurveIrm, morphoMarketV1AdapterFactory }),
   );
 
   const forceDeallocatePenalties = Object.fromEntries(

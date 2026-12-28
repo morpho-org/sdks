@@ -243,7 +243,7 @@ validator on their snapshot before building.
 
 ## Approvals and vault exits
 
-The following accepted behaviors are recorded in [ADR-2026-10-21-unlimited-sdk-approvals](./docs/adrs/ADR-2026-10-21-unlimited-sdk-approvals.md):
+The following accepted behaviors are recorded in [ADR-2026-10-21-unlimited-sdk-approvals](./docs/adrs/ADR-2026-10-21-unlimited-sdk-approvals.md) and [ADR-2026-12-18-unlimited-approvals-by-default](./docs/adrs/ADR-2026-12-18-unlimited-approvals-by-default.md), which makes unlimited approvals the default for every spender shipped in the address registry:
 
 - Classic ERC-20 approvals and vault-share approvals or permits to registered spenders are unlimited and remain in place for reuse. Per-token uint96 caps and USDT zero-reset behavior remain; ERC-2612 token permits and Permit2 SignatureTransfer remain exact.
 - Asset-mode Vault V1/V2 withdrawals, the asset-mode `migrateToV2` source leg, and in-kind redemption have no on-chain share-burn bound. A share-price drop before inclusion can burn more shares than quoted. The SDK-derived minimum share allowance only decides whether a new approval or permit is requested; it does not cap the on-chain share burn.

@@ -1,5 +1,5 @@
 export * from './VaultV2.js';
-export * from './VaultV2Adapter.js';
+export { fetchAccrualVaultV2Adapter, fetchVaultV2Adapter } from './VaultV2Adapter.js';
 export * from './VaultV2BlueMarketPublicAllocatorConfig.js';
 export * from './VaultV2BluePublicAllocatorConfig.js';
 export {

@@ -75,3 +75,4 @@ SDK-generated classic token approvals and vault-share approvals and permits auth
 - [`ADR-2026-09-18-evm-simulation-calldata-verification`](./ADR-2026-09-18-evm-simulation-calldata-verification.md):
   its VaultBundlesV1 exit share-allowance rule is superseded by this record.
 - Covered-bundles list superseded by [`ADR-2026-11-25-zero-ex-leverage-sdk-actions`](./ADR-2026-11-25-zero-ex-leverage-sdk-actions.md), which adds ZeroExLeverageBundlesV1 addresses shipped in the registry.
+- Covered-spender list superseded by [`ADR-2026-12-18-unlimited-approvals-by-default`](./ADR-2026-12-18-unlimited-approvals-by-default.md).

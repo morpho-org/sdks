@@ -217,3 +217,31 @@ func TestMidnightRollingRegistry(t *testing.T) {
 		requireError[*CalldataTargetError](t, err, "to", &setCalls[len(setCalls)-1].ID)
 	})
 }
+
+// midnightRollingSdk.test.ts: "verifyActionResponse returns the ordered calls of a signed roll and its deadline".
+func TestActionResponseManualRoll(t *testing.T) {
+	intent, calls := rollingCase(t, "midnightRollingSdk.test.ts:224/1")
+	expiresAt := responseNow + 600
+	data := map[string]any{
+		"action": intent.Action, "action_id": "act_roll", "account": intent.Account, "chain_id": intent.ChainID,
+		"status": "prepared", "simulation": map[string]any{"status": "success"}, "expires_at": expiresAt, "calls": calls,
+	}
+	path := "/v0/actions/midnight/markets/" + strconv.FormatUint(intent.ChainID, 10) + ":" + intent.Market + "/roll-to-blue"
+	result, err := VerifyActionResponse(newResponseSigner(t).sign(t, intent, path, data))
+	if err != nil || result.Decision != "approved" || len(result.Calls) != len(calls) {
+		t.Fatalf("decision %q, %d calls: %v", result.Decision, len(result.Calls), err)
+	}
+	names := []string{}
+	for i, call := range result.Calls {
+		if call.Call.ID != calls[i].ID {
+			t.Fatalf("call %d is %q, want %q", i, call.Call.ID, calls[i].ID)
+		}
+		names = append(names, call.FunctionName)
+	}
+	if !reflect.DeepEqual(names, []string{"setIsAuthorized", "setAuthorization", "setConfig", "roll"}) {
+		t.Fatalf("unexpected decoded calls: %v", names)
+	}
+	if got := result.Data["expires_at"]; got != json.Number(strconv.Itoa(expiresAt)) {
+		t.Fatalf("expires_at %v, want %d", got, expiresAt)
+	}
+}

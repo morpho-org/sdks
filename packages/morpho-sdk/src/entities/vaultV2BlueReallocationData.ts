@@ -291,7 +291,7 @@ const cloneAdapter = (
 
   if (adapter instanceof AccrualVaultV2MorphoMarketV1Adapter) {
     return new AccrualVaultV2MorphoMarketV1Adapter(
-      { ...base, marketParamsList: [...adapter.marketParamsList] },
+      { ...base, marketParamsList: [...adapter.marketParamsList], factory: adapter.factory },
       adapter.positions.map((position) => clonePosition(position, markets)),
     );
   }

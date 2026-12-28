@@ -89,10 +89,25 @@ export class UnsupportedPreLiquidationParamsError extends Error {
   }
 }
 
-/** Error thrown when a Vault V2 adapter address is not supported by the SDK. */
+/**
+ * Error thrown when a Vault V2 adapter address is not supported by the SDK: no factory this SDK
+ * version registers for the chain created it, or a recognized adapter is configured or used in a
+ * way the SDK cannot handle. The Vault V2 fetchers in `@morpho-org/blue-sdk-viem` add to the
+ * message how to fix the read.
+ */
 export class UnsupportedVaultV2AdapterError extends Error {
-  constructor(public readonly address: Address) {
-    super(`vault v2 adapter "${address}" is not supported`);
+  /**
+   * @param address - Adapter address.
+   * @param factory - The address the adapter's own `factory()` returns, when it could be read;
+   *   `undefined` otherwise. Unverified: nothing confirms the adapter was deployed by it.
+   */
+  constructor(
+    public readonly address: Address,
+    public readonly factory?: Address,
+  ) {
+    super(
+      `Vault V2 adapter "${address}"${factory == null ? '' : ` reporting factory "${factory}"`} is not supported by this SDK version.`,
+    );
   }
 }
 
@@ -251,10 +266,29 @@ export namespace VaultV2Errors {
     }
   }
 
-  /** Error thrown when a Vault V2 liquidity adapter is not supported by the SDK. */
+  /**
+   * Error thrown when `AccrualVaultV2.maxDeposit` has no hydrated liquidity adapter or no
+   * liquidity-cap allocations for it. The Vault V2 fetchers load those allocations only for
+   * `MorphoVaultV1Adapter`, `MorphoMarketV1AdapterV2` and Midnight adapter liquidity adapters; a
+   * first-generation `MorphoMarketV1Adapter` liquidity adapter is not supported.
+   */
   export class UnsupportedLiquidityAdapter extends Error {
-    constructor(public readonly address: Address) {
-      super(`unsupported liquidity adapter "${address}"`);
+    /**
+     * @param address - Liquidity adapter address.
+     * @param factory - Factory that created the adapter, when known: the Vault V2 fetchers in
+     *   `@morpho-org/blue-sdk-viem` set it for a first-generation `MorphoMarketV1Adapter`, after
+     *   checking it against the chain's registered `morphoMarketV1AdapterFactory`. `undefined`
+     *   otherwise.
+     */
+    constructor(
+      public readonly address: Address,
+      public readonly factory?: Address,
+    ) {
+      super(
+        factory == null
+          ? `unsupported liquidity adapter "${address}"`
+          : `unsupported liquidity adapter "${address}" created by factory "${factory}". The SDK doesn't load liquidity caps for adapters from this factory, so it can't compute maxDeposit.`,
+      );
     }
   }
 

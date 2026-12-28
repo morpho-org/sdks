@@ -80,7 +80,8 @@ function isObject(value: unknown): value is Record<string, unknown> {
 
 /**
  * Reads the deprecation notice from a parsed Actions API response body. The notice is covered
- * by the proof's response hash, so read it from a body that `verifyCalldata` authenticated.
+ * by the proof's response hash, so read it only from an authenticated body. `verifyActionResponse`
+ * already returns it as `deprecation`; this helper serves the deprecated `verifyCalldata` path.
  * Use it to warn: it never blocks verification, and the API itself answers `410` after the
  * sunset.
  *

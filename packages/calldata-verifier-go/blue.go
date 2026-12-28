@@ -26,6 +26,11 @@ type BlueCalldataIntent struct {
 	ExpiresAt         *uint64      `json:"expires_at,omitempty"`
 	SignatureMode     string       `json:"signature_mode,omitempty"`
 
+	// MarketParams are the trusted parameters of Market; their id must equal
+	// Market. Required to check the token of a permit a signature_required
+	// response asks for; without them that response is refused.
+	MarketParams *BlueMarketParams `json:"market_params,omitempty"`
+
 	// MaxReallocationPenaltyBPS caps each allocator leg for borrow, withdraw,
 	// and refinance at 0–200 basis points. Nil means zero.
 	MaxReallocationPenaltyBPS *int `json:"max_reallocation_penalty_bps,omitempty"`

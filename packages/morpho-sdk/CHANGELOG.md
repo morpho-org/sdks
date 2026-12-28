@@ -1,5 +1,27 @@
 # @morpho-org/morpho-sdk
 
+## 10.16.1
+
+### Patch Changes
+
+- Register Circle's USDC on Cronos, XDC, Sonic, X Layer, Pharos, Morph and Arc, and its EURC on Cronos, Arc and Ink. Direct calls to `getPermitTypedData` and `encodeErc20Permit` now use permit version `"2"` for these tokens, which reject the `"1"` they got before.
+
+  Correct Plume's USDC to `0x222365EF19F7947e5484218551B56bb3965Aa7aF`, the token Circle lists. The registry held `0xc98E8c6cB80AC48E4bbD3B56f5895DD64dA7d10a`, the implementation contract behind it, which has no supply, symbol or decimals.
+
+  Upgrade note: if you already pass a different `usdc` or `eurc` to `registerCustomAddresses` on one of these chains, such as the bridged USDC.e on X Layer, the call now throws `RegistryValueAlreadyRegisteredError` and rejects all its entries. Remove those entries before upgrading.
+
+- `VaultV2Errors.UnsupportedLiquidityAdapter` takes an optional second `factory` argument, exposed as the readonly `factory` field. When it is set, the message names that factory and says the SDK can't compute `maxDeposit` for adapters from it. `VaultV2MorphoMarketV1Adapter` and `AccrualVaultV2MorphoMarketV1Adapter` gain an optional readonly `factory` field, kept by `accrueInterest`. `AccrualVaultV2.maxDeposit` passes the liquidity adapter's `factory` to the error when the vault's liquidity adapter is a first-generation `MorphoMarketV1Adapter`, which the SDK does not support as a liquidity adapter.
+
+  The `@morpho-org/blue-sdk-viem` fetchers that hydrate a first-generation `MorphoMarketV1Adapter` (`fetchVaultV2MorphoMarketV1Adapter`, `fetchVaultV2Adapter`, `fetchAccrualVaultV2Adapter` and `fetchAccrualVaultV2`) set its `factory` to the chain's registered `morphoMarketV1AdapterFactory`, which they already check created the adapter. No extra call is made.
+
+  `@morpho-org/morpho-sdk` keeps the adapter's `factory` when it clones Vault V2 adapters for BluePublicAllocator reallocation data.
+
+- With signatures enabled, request an ERC-2612 permit instead of an approval for tokens whose EIP-712 domain version is not the one the address registry implies, such as USDC on X Layer and Arc, cbBTC and cbETH. For a token without an EIP-5267 domain, requirement helpers and TransactionPlan preparers now read its `version()` in parallel with `DOMAIN_SEPARATOR` and sign whichever of that version, `"1"` and `"2"` matches the separator. A client with `batch.multicall` sends both reads in one `eth_call` on chains where viem knows Multicall3; otherwise the lookup makes one more call. `encodeErc20Permit` and `getPermitTypedData`, which do not read `DOMAIN_SEPARATOR`, still take the version from the registry.
+- Updated dependencies
+  - @morpho-org/morpho-ts@4.11.0
+  - @morpho-org/blue-sdk@8.9.0
+  - @morpho-org/blue-sdk-viem@7.10.1
+
 ## 10.16.0
 
 ### Minor Changes

@@ -1,5 +1,14 @@
 # @morpho-org/morpho-test
 
+## 4.5.2
+
+### Patch Changes
+
+- `E2E_FORK_BLOCKS` pins Cronos at block 114,000,000. Its registered USDC was deployed after the contracts the registry scenarios require, so forking at their deployment blocks found no USDC.
+- Updated dependencies
+  - @morpho-org/morpho-ts@4.11.0
+  - @morpho-org/blue-sdk@8.9.0
+
 ## 4.5.1
 
 ### Patch Changes

@@ -23,10 +23,77 @@ describe('waitForNpmVersion', () => {
     expect(requests).toEqual([
       {
         url: 'https://registry.npmjs.org/@morpho-org%2Fblue-sdk',
-        headers: { accept: 'application/vnd.npm.install-v1+json' },
+        headers: { accept: 'application/vnd.npm.install-v1+json', 'cache-control': 'no-cache' },
       },
     ]);
     expect(sleeps).toEqual([]);
+  });
+
+  test('waits for the exact channel tag even when both versions are visible', async () => {
+    const earlier = '8.0.1';
+    let reads = 0;
+    await waitForNpmVersion({
+      name,
+      version,
+      channel: { tag: 'latest', exact: true },
+      fetchFn: async () =>
+        Response.json({
+          versions: { [earlier]: {}, [version]: {} },
+          'dist-tags': { latest: ++reads === 1 ? earlier : version },
+        }),
+      sleep: async () => {},
+    });
+    expect(reads).toBe(2);
+  });
+
+  test('accepts an explicit latest hold independently of the visible release version', async () => {
+    const pin = '8.0.1';
+    await expect(
+      waitForNpmVersion({
+        name,
+        version,
+        channel: { tag: 'latest', pin },
+        fetchFn: async () =>
+          Response.json({
+            versions: { [pin]: {}, [version]: {} },
+            'dist-tags': { latest: pin },
+          }),
+        sleep: async () => {
+          throw new Error('unexpected wait');
+        },
+      }),
+    ).resolves.toBeUndefined();
+  });
+
+  test('rejects a latest write behind a newer visible stable release', async () => {
+    await expect(
+      waitForNpmVersion({
+        name,
+        version,
+        channel: { tag: 'latest', exact: true },
+        fetchFn: async () =>
+          Response.json({
+            versions: { [version]: {}, '8.0.3': {} },
+            'dist-tags': { latest: version },
+          }),
+      }),
+    ).rejects.toThrow(`latest cannot be ${version}`);
+  });
+
+  test('does not confirm an existing next version without a visible next tag', async () => {
+    let time = 0;
+    await expect(
+      waitForNpmVersion({
+        name,
+        version: '8.1.0-beta.1',
+        channel: { tag: 'next' },
+        fetchFn: async () => Response.json({ versions: { '8.1.0-beta.1': {} } }),
+        now: () => time,
+        sleep: async () => {
+          time += 600_000;
+        },
+      }),
+    ).rejects.toThrow('next points to nothing');
   });
 
   test('polls until the version is visible', async () => {
