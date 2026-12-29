@@ -756,8 +756,9 @@ describe('planBundlesRetentionReads', () => {
         (read) => read.kind === 'erc20.balance' && read.account,
       );
     expect(accounts(MIDNIGHT_ADAPTER_CHAIN_ID)).toContain(MIDNIGHT_ADAPTER_BUNDLES);
-    expect(getChainAddresses(1).bundles?.midnightAdapterBundlesV1).toBe(undefined);
-    expect(accounts(1)).not.toContain(MIDNIGHT_ADAPTER_BUNDLES);
+    expect(accounts(1)).toContain(getChainAddresses(1).bundles?.midnightAdapterBundlesV1);
+    expect(getChainAddresses(999).bundles?.midnightAdapterBundlesV1).toBeUndefined();
+    expect(accounts(999)).not.toContain(MIDNIGHT_ADAPTER_BUNDLES);
   });
 
   test('behavior: plans nothing without tokens, for native ETH, or without restricted intermediaries', () => {

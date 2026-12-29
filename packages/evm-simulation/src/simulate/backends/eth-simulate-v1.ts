@@ -6,6 +6,7 @@ import {
   HttpRequestError,
   InsufficientFundsError,
   isHex,
+  MethodNotFoundRpcError,
   numberToHex,
   type PublicRpcSchema,
   UnknownRpcError,
@@ -17,6 +18,7 @@ import type { SimulationExecution } from './parse-response.js';
 
 import {
   InvalidSimulationResponseError,
+  RpcCapabilityError,
   RpcTransportError,
   SimulationPackageError,
   SimulationRevertedError,
@@ -49,6 +51,22 @@ const isNodeRevert = (error: unknown): boolean =>
  * (execution-apis; returned by geth and Anvil).
  */
 const SIMULATE_INSUFFICIENT_FUNDS_CODE = -38014;
+
+/**
+ * Whether the endpoint says it can't run the SDK's `eth_simulateV1` request:
+ * JSON-RPC -32601 under any message (providers word it differently, and eRPC
+ * rewrites "not supported" answers to it), or Monad's rejection of
+ * `validation: false` before v0.17.0, which carries the generic -32000.
+ */
+const isSimulationUnsupported = (error: unknown): boolean => {
+  const matches = (cause: unknown) =>
+    cause instanceof Error &&
+    // As in isNodeRevert: a body that is not JSON-RPC is not a node verdict.
+    !(cause instanceof HttpRequestError) &&
+    (('code' in cause && cause.code === MethodNotFoundRpcError.code) ||
+      /validation\W{1,4}false\W{1,2}is not supported/i.test(cause.message));
+  return error instanceof BaseError ? error.walk(matches) !== null : matches(error);
+};
 
 /** The JSON-RPC methods this boundary calls. */
 type RpcLabel = 'eth_call' | 'eth_getBlock' | 'eth_getCode' | 'eth_simulateV1';
@@ -110,6 +128,14 @@ const toBoundaryError = (label: RpcLabel, error: unknown): SimulationPackageErro
   ) {
     return new InvalidSimulationResponseError(
       `${label} returned a body that is not a valid JSON-RPC response. Check that the RPC URL points at a JSON-RPC endpoint.`,
+      { cause: error },
+    );
+  }
+
+  // Checked after reverts, so a node that reports both keeps its revert.
+  if (label === 'eth_simulateV1' && isSimulationUnsupported(error)) {
+    return new RpcCapabilityError(
+      'The RPC endpoint cannot run this eth_simulateV1 request. Use an endpoint that supports eth_simulateV1 with validation: false.',
       { cause: error },
     );
   }
@@ -247,6 +273,8 @@ export const rpc = async <T>(label: RpcLabel, call: () => Promise<T>): Promise<T
  * @throws {RpcTransportError} For transport failures, timeouts, HTTP error
  *   statuses and JSON-RPC errors that are not a node-level revert, including
  *   a node's rejection of the request's chain ID or block hash selector.
+ * @throws {RpcCapabilityError} When the endpoint lacks `eth_simulateV1`
+ *   (JSON-RPC -32601) or rejects `validation: false`.
  * @throws {InvalidSimulationResponseError} For a response that cannot be
  *   trusted (a 2xx body that is not JSON or not a JSON-RPC object (e.g. a bare `null`), bad shape, call-count mismatch, block other than the state block
  *   or its successor, a block timestamp earlier than the state block's, or a

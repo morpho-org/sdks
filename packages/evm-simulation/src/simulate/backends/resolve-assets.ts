@@ -39,7 +39,7 @@ import { operationMeasurementPlan } from '../measurement-plan.js';
 /** Caller-selected operation with only the quoted wallet assets resolved. @internal */
 export interface ResolvedSlippageOperation {
   readonly limit: ParsedOperationLimit;
-  /** Pinned parent vault of an unaudited MidnightAdapterBundlesV1 order's adapter: it receives a sell's proceeds and pays a buy. */
+  /** Pinned parent vault of a MidnightAdapterBundlesV1 order's adapter: it receives a sell's proceeds and pays a buy. */
   readonly parentVault?: Address;
   readonly assetsPaid?: Address;
   readonly assetsReceived?: Address;
@@ -180,7 +180,7 @@ function midnightMarketMismatch(
  * created by the bundle need that struct; a first supply may instead use
  * explicit `assetPaid`. `midnightRedeem`, Midnight repay/withdraw, and sells
  * use a matching supplied struct when available because their credit reads
- * need it. For the unaudited MidnightAdapterBundlesV1 sell and buy, the pinned
+ * need it. For the MidnightAdapterBundlesV1 sell and buy, the pinned
  * adapter's parent vault must report the market loan token as its asset.
  * @param params - Caller operations, Morpho Blue and Midnight addresses, client, and pinned state block.
  * @returns Operations with quote tokens and any required subject approval token resolved,
@@ -402,7 +402,7 @@ async function resolveOperation({
   };
 }
 
-/** Read immutable ownership and asset metadata for the unaudited MidnightAdapterBundlesV1. */
+/** Read immutable ownership and asset metadata for the MidnightAdapterBundlesV1. */
 async function readAdapterAddress(
   { client, blockHash, signal, tokens }: ResolutionContext,
   {

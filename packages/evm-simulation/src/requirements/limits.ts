@@ -1,13 +1,11 @@
 import type {
+  MidnightAdapterBuyAction,
+  MidnightAdapterSellAction,
   VaultV2MidnightTransaction,
   MidnightBlueFallbackRollingRollAction,
   TransactionAction,
   TransactionPlanIntent,
 } from '@morpho-org/morpho-sdk';
-import type {
-  MidnightAdapterBuyAction,
-  MidnightAdapterSellAction,
-} from '@morpho-org/morpho-sdk/unaudited';
 
 import { type MarketId, MarketUtils, MathLib } from '@morpho-org/blue-sdk';
 import { MarketUtils as MidnightMarketUtils } from '@morpho-org/morpho-sdk/midnight/utils';
@@ -46,8 +44,6 @@ import {
 } from '../simulate/request/parse-request.js';
 import { toTransactionPlanIntentLimits } from '../transaction-plan/intent-limits.js';
 import { deriveControlEffect } from './effects.js';
-
-type LimitAction = TransactionAction | MidnightAdapterSellAction | MidnightAdapterBuyAction;
 
 type QuoteField = ScalarQuoteField;
 
@@ -254,7 +250,7 @@ const deriveBlueRepayQuote = (
 };
 
 const deriveMidnightBuyQuote = (
-  action: Extract<LimitAction, { type: 'midnightTakeLend' | 'midnightAdapterBuy' }>,
+  action: Extract<TransactionAction, { type: 'midnightTakeLend' }>,
 ): DerivedLimit => {
   const { target } = action.args;
   const cap = target.type === 'assets' ? target.assets : target.maxBuyerAssets;
@@ -270,26 +266,87 @@ const deriveMidnightBuyQuote = (
 
 const deriveMidnightSellQuote = (
   action: Extract<
-    LimitAction,
+    TransactionAction,
     {
-      type: 'midnightTakeBorrow' | 'midnightTakeWithdraw' | 'midnightAdapterSell';
+      type: 'midnightTakeBorrow' | 'midnightTakeWithdraw';
     }
   >,
 ): DerivedLimit => {
   const { target } = action.args;
   const positionAmount = target.type === 'assets' ? target.maxUnits : target.units;
-  const allAdapterCredit = action.type === 'midnightAdapterSell' && positionAmount === maxUint256;
   const assetsReceived = target.type === 'assets' ? target.assets : target.minSellerAssets;
   return {
     type: action.type,
-    requiredExpected: allAdapterCredit ? ['creditRedeemed'] : [],
+    requiredExpected: [],
     quote: {
       // Both target bounds already express receiver proceeds after fees.
       assetsReceived,
       ...(action.type === 'midnightTakeBorrow'
         ? { unitsSold: positionAmount }
-        : { creditRedeemed: allAdapterCredit ? undefined : positionAmount }),
+        : { creditRedeemed: positionAmount }),
     },
+  };
+};
+
+/**
+ * Bounds of an adapter buy that hold for every fill the bundle accepts: at most the target at the price cap, and at
+ * least the target minus its accepted shortfall. Rounds the way the bundle's own check does.
+ */
+const deriveMidnightAdapterBuyQuote = (action: MidnightAdapterBuyAction): DerivedLimit => {
+  const { target } = action.args;
+  const { maxBuyerPrice: price } = target;
+  return {
+    type: action.type,
+    requiredExpected: [],
+    quote:
+      target.type === 'assets'
+        ? {
+            assetsPaid: target.assets,
+            unitsBought: MathLib.mulDivUp(
+              target.assets - target.maxUnfilledAssets,
+              MathLib.WAD,
+              price,
+            ),
+          }
+        : {
+            assetsPaid: MathLib.mulDivDown(price, target.units, MathLib.WAD),
+            unitsBought: target.units - target.maxUnfilledUnits,
+          },
+  };
+};
+
+/**
+ * Bounds of an adapter sell that hold for every fill the bundle accepts: at least the target minus its accepted
+ * shortfall at the price floor, and at most the target. The action cannot size a sell of all the credit, so
+ * `expected` must carry both sides.
+ */
+const deriveMidnightAdapterSellQuote = (action: MidnightAdapterSellAction): DerivedLimit => {
+  const { target } = action.args;
+  const { minSellerPrice: price } = target;
+  if (target.type === 'units' && target.units === maxUint256) {
+    return {
+      type: action.type,
+      requiredExpected: ['creditRedeemed', 'assetsReceived'],
+      quote: {},
+    };
+  }
+  return {
+    type: action.type,
+    requiredExpected: [],
+    quote:
+      target.type === 'assets'
+        ? {
+            assetsReceived: target.assets - target.maxUnfilledAssets,
+            creditRedeemed: MathLib.mulDivDown(target.assets, MathLib.WAD, price),
+          }
+        : {
+            assetsReceived: MathLib.mulDivUp(
+              price,
+              target.units - target.maxUnfilledUnits,
+              MathLib.WAD,
+            ),
+            creditRedeemed: target.units,
+          },
   };
 };
 
@@ -403,7 +460,7 @@ const deriveMidnightRepayQuote = (
  * Kept apart from `toSimulationLimits` despite one call site: it is the
  * per-action derivation table, and its early returns would not survive inlining.
  */
-const deriveQuote = (action: LimitAction): DerivedLimit | undefined => {
+const deriveQuote = (action: TransactionAction): DerivedLimit | undefined => {
   const nativeAssetPaid =
     'nativeAmount' in action.args && isPositive(action.args.nativeAmount) ? ethAddress : undefined;
   switch (action.type) {
@@ -518,12 +575,14 @@ const deriveQuote = (action: LimitAction): DerivedLimit | undefined => {
         },
       };
     case 'midnightTakeLend':
-    case 'midnightAdapterBuy':
       return deriveMidnightBuyQuote(action);
     case 'midnightTakeBorrow':
     case 'midnightTakeWithdraw':
-    case 'midnightAdapterSell':
       return deriveMidnightSellQuote(action);
+    case 'midnightAdapterBuy':
+      return deriveMidnightAdapterBuyQuote(action);
+    case 'midnightAdapterSell':
+      return deriveMidnightAdapterSellQuote(action);
     case 'midnightSupplyCollateralTakeBorrow':
       return deriveMidnightSupplyAndBorrowQuote(action);
     case 'midnightRepayWithdrawCollateral':
@@ -724,12 +783,9 @@ export function toSimulationLimits(params: {
  * have no `account` field; any supplied `account` is rejected. A non-owner `options.onBehalf`
  * throws {@link LimitAccountMismatchError}. An external receiver must match the encoded receiver.
  *
- * **Unaudited:** `midnightAdapterSell` uses MidnightAdapterBundlesV1, which has not been audited.
- * It measures credit on the adapter and proceeds on its parent vault. Omit `receiver` and `onBehalf`.
- * For an all-credit sale (`units: maxUint256`), pass the concrete credit cap via `expected.creditRedeemed`.
- * Its `expected` takes only `creditRedeemed` and `assetsReceived`, the sides `simulate()` accepts for
- * this operation; any other defined field throws `SimulationValidationError`.
- *
+ * `midnightAdapterSell` and `midnightAdapterBuy` derive the worst fill the bundle accepts from the target, its accepted
+ * shortfall and its average price limit. A sell of all the credit (`units: maxUint256`) derives neither side:
+ * `expected` must carry `creditRedeemed` and `assetsReceived`.
  * `midnightTakeLend` derives the loan-token spend cap and net-position minimum from its buy target:
  * assets targets quote `target.assets` and `target.minUnits`; units targets quote
  * `target.maxBuyerAssets` and `target.units`. The referral fee is included in the assets bound.
@@ -1137,7 +1193,7 @@ export function toSimulationLimits(
   },
 ): LimitsResult;
 export function toSimulationLimits(
-  action: LimitAction,
+  action: TransactionAction,
   options: Omit<LimitOptions, 'expected'> & {
     /** Narrow `action.type` first to pass an `expected` override. */
     readonly expected?: undefined;
@@ -1145,7 +1201,7 @@ export function toSimulationLimits(
 ): LimitsResult;
 export function toSimulationLimits(action: TransactionAction, options: LimitOptions): LimitsResult;
 export function toSimulationLimits(
-  input: LimitAction | { readonly intent: TransactionPlanIntent },
+  input: TransactionAction | { readonly intent: TransactionPlanIntent },
   limitOptions?: LimitOptions,
 ): LimitsResult | SimulationInputLimits {
   if (limitOptions === undefined && 'intent' in input) {
@@ -1155,7 +1211,7 @@ export function toSimulationLimits(
       ...(effects !== undefined && { effects: [...effects] }),
     });
   }
-  const action = input as LimitAction;
+  const action = input as TransactionAction;
   const options = limitOptions as LimitOptions;
   switch (action.type) {
     case 'vaultV2MidnightRedeem':
@@ -1321,7 +1377,7 @@ const assertAdapterOrderOptions = (
   }
 };
 type DerivedAction = {
-  readonly action: LimitAction;
+  readonly action: TransactionAction;
   readonly derived: DerivedLimit;
 };
 type MutableQuote = { -readonly [K in keyof SlippageQuote]?: SlippageQuote[K] };
@@ -1335,7 +1391,10 @@ type CollateralWithdrawalAction = Extract<
   }
 >;
 
-const expandLimitActions = (action: LimitAction, owner: Address): readonly LimitAction[] => {
+const expandLimitActions = (
+  action: TransactionAction,
+  owner: Address,
+): readonly TransactionAction[] => {
   return action.type === 'midnightCancelAndMake' &&
     (action.args.collateralSupplies?.length ?? 0) > 0 &&
     action.args.blueSupply === undefined
@@ -1473,7 +1532,7 @@ export function toMidnightRollSimulationLimits(
 }
 
 const resolveLimitAccount = (
-  action: LimitAction,
+  action: TransactionAction,
   { options, owner }: { readonly options: LimitOptions; readonly owner: Address },
 ): Address => {
   // Direct callback withdrawals and Midnight calls can act for another account;
@@ -1536,7 +1595,7 @@ const resolveLimitAccount = (
 };
 
 const assertEncodedReceiver = (
-  action: LimitAction,
+  action: TransactionAction,
   {
     receiver,
     collateralAction,
@@ -1603,13 +1662,13 @@ const assertEncodedReceiver = (
 };
 
 const mergeExpectedQuote = (
-  action: LimitAction,
+  action: TransactionAction,
   {
     limitAction,
     expected,
     derived,
   }: {
-    readonly limitAction: LimitAction;
+    readonly limitAction: TransactionAction;
     readonly expected: ExpectedQuote;
     readonly derived: DerivedLimit;
   },
@@ -1694,7 +1753,7 @@ const mergeExpectedQuote = (
 };
 
 const assertRequiredQuote = (
-  limitAction: LimitAction,
+  limitAction: TransactionAction,
   { derived, quote }: { readonly derived: DerivedLimit; readonly quote: MutableQuote },
 ): void => {
   for (const fields of requiredQuoteGroups(derived.type)) {
@@ -1727,7 +1786,7 @@ const assertRequiredQuote = (
 };
 
 const midnightAdapterSubject = (
-  limitAction: Extract<LimitAction, { type: 'midnightAdapterSell' | 'midnightAdapterBuy' }>,
+  limitAction: Extract<TransactionAction, { type: 'midnightAdapterSell' | 'midnightAdapterBuy' }>,
 ) => {
   const { adapter, vault, market: marketId } = limitAction.args;
   if (limitAction.type === 'midnightAdapterSell') {
@@ -1751,12 +1810,12 @@ const midnightAdapterSubject = (
 };
 
 const limitSubject = (
-  action: LimitAction,
+  action: TransactionAction,
   {
     limitAction,
     derived,
   }: {
-    readonly limitAction: LimitAction;
+    readonly limitAction: TransactionAction;
     readonly derived: DerivedLimit;
   },
 ) => {
@@ -1886,7 +1945,7 @@ const assembleOperationLimit = (
     account,
     hasCollateralWithdrawals,
   }: {
-    readonly limitAction: LimitAction;
+    readonly limitAction: TransactionAction;
     readonly derived: DerivedLimit;
     readonly quote: MutableQuote;
     readonly options: LimitOptions;

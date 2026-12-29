@@ -457,12 +457,15 @@ const rejectInvalidStandaloneSupply = async (
     LimitAccountMismatchError,
   );
   const config = forkSimulationClient(client, client.chain);
+  // Pin the fork head: Monad otherwise defaults to "finalized", before the fixture setup.
+  const blockNumber = await client.getBlockNumber({ cacheTime: 0 });
   const options = { owner, market, slippageTolerance: 0n };
   const [approval, ...remaining] = transactions;
   expect(approval?.to).not.toBe(tx.to);
   expect(approval?.data?.slice(0, 10)).toBe(toFunctionSelector('approve(address,uint256)'));
   await expect(
     simulateOrThrow(config, {
+      blockNumber,
       transactions: [
         {
           ...approval!,
@@ -479,6 +482,7 @@ const rejectInvalidStandaloneSupply = async (
   ).rejects.toBeInstanceOf(SimulationRevertedError);
   await expect(
     simulateOrThrow(config, {
+      blockNumber,
       transactions,
       limits: toSimulationLimits(tx.action, {
         ...options,
@@ -985,7 +989,8 @@ for (const family of ['collateral', 'takes'] as const) {
                 const config = {
                   start: now - 60n,
                   end: now + 3_600n,
-                  incentiveAtStart: 0n,
+                  // At least one minor unit from the start, even for a loan token with 2 decimals.
+                  incentiveAtStart: parseUnits('1', 18) / r.units,
                   incentiveAtEnd: parseUnits('0.01', 18),
                   minRollableAssets: maxUint256,
                 };

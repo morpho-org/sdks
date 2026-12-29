@@ -23,7 +23,7 @@ type Deployment struct {
 	Midnight                string `json:"midnight"`
 	MidnightBundlesV2       string `json:"midnightBundlesV2"`
 	ZeroExLeverageBundlesV1 string `json:"zeroExLeverageBundlesV1"`
-	// MidnightAdapterBundlesV1 is the trusted, unaudited Vault V2 order bundle.
+	// MidnightAdapterBundlesV1 is the trusted Vault V2 order bundle.
 	MidnightAdapterBundlesV1      string `json:"midnightAdapterBundlesV1"`
 	MidnightMempool               string `json:"midnightMempool"`
 	MidnightAdapterRateRatifierV1 string `json:"midnightAdapterRateRatifierV1"`

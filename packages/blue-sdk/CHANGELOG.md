@@ -1,5 +1,13 @@
 # @morpho-org/blue-sdk
 
+## 8.9.1
+
+### Patch Changes
+
+- `AccrualVault.maxDeposit` now returns exactly what a MetaMorpho 1.0 or 1.1 vault accepts at the timestamp the vault is accrued to. It rounded the assets already supplied to each market down where the contract rounds them up, so the limit could be up to one base unit too high per market in the supply queue, and depositing it reverted with `AllCapsReached`. Vault V2 limits that go through a MetaMorpho vault are corrected too. Call `accrueInterest` on a freshly fetched vault first: the contract counts pending interest against the caps. Interest earned after that timestamp and before the deposit lands still uses up room.
+- Updated dependencies
+  - @morpho-org/morpho-ts@4.12.0
+
 ## 8.9.0
 
 ### Minor Changes

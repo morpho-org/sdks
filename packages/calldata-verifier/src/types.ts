@@ -26,6 +26,11 @@ interface CommonIntent {
   readonly chain_id: number;
   readonly account: Address;
   readonly max_fee_bps: number;
+  /**
+   * 4-byte origin tag the request asked for. When set, the action's own transaction must carry it after its
+   * arguments, behind the 4-byte timestamp the API writes first. Not checked for
+   * `midnight.*` and Midnight adapter market orders; the tag does not change what a call does.
+   */
   readonly calldata_origin?: Hex;
 }
 
@@ -36,6 +41,10 @@ interface VaultIntent extends CommonIntent {
 }
 
 interface PreparedIntent extends CommonIntent {
+  /**
+   * Expiry the request asked for, in Unix seconds. When set, a signature deadline and the deadline a vault or Blue
+   * bundle call encodes must not be later. A force withdrawal of `all` encodes no deadline, so none is compared.
+   */
   readonly expires_at?: number;
   readonly signature_mode?: 'none' | 'auto';
 }
@@ -48,9 +57,14 @@ type Deposit<A> = PreparedVaultIntent & {
   readonly funding: Funding;
   readonly referral_fee?: ReferralFee;
   /**
+   * Highest share price the deposit may accept, as a nonzero RAY-scaled decimal string below uint256-max, derived
+   * from trusted vault data and never from the response. The encoded ceiling must not exceed it.
+   */
+  readonly max_share_price?: string;
+  /**
    * The verifier rejects zero and uint256-max deposit share-price ceilings but
-   * does not check this tolerance. To enforce it, require decoded `args[2]` to
-   * be at most a RAY-scaled ceiling derived from pinned vault data using the
+   * does not check this tolerance. To enforce it, set `max_share_price` to
+   * a RAY-scaled ceiling derived from pinned vault data using the
    * SDK's fee-net assets and share previews rounded down. Use a projection
    * deadline from your original request or local policy, not the API response,
    * and reject decoded `args[6]` if it is later than that deadline.
@@ -66,15 +80,31 @@ type Withdraw<A> = PreparedVaultIntent & {
     | { readonly amount: Amount<'shares'> | All; readonly slippage_bps?: never }
   );
 
+/**
+ * Onchain penalty of one vault adapter, read by the caller at a pinned block and never taken from the response.
+ * When an intent lists penalties, every adapter its calls exit must be listed at a rate of at most
+ * `max_penalty_bps`; the intent must then carry that cap.
+ */
+type ForceDeallocatePenalty = {
+  readonly adapter: Address;
+  /** WAD-scaled `forceDeallocatePenalty(adapter)` of the vault, as a decimal string. */
+  readonly penalty: string;
+};
+
 type ForceWithdraw =
   | (PreparedVaultIntent & {
       readonly action: 'vault_v2.force_withdraw';
       readonly amount: Amount<'assets'>;
       readonly referral_fee?: ReferralFee;
       /**
+       * Lowest share price the exit may accept, as a nonzero RAY-scaled decimal string below uint256-max, derived
+       * from trusted vault data and never from the response. The encoded floor must not be below it.
+       */
+      readonly min_share_price?: string;
+      /**
        * The verifier rejects a zero force-withdraw share-price floor but does not
-       * check this tolerance. To enforce it, require decoded `args[3]` to be at
-       * least the RAY-scaled `action.args.minSharePriceE27` from the public
+       * check this tolerance. To enforce it, set `min_share_price` to
+       * the RAY-scaled `action.args.minSharePriceE27.toString()` from the public
        * Morpho SDK vault's `forceWithdraw(...).buildTx()`. Set
        * `slippage_bps` explicitly in your request instead of relying on a
        * default, and pass `BigInt(slippage_bps) * 10n ** 14n` as the SDK's
@@ -86,16 +116,15 @@ type ForceWithdraw =
        */
       readonly slippage_bps?: number;
       readonly max_penalty_bps?: never;
+      readonly force_deallocate_penalties?: never;
     })
   | (VaultIntent & {
       readonly action: 'vault_v2.force_withdraw';
       /** Checks deallocation structure, account and positive amounts; simulation must bound their total using the onchain position and share price. */
       readonly amount: All;
       /**
-       * Penalty cap in basis points; not checked by the verifier. Before signing,
-       * read the vault's WAD-scaled `forceDeallocatePenalty(adapter)` at a pinned
-       * block for each verified deallocation adapter and require
-       * `penalty <= BigInt(max_penalty_bps) * 10n ** 14n`.
+       * Penalty cap in basis points; checked only against `force_deallocate_penalties`, for every adapter the
+       * calls deallocate from. The rate can still change before execution.
        * Simulation can separately bound penalty assets and market deallocations.
        * If a leg emits no matching Blue `Withdraw` event (for example, a Vault V1
        * adapter or a non-Blue leg with empty adapter data), simulation fails closed
@@ -103,10 +132,12 @@ type ForceWithdraw =
        * penalty cost across all legs, or derive your own per-leg limits.
        */
       readonly max_penalty_bps: number;
+      readonly force_deallocate_penalties?: readonly ForceDeallocatePenalty[];
       readonly expires_at?: never;
       readonly signature_mode?: never;
       readonly referral_fee?: never;
       readonly slippage_bps?: never;
+      readonly min_share_price?: never;
     });
 
 type InKindRedeem = PreparedVaultIntent & {
@@ -114,16 +145,14 @@ type InKindRedeem = PreparedVaultIntent & {
   readonly amount: Amount<'assets'>;
   readonly market: `${number}:${Hex}`;
   /**
-   * Optional Actions API penalty cap in basis points; not checked by the verifier.
+   * Optional Actions API penalty cap in basis points; checked only against `force_deallocate_penalties`, for the
+   * adapter the call exits. A cap of `0` requires zero penalty. The rate can still change before execution.
    * For in-kind redemption, evm-simulation rejects `quote.penalty`.
-   * If `max_penalty_bps !== undefined`, read the vault's WAD-scaled
-   * `forceDeallocatePenalty(adapter)` at a pinned block before signing and
-   * require `penalty <= BigInt(max_penalty_bps) * 10n ** 14n`.
-   * Skip the comparison if omitted; a cap of `0` requires zero penalty.
    * Minimum `quote.positions` or `quote.assetsReceived` bounds check proceeds, not the rate;
    * `quote.assetsReceived` measures only idle assets paid to the wallet.
    */
   readonly max_penalty_bps?: number;
+  readonly force_deallocate_penalties?: readonly ForceDeallocatePenalty[];
 };
 
 /** @internal */
@@ -186,7 +215,17 @@ export type BlueCalldataIntent = BlueMarketIntent &
           | { readonly collateral_amount?: never; readonly funding?: never }
           | (WithCollateralAmount & WithFunding)
         ))
-    | ({ readonly action: 'blue.repay' } & WithAmount<MarketAmount> &
+    | ({
+        readonly action: 'blue.repay';
+        /**
+         * Most loan token the repay may pull, referral fee included, as a nonzero decimal string below
+         * uint256-max in base units. Compute it from your own market state, never from the response:
+         * the bundle pulls its whole `maxRepayAssets` and refunds the rest. When set, a permit or an encoded
+         * `maxRepayAssets` above it throws. A permit for a repay in `shares` or `all` requires it; without it
+         * the encoded `maxRepayAssets` of those repays is not bounded.
+         */
+        readonly max_repay_assets?: string;
+      } & WithAmount<MarketAmount> &
         WithFunding &
         WithReferral &
         Partial<WithCollateralAmount>)
@@ -278,6 +317,85 @@ export type BlueLeverageCalldataIntent = BlueLeverageMarketIntent &
         readonly max_collateral_in: string;
         /** Least loan token bought: the debt plus its interest buffer. Must be positive. */
         readonly min_loan_out: string;
+      }
+  );
+
+/**
+ * A leverage request as the Actions API takes it, with the caller's `limits` on what the 0x quote decides. The call
+ * must encode the requested amounts exactly and stay within every limit. Compute the limits from your own oracle price,
+ * position and slippage tolerance, never from the response.
+ */
+type LeverageRequest = CommonIntent & {
+  readonly market: Hex;
+  /** Not checked: `limits` carries the bounds derived from it. */
+  readonly slippage_bps?: number;
+  /** Not checked. */
+  readonly tx_origin?: Address;
+  /** Integrator fee the request asked for, from 1 to 1,000 basis points of the swap input. */
+  readonly swap_fee?: { readonly bps: number; readonly recipient: Address } | null;
+};
+
+type LeverageLimits = {
+  /**
+   * Latest deadline the call may sign, in Unix seconds, as a decimal string. SDK-built calls sign one hour after the
+   * block they were prepared at, so allow that hour plus a small clock margin.
+   */
+  readonly max_deadline: string;
+  /**
+   * Highest 0x fee rate to accept, from 0 to 1,000 basis points of the token it is paid in. The rate
+   * the swap encodes must fit it, and the swap must pay the fee the signed response reports and no other. Zero accepts
+   * no 0x fee.
+   */
+  readonly max_zero_ex_fee_bps: number;
+};
+
+/** @internal */
+export type BlueLeverageRequestIntent = LeverageRequest &
+  (
+    | {
+        readonly action: 'blue.lever';
+        /** Exact collateral to buy. */
+        readonly collateral_to_buy: Amount<'assets'>;
+        readonly collateral_assets?: Amount<'assets'>;
+        readonly loan_assets?: Amount<'assets'>;
+        readonly funding?: Funding;
+        readonly limits: LeverageLimits & {
+          /** Most the bundle may borrow, reallocation penalties included, as a decimal string. */
+          readonly max_borrow_assets: string;
+        };
+      }
+    | {
+        readonly action: 'blue.delever';
+        /** Exact collateral to sell. */
+        readonly collateral_to_sell: Amount<'assets'>;
+        readonly loan_assets_to_repay?: never;
+        readonly limits: LeverageLimits & {
+          /** Least debt the swap must repay, as a nonzero decimal string. */
+          readonly min_repay_assets: string;
+          /** Highest WAD-scaled LTV the call may allow after the Delever, as a decimal string. */
+          readonly max_ltv: string;
+        };
+      }
+    | {
+        readonly action: 'blue.delever';
+        readonly collateral_to_sell?: never;
+        /** Exact debt to repay. */
+        readonly loan_assets_to_repay: Amount<'assets'>;
+        readonly limits: LeverageLimits & {
+          /** Most collateral the swap may sell, as a decimal string. */
+          readonly max_collateral_to_sell: string;
+          /** Highest WAD-scaled LTV the call may allow after the Delever, as a decimal string. */
+          readonly max_ltv: string;
+        };
+      }
+    | {
+        readonly action: 'blue.close';
+        readonly limits: LeverageLimits & {
+          /** Most collateral the swap may sell, as a decimal string. */
+          readonly max_collateral_in: string;
+          /** Least loan token the swap must buy, normally the current debt, as a nonzero decimal string. */
+          readonly min_loan_out: string;
+        };
       }
   );
 
@@ -473,8 +591,6 @@ export type MidnightOfferManagementIntent =
  * Sell of a Vault V2 MidnightAdapter's Midnight credit through MidnightAdapterBundlesV1, sent by an allocator
  * (`account`) of the adapter's parent vault (`vault`). `asset` is the market's loan token.
  *
- * **Unaudited:** the MidnightAdapterBundlesV1 contract this action calls has not been audited.
- *
  * @internal
  */
 export type MidnightAdapterSellIntent = PreparedVaultIntent & {
@@ -486,28 +602,25 @@ export type MidnightAdapterSellIntent = PreparedVaultIntent & {
 } & MidnightAdapterSellTarget;
 
 /**
- * Sell amount with the guard on the side it leaves free: `max_units` for an assets amount, `min_assets` for a units
- * or `all` amount, or `slippage` for either. `all` sells all the adapter's credit.
- *
- * **Unaudited:** the MidnightAdapterBundlesV1 contract this action calls has not been audited.
+ * Sell amount, where `all` sells all the adapter's credit, with its price guard and accepted shortfall. `min_price` is
+ * the lowest average loan assets received per unit sold, WAD-scaled.
  *
  * @internal
  */
-type MidnightAdapterSellTarget =
-  | {
-      readonly amount: Amount<'assets'>;
-      readonly guard: MidnightSlippageGuard | MidnightBoundGuard<'max_units'>;
-    }
-  | {
-      readonly amount: Amount<'units'> | All;
-      readonly guard: MidnightSlippageGuard | MidnightBoundGuard<'min_assets'>;
-    };
+type MidnightAdapterSellTarget = {
+  readonly amount: Amount<'assets' | 'units'> | All;
+  readonly guard: MidnightBoundGuard<'min_price'>;
+  /**
+   * Largest shortfall below the target the order may accept, as a decimal string in the amount's unit (units for
+   * `all`). Omit it to require a full fill.
+   */
+  readonly max_unfilled?: string;
+};
 
 /**
  * Source of the loan assets a Midnight adapter buy pays, encoded as `takerCallbackData`. `midnight_market` withdraws
  * repaid credit through the order's own adapter; the adapter variants deallocate from another adapter of the vault.
  *
- * **Unaudited:** the MidnightAdapterBundlesV1 contract this funding is encoded for has not been audited.
  */
 type MidnightAdapterBuyFunding =
   | { readonly type: 'idle' }
@@ -535,8 +648,6 @@ type MidnightAdapterBuyFunding =
  * (`account`) of the adapter's parent vault (`vault`), which pays from `funding`. `asset` is the market's loan
  * token.
  *
- * **Unaudited:** the MidnightAdapterBundlesV1 contract this action calls has not been audited.
- *
  * @internal
  */
 export type MidnightAdapterBuyIntent = PreparedVaultIntent & {
@@ -547,29 +658,27 @@ export type MidnightAdapterBuyIntent = PreparedVaultIntent & {
   readonly maker?: Address;
   readonly funding: MidnightAdapterBuyFunding;
   /**
-   * Largest market continuous fee per second the order may accept, as a decimal string. When set, the encoded
-   * `maxContinuousFee` must not exceed it; when omitted, the verifier does not bound `maxContinuousFee`.
+   * Largest market continuous fee per second the order may accept, as a decimal string chosen independently of the
+   * calldata. The encoded `maxContinuousFee` must not exceed it.
    */
-  readonly max_continuous_fee?: string;
+  readonly max_continuous_fee: string;
 } & MidnightAdapterBuyTarget;
 
 /**
- * Buy amount with the guard on the side it leaves free: `min_units` for an assets amount, `max_assets` for a units
- * amount, or `slippage` for either.
- *
- * **Unaudited:** the MidnightAdapterBundlesV1 contract this action calls has not been audited.
+ * Buy amount with its price guard and accepted shortfall. `max_price` is the highest average loan assets paid per unit
+ * bought, WAD-scaled and settlement fee included.
  *
  * @internal
  */
-type MidnightAdapterBuyTarget =
-  | {
-      readonly amount: Amount<'assets'>;
-      readonly guard: MidnightSlippageGuard | MidnightBoundGuard<'min_units'>;
-    }
-  | {
-      readonly amount: Amount<'units'>;
-      readonly guard: MidnightSlippageGuard | MidnightBoundGuard<'max_assets'>;
-    };
+type MidnightAdapterBuyTarget = {
+  readonly amount: Amount<'assets' | 'units'>;
+  readonly guard: MidnightBoundGuard<'max_price'>;
+  /**
+   * Largest shortfall below the target the order may accept, as a decimal string in the amount's unit. Omit it to
+   * require a full fill.
+   */
+  readonly max_unfilled?: string;
+};
 
 /**
  * A BlueFallbackRolling call, checked by exact match against these trusted values. Every amount is a decimal string
@@ -628,13 +737,12 @@ export type MidnightRollingIntent = RollingMarkets &
 /**
  * Original action request, with its chain, target and caller-approved fee ceiling.
  *
- * **Unaudited:** the `vault_v2.midnight_adapter_buy` and `vault_v2.midnight_adapter_sell` members target
- * MidnightAdapterBundlesV1, which has not been audited.
  */
 export type CalldataIntent =
   | VaultCalldataIntent
   | BlueCalldataIntent
   | BlueLeverageCalldataIntent
+  | BlueLeverageRequestIntent
   | MidnightMarketIntent
   | MidnightTakeIntent
   | MidnightOfferManagementIntent

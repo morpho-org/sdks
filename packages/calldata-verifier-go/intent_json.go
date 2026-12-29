@@ -75,6 +75,10 @@ func decodeIntent(data []byte, dst any, common *CommonIntent) (map[string]json.R
 	vault, hasVault := raw["vault"]
 	var address string
 	common.invalidVault = hasVault && (json.Unmarshal(vault, &address) != nil || !nonzeroAddress(address))
+	// A null or empty origin is a malformed one, not an omitted one.
+	if origin, ok := raw["calldata_origin"]; ok && (string(origin) == "null" || common.CalldataOrigin == "") {
+		common.CalldataOrigin = "0x"
+	}
 	if fee := raw["max_fee_bps"]; string(fee) == "null" || (len(fee) == 0 && common.MaxFeeBPS == 0) {
 		common.MaxFeeBPS = -1
 	}

@@ -5,6 +5,7 @@ import { toSimulationErrorResponse } from './error-response.js';
 import {
   BlacklistViolationError,
   MidnightRollMismatchError,
+  RpcCapabilityError,
   RpcTransportError,
   SimulationAssertError,
   SimulationEffectError,
@@ -133,6 +134,13 @@ describe('toSimulationErrorResponse', () => {
     expect(toSimulationErrorResponse(error)).toEqual({
       code: 'UNEXPECTED_SIMULATION_ERROR',
       message: 'Simulation failed unexpectedly.',
+    });
+  });
+
+  test('behavior: a capability failure keeps the RPC failure response', () => {
+    expect(toSimulationErrorResponse(new RpcCapabilityError('unsupported method'))).toEqual({
+      code: 'RPC_TRANSPORT_ERROR',
+      message: 'RPC request failed. Check the endpoint and try again.',
     });
   });
 

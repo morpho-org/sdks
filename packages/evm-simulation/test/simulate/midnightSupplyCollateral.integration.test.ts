@@ -228,7 +228,13 @@ describeE2e(nativeScenario, (nativeTest, { chainId }) => {
           ...authorizations,
           asTransaction(user, tx),
         ];
-        const report = await simulate(config, { transactions, limits }, { timeoutMs: 30_000 });
+        // Pin the fork head: Monad otherwise defaults to "finalized", before the fixture setup.
+        const blockNumber = await client.getBlockNumber({ cacheTime: 0 });
+        const report = await simulate(
+          config,
+          { blockNumber, transactions, limits },
+          { timeoutMs: 30_000 },
+        );
         expect(report.warnings).toEqual([]);
         const result = unwrapReport(report);
         expect(result.verification.operations).toMatchObject([
@@ -245,6 +251,7 @@ describeE2e(nativeScenario, (nativeTest, { chainId }) => {
           const maxAssetsPaid = assets - 1n;
           await expect(
             simulateOrThrow(config, {
+              blockNumber,
               transactions,
               limits: {
                 operations: [
@@ -273,6 +280,7 @@ describeE2e(nativeScenario, (nativeTest, { chainId }) => {
         }
         await expect(
           simulateOrThrow(config, {
+            blockNumber,
             transactions: [
               approve(direct ? bundles : coreAddress),
               ...authorizations,
@@ -283,12 +291,14 @@ describeE2e(nativeScenario, (nativeTest, { chainId }) => {
         ).rejects.toBeInstanceOf(SimulationRevertedError);
         await expect(
           simulateOrThrow(config, {
+            blockNumber,
             transactions: [approve(OTHER), ...transactions],
             limits,
           }),
         ).rejects.toBeInstanceOf(UnexpectedTokenApprovalError);
         await expect(
           simulateOrThrow(config, {
+            blockNumber,
             transactions,
             limits: {
               operations: [

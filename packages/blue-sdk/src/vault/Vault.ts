@@ -514,6 +514,11 @@ export class AccrualVault extends Vault implements IAccrualVault {
   /**
    * Returns the requested asset amount depositable through markets in the supply queue.
    *
+   * Rounds each market's supplied assets up, as MetaMorpho does, so the limit never exceeds what the
+   * contract accepts at the timestamp the vault is accrued to. A freshly fetched vault leaves out
+   * pending interest, which the contract counts against the caps: call `accrueInterest` first.
+   * Interest earned after that timestamp uses up more room.
+   *
    * @param assets - Maximum underlying asset amount being considered, in asset base units.
    * @returns A capacity limit containing the depositable asset amount and either the `cap` or
    *   `balance` limiting reason.
@@ -525,8 +530,11 @@ export class AccrualVault extends Vault implements IAccrualVault {
    *
    * const client = createPublicClient({ chain: mainnet, transport: http() });
    * const vaultAddress = "0x9a8bC3B04b7f3D87cfC09ba407dCED575f2d61D8";
-   * const vault = await fetchAccrualVault(vaultAddress, client);
-   * const limit = vault.maxDeposit(1_000_000n);
+   * const block = await client.getBlock();
+   * const vault = await fetchAccrualVault(vaultAddress, client, {
+   *   blockNumber: block.number,
+   * });
+   * const limit = vault.accrueInterest(block.timestamp).maxDeposit(1_000_000n);
    * // limit satisfies CapacityLimit
    * ```
    */
@@ -534,17 +542,18 @@ export class AccrualVault extends Vault implements IAccrualVault {
     // oxlint-disable-next-line eslint/no-param-reassign -- TODO refactor to avoid mutating parameter
     assets = BigInt(assets);
 
-    const suppliable = this.allocations
-      .values()
-      .reduce(
-        (total, { config: { cap }, position: { marketId, supplyAssets } }) =>
-          MathLib.min(
-            total +
-              (this.supplyQueue.includes(marketId) ? MathLib.zeroFloorSub(cap, supplyAssets) : 0n),
-            MathLib.MAX_UINT_256,
-          ),
-        0n,
-      );
+    const suppliable = this.allocations.values().reduce(
+      (total, { config: { cap }, position: { marketId, market, supplyShares } }) =>
+        MathLib.min(
+          total +
+            // MetaMorpho rounds supplied assets up, so the room left under the cap rounds down.
+            (this.supplyQueue.includes(marketId)
+              ? MathLib.zeroFloorSub(cap, market.toSupplyAssets(supplyShares, 'Up'))
+              : 0n),
+          MathLib.MAX_UINT_256,
+        ),
+      0n,
+    );
 
     if (assets > suppliable) {
       return {

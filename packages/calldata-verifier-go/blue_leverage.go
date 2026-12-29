@@ -25,6 +25,9 @@ type BlueLeverageCalldataIntent struct {
 	Funding             *Funding         `json:"funding,omitempty"`
 	SwapFee             *LeverageSwapFee `json:"swap_fee,omitempty"`
 	ZeroExFee           *ZeroExFee       `json:"zero_ex_fee,omitempty"`
+
+	// maxZeroExFeePPM caps the 0x fee rate the swap encodes; nil without a caller cap.
+	maxZeroExFeePPM *big.Int
 }
 
 // LeverageSwapFee is the independently approved sell-token integrator fee.
@@ -110,7 +113,21 @@ type leverageSwap struct {
 const maxLeverageCalls = 7
 
 func verifyBlueLeverage(intent BlueLeverageCalldataIntent, calls []CalldataCall, chain Deployment) ([]DecodedCalldataCall, error) {
-	expected, ok := blueLeverageFunctions[intent.Action]
+	return verifyLeverageCalls(intent.CommonIntent, intent.Market, calls, chain,
+		func(blueMarketParams, DecodedCalldataCall) (BlueLeverageCalldataIntent, error) { return intent, nil })
+}
+
+// verifyBlueLeverageRequest bounds the call against the request first, then
+// checks it in full as the exact intent of that call.
+func verifyBlueLeverageRequest(request BlueLeverageRequestIntent, calls []CalldataCall, chain Deployment, estimatedSwap any) ([]DecodedCalldataCall, error) {
+	return verifyLeverageCalls(request.CommonIntent, request.Market, calls, chain,
+		func(params blueMarketParams, decoded DecodedCalldataCall) (BlueLeverageCalldataIntent, error) {
+			return boundLeverageRequest(request, params, decoded, estimatedSwap)
+		})
+}
+
+func verifyLeverageCalls(common CommonIntent, market string, calls []CalldataCall, chain Deployment, exactIntent func(blueMarketParams, DecodedCalldataCall) (BlueLeverageCalldataIntent, error)) ([]DecodedCalldataCall, error) {
+	expected, ok := blueLeverageFunctions[common.Action]
 	if !ok {
 		var first *CalldataCall
 		if len(calls) != 0 {
@@ -142,9 +159,16 @@ func verifyBlueLeverage(intent BlueLeverageCalldataIntent, calls []CalldataCall,
 	if decoded.FunctionName != expected {
 		return nil, callError("function", &call)
 	}
+	if err := checkRequestTerms(decoded, "zeroExLeverageBundle", common.CalldataOrigin, nil); err != nil {
+		return nil, err
+	}
 	params := converted[blueMarketParams](decoded.Args[0])
-	if !strings.EqualFold(blueMarketID(params), intent.Market) {
+	if !strings.EqualFold(blueMarketID(params), market) {
 		return nil, &CalldataTargetError{detail("market", &call, nil)}
+	}
+	intent, err := exactIntent(params, decoded)
+	if err != nil {
+		return nil, err
 	}
 	swap, pulls, authorize, err := checkLeverageBundle(intent, chain, params, decoded)
 	if err != nil {

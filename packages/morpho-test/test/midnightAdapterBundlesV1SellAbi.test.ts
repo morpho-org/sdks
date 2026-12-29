@@ -12,7 +12,7 @@ describe('midnightAdapterBundlesV1SellAbi', () => {
           name: 'midnightAdapterBundlesV1SellWithUnitsTarget',
         }),
       ),
-    ).toBe('0x76d649b2');
+    ).toBe('0x7bf137a9');
     expect(
       encodeErrorResult({
         abi: midnightAdapterBundlesV1SellAbi,

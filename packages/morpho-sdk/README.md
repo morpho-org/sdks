@@ -513,10 +513,10 @@ const tx = output.buildTx();
 more than 10% below the outcome of filling the assets across the supplied offers, best price
 first, throws `MidnightTakeBoundTooLooseError`.
 
-### Vault V2: sell Midnight adapter credit (unaudited)
+### Vault V2: sell Midnight adapter credit
 
-Import `midnightAdapterSell` from `@morpho-org/morpho-sdk/unaudited`. The
-underlying MidnightAdapterBundlesV1 contract has not been audited. The builder
+Import `midnightAdapterSell` from `@morpho-org/morpho-sdk`. The builder targets
+MidnightAdapterBundlesV1 and
 throws `UnknownAddressError` unless the chain registry supplies a bundle address.
 The vault, not the allocator, receives the proceeds. Both the sender and the
 bundle must be allocators of the adapter's parent vault. To fill offers, the
@@ -529,8 +529,20 @@ Pass the `vault` the order sells for: the calldata does not carry it, and
 `toSimulationLimits` hands it to evm-simulation, which fails the sell with
 `AdapterVaultMismatchError` when the adapter's `parentVault()` differs.
 
-Choose a units target with a minimum payout (including `units: maxUint256` to
-sell all credit), or an assets target with a maximum unit spend. Repaid credit
+Choose a units target (including `units: maxUint256` to sell all credit) or an
+assets target. Both take `minSellerPrice`, the lowest average price per unit
+sold (WAD-scaled, at most `10n ** 18n`), and an accepted shortfall,
+`maxUnfilledUnits` or `maxUnfilledAssets`: how far below the target the order
+may stop. Pass `0n` to fill the target or revert. The bundle counts credit
+withdrawn at par in that average, so a repayment landing before execution could
+hide a cheap sale. The builder therefore throws
+`MidnightAdapterOfferBelowMinPriceError` for any offer priced below
+`minSellerPrice`: drop those offers from the quote. If the rest cannot fill the
+target, reduce the target or split the order by price: lowering the floor
+instead can fail the 10% check below. The SDK subtracts the largest settlement fee
+(0.005 per unit) from each offer price before comparing it with the floor.
+The bundle takes offers in
+the order given, so sort them best price first. Repaid credit
 is withdrawn at par before taking lend-side offers; either target may use an
 empty offer list if the repaid credit covers it. The calldata-verifier rule
 `vault_v2.midnight_adapter_sell` accepts fills from one group and one maker
@@ -539,10 +551,10 @@ the adapter or the vault. A book quote can mix all of these, so when the call
 must pass the rule, keep only the offers of one group and one maker and drop
 reduce-only offers and those made by the allocator, the adapter or the vault.
 
-### Vault V2: buy Midnight credit through an adapter (unaudited)
+### Vault V2: buy Midnight credit through an adapter
 
-Import `midnightAdapterBuy` from `@morpho-org/morpho-sdk/unaudited`. The
-underlying MidnightAdapterBundlesV1 contract has not been audited. The builder
+Import `midnightAdapterBuy` from `@morpho-org/morpho-sdk`. The builder targets
+MidnightAdapterBundlesV1 and
 throws `UnknownAddressError` unless the chain registry supplies a bundle address.
 The vault, not the allocator, pays. Both the sender and the bundle must be
 allocators of the adapter's parent vault. The adapter must be an allocator of
@@ -554,9 +566,16 @@ so a buy fails with them, and `MorphoVaultV2MidnightAdapter.buy(...)
 d3fd441.
 No approvals or ETH are needed.
 
-Choose an assets target with a minimum of units bought, or a units target with
-a maximum payment, plus at least one borrow-side offer and a
-`maxContinuousFee`. `funding` says where the vault finds the assets: its idle
+Choose an assets target or a units target, plus at least one borrow-side offer
+and a `maxContinuousFee`. Both targets take `maxBuyerPrice`, the highest average
+price per unit bought (WAD-scaled, settlement fee included, at most
+`10n ** 18n`), and an accepted shortfall, `maxUnfilledAssets` or
+`maxUnfilledUnits`. Both builders throw `MidnightAdapterPriceLimitTooLooseError`
+when the price limit is more than 10% looser than the average price of filling
+the target, or the smallest part of it the shortfall accepts, across the
+supplied offers. When their prices differ widely, narrow the shortfall or split
+the order. The bundle takes one funding source per offer; the builder
+encodes the order's `funding` for each. `funding` says where the vault finds the assets: its idle
 balance (`idle`), repaid credit the same adapter withdraws from a market of the
 same loan token (`midnightMarket`), or a
 deallocation from another adapter of the vault (`morphoMarketV1Adapter`,
@@ -570,7 +589,7 @@ calldata does not carry it, and evm-simulation fails the buy with
 `AdapterVaultMismatchError` when the adapter's `parentVault()` differs.
 The calldata-verifier rule `vault_v2.midnight_adapter_buy` accepts fills from
 one group and one maker only, and rejects reduce-only offers and offers made by
-the sending allocator or the vault. A book quote can mix all of these, and its
+the sending allocator, the adapter or the vault. A book quote can mix all of these, and its
 price guard covers the whole quote, not the subset you keep. The example below
 keeps the acceptable offers of the first quoted maker and group, sizes the
 target to the units you want (each takeable offer carries its full cap), and
@@ -579,7 +598,7 @@ before building the order.
 
 ```ts
 import { MidnightApi } from "@morpho-org/morpho-sdk/midnight-api";
-import { midnightAdapterBuy } from "@morpho-org/morpho-sdk/unaudited";
+import { midnightAdapterBuy } from "@morpho-org/morpho-sdk";
 import { MidnightTakeAmountsLib } from "@morpho-org/morpho-sdk/utils";
 import { isAddressEqual } from "viem";
 
@@ -600,7 +619,8 @@ const quote = await new MidnightApi().fetchBookQuote({
 });
 const offers = quote.data.takeableOffers.filter(
   ({ offer }) =>
-    !offer.reduceOnly && !isAddressEqual(offer.maker, allocator) && !isAddressEqual(offer.maker, vault),
+    !offer.reduceOnly &&
+    ![allocator, adapter, vault].some((excluded) => isAddressEqual(offer.maker, excluded)),
 );
 const first = offers[0];
 if (first === undefined) throw new Error("No offer to take.");
@@ -616,8 +636,7 @@ for (const { units: cap, offer } of takeableOffers) {
   units += take;
   cost += (take * buyerPrice + WAD - 1n) / WAD;
 }
-const maxBuyerAssets = (units * maxPrice) / WAD;
-if (cost > maxBuyerAssets) throw new Error("This maker's offers cost more than maxPrice.");
+if (cost > (units * maxPrice) / WAD) throw new Error("This maker's offers cost more than maxPrice.");
 // Expire the order no later than the last moment every kept take can execute.
 const deadline = takeableOffers.reduce(
   (earliest, { validUntil }) => (validUntil < earliest ? validUntil : earliest),
@@ -629,12 +648,15 @@ const submitWindow = 60n;
 const { timestamp: submitAt } = await client.getBlock();
 if (deadline < submitAt + submitWindow) throw new Error("The kept offers expire too soon.");
 
+// Read parentVault() on the adapter independently and use the effective fee of this market.
 const tx = midnightAdapterBuy({
+  parentVault,
+  continuousFee: BigInt(marketData.continuousFee),
   chainId: 8453,
   vault,
   adapter,
   market: marketData.params,
-  target: { type: "units", units, maxBuyerAssets },
+  target: { type: "units", units, maxUnfilledUnits: 0n, maxBuyerPrice: maxPrice },
   funding: { type: "idle" },
   takeableOffers,
   maxContinuousFee: 0n,
@@ -642,15 +664,14 @@ const tx = midnightAdapterBuy({
 });
 ```
 
-### Vault V2: check Midnight adapter allocators before an order (unaudited)
+### Vault V2: check Midnight adapter allocators before an order
 
-Import `MorphoVaultV2MidnightAdapter` from `@morpho-org/morpho-sdk/unaudited`.
-The underlying MidnightAdapterBundlesV1 contract has not been audited. The
+Import `MorphoVaultV2MidnightAdapter` from `@morpho-org/morpho-sdk/entities`. The
 entity takes your viem client, the chain id, the adapter and the vault the
 orders allocate for. A malformed `vault` throws `MidnightCalldataEncodingError`
 and a zero `vault` throws `MidnightAdapterZeroAddressError` from the
 constructor. Its `sell` and
-`buy` take the builders' parameters without `chainId`, `adapter` and `vault`, plus
+`buy` take the builders' parameters without `chainId`, `adapter`, `vault`, `parentVault` or `continuousFee`, plus
 the `userAddress` that will send the order and `now`, the latest block's
 timestamp. They build the order at once with `midnightAdapterSell` or
 `midnightAdapterBuy`, so invalid fields, a deadline that is not after `now` and
@@ -658,7 +679,7 @@ one more than an hour after it (`MidnightTakeDeadlineTooFarError`, as for the
 other Midnight takes)
 throw before any RPC call. So does a buy whose offers have all expired by
 `now` (`MidnightTakeableOffersNotFillableError`): unlike a sell, it cannot fill
-at par. They return a lazy `{ getRequirements, buildTx }` handle.
+at par. They return a lazy `{ getRequirements, buildCheckedTx }` handle.
 
 `getRequirements()` checks the deadline, and a buy's offer expiries, again
 against the same `now`, so it
@@ -688,31 +709,48 @@ order spends, so a failing balance read never hides a missing role. A sell reads
 on the order's market with Midnight's `updatePositionView`, net of fees and
 losses and including the repaid credit the bundle withdraws at par first, and
 throws `MidnightAdapterInsufficientCreditError` (`adapter`, `marketId`,
-`required`, `available`, `chainId`) when it is below `target.units`, below
-`target.assets` for an assets target, or below `target.minSellerAssets` for a
-sell of all the credit (`units: maxUint256`), since a unit sells for at most one
-asset. Without offers the
+`required`, `available`, `chainId`) when it is below the target minus its
+accepted shortfall, since a unit sells for at most one asset, or zero for a
+sell of all the credit (`units: maxUint256`). Without offers the
 bundle withdraws only the smaller of that credit and the market's
 `withdrawable` repaid liquidity, so once its credit suffices, a sell with
 empty `takeableOffers` also reads `withdrawable` and throws `MidnightAdapterInsufficientParLiquidityError`
 (`adapter`, `marketId`, `required`, `available`, `chainId`) when that smaller
-amount is below the target, or below the whole credit for a sell of all the
-credit. A buy with an assets target and `{ type: "idle" }`
+amount is below the target, or the whole credit for a sell of all the credit,
+minus the accepted shortfall. A sell with offers also reads `withdrawable`: a
+units target above the credit throws `MidnightAdapterInsufficientCreditError`
+unless par covers it or the offers hold no more than the credit left, and a
+`minSellerPrice` more than 10% below the average price of selling that credit
+left to the offers, best price first, throws
+`MidnightAdapterPriceLimitTooLooseError`, whose `limit` is the lowest floor
+accepted. Raise the floor and drop the offers priced below it. A buy first compares
+`maxContinuousFee` with the market's continuous fee and throws
+`MidnightContinuousFeeAboveMaxError` below it, or
+`MidnightContinuousFeeCeilingTooLooseError` more than 10% above it. A buy with an assets target and `{ type: "idle" }`
 funding reads the vault's balance of the market's loan token and throws
 `MidnightAdapterInsufficientIdleError` (`vault`, `token`, `required`,
-`available`, `chainId`) when it is below `target.assets`; a units target and
+`available`, `chainId`) when it is below
+`target.assets - target.maxUnfilledAssets`; a units target and
 other funding are not checked. Otherwise it resolves to `[]`: the order needs no
 approval. A malformed `userAddress` throws `MidnightCalldataEncodingError`, and
 a zero `userAddress` throws `MidnightAdapterZeroAddressError`, both before any
 RPC call.
-Await it before you send. `buildTx()` returns the builder's transaction
-unchanged and reads nothing. The checks mirror the contracts' own: a role or a
+To sign, use `buildCheckedTx()`: it runs `getRequirements()` and returns the
+transaction only once it passes. The root builders require the adapter's
+`parentVault` and, for buys, the effective market `continuousFee`. Read both
+at the same block. The builders trust those snapshots. The checks mirror the contracts' own: a role or a
 balance can still change before the order executes. `getRequirements()` does not check
 which offers the calldata-verifier rules accept, so build `takeableOffers` and
 the target as in the builder example above.
 
+Until the next major, the deprecated `/unaudited` entry point accepts the new targets
+with the old calling convention. Its `buildTx()` skips RPC checks. Await
+`getRequirements()` before using it or switch to `await order.buildCheckedTx()`.
+Its direct builders check each supplied snapshot and skip checks for omitted ones.
+Simulate legacy transactions against the intended vault and verify the effective fee before signing.
+
 ```ts
-import { MorphoVaultV2MidnightAdapter } from "@morpho-org/morpho-sdk/unaudited";
+import { MorphoVaultV2MidnightAdapter } from "@morpho-org/morpho-sdk/entities";
 
 const midnightAdapter = new MorphoVaultV2MidnightAdapter(client, {
   chainId: 8453,
@@ -723,8 +761,8 @@ const { timestamp: now } = await client.getBlock();
 const order = midnightAdapter.buy({
   userAddress: allocator,
   market: marketData.params,
-  // units, maxBuyerAssets, takeableOffers and deadline as built in the adapter buy example.
-  target: { type: "units", units, maxBuyerAssets },
+  // units, maxPrice, takeableOffers and deadline as built in the adapter buy example.
+  target: { type: "units", units, maxUnfilledUnits: 0n, maxBuyerPrice: maxPrice },
   funding: { type: "idle" },
   takeableOffers,
   maxContinuousFee: 0n,
@@ -732,8 +770,7 @@ const order = midnightAdapter.buy({
   now,
 });
 
-await order.getRequirements();
-const tx = order.buildTx();
+const tx = await order.buildCheckedTx();
 ```
 
 ### Midnight: collateral batches

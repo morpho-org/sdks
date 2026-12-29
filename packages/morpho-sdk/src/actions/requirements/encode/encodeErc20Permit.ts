@@ -75,9 +75,10 @@ export const parseErc20Permit = (
  * EIP-712 payload so it can be inspected or displayed before signing. Deadline defaults to two
  * hours from `params.now` (the deprecated fallback uses the device clock).
  *
- * Does not check the payload against the token's `DOMAIN_SEPARATOR`. For a token without an
- * EIP-5267 domain, the version is `"2"` for the chain's registered USDC and EURC and `"1"` for any
- * other, which some tokens reject. `getBundlesTokenRequirements` signs the version that matches.
+ * Does not check the payload against the token's `DOMAIN_SEPARATOR` or `PERMIT_TYPEHASH`. For a token
+ * without an EIP-5267 domain, the version is `"2"` for the chain's registered USDC and EURC and `"1"`
+ * for any other, which some tokens reject. `getBundlesTokenRequirements` signs the version that
+ * matches, and requests an approval for a token whose permit is not ERC-2612's, such as DAI's.
  *
  * @param viemClient - Connected viem `Client` whose `chain.id` matches `params.chainId`.
  * @param params - Permit encoding parameters.

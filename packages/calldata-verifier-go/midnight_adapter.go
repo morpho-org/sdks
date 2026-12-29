@@ -14,19 +14,21 @@ import (
 
 // MidnightAdapterIntent describes a Vault V2 Midnight adapter buy or sell.
 // Asset must come from a trusted source independent of the calldata response.
-// MidnightAdapterBundlesV1 has not been audited.
 type MidnightAdapterIntent struct {
 	CommonIntent
-	Vault            string                  `json:"vault"`
-	Asset            string                  `json:"asset"`
-	Adapter          string                  `json:"adapter"`
-	MarketID         string                  `json:"market_id"`
-	Group            string                  `json:"group"`
-	Maker            *string                 `json:"maker,omitempty"`
-	Amount           Amount                  `json:"amount"`
-	Guard            *MidnightGuard          `json:"guard"`
-	Funding          *MidnightAdapterFunding `json:"funding,omitempty"`
-	MaxContinuousFee *string                 `json:"max_continuous_fee,omitempty"`
+	Vault    string         `json:"vault"`
+	Asset    string         `json:"asset"`
+	Adapter  string         `json:"adapter"`
+	MarketID string         `json:"market_id"`
+	Group    string         `json:"group"`
+	Maker    *string        `json:"maker,omitempty"`
+	Amount   Amount         `json:"amount"`
+	Guard    *MidnightGuard `json:"guard"`
+	// MaxUnfilled is the largest accepted shortfall below the target, in the amount's unit. Nil requires a full fill.
+	MaxUnfilled *string                 `json:"max_unfilled,omitempty"`
+	Funding     *MidnightAdapterFunding `json:"funding,omitempty"`
+	// MaxContinuousFee is the largest market continuous fee per second a buy may accept. Buys require it.
+	MaxContinuousFee *string `json:"max_continuous_fee,omitempty"`
 }
 
 // MidnightAdapterFunding describes the funding source for a Midnight adapter buy.
@@ -48,6 +50,10 @@ func (i *MidnightAdapterIntent) UnmarshalJSON(data []byte) error {
 	if string(raw["max_continuous_fee"]) == "null" {
 		empty := ""
 		i.MaxContinuousFee = &empty
+	}
+	if string(raw["max_unfilled"]) == "null" {
+		empty := ""
+		i.MaxUnfilled = &empty
 	}
 	return nil
 }
@@ -114,17 +120,28 @@ func verifyMidnightAdapter(intent MidnightAdapterIntent, calls []CalldataCall, c
 		return nil, err
 	}
 	if buy {
-		if err := checkMidnightAdapterFunding(ctx, intent, decoded.Args[0].(common.Address), decoded.Args[5].([]byte)); err != nil {
-			return nil, err
+		fills, callbacks := reflect.ValueOf(decoded.Args[5]).Len(), decoded.Args[6].([][]byte)
+		// An order without offers would carry no funding source to check, and the bundle requires one per offer.
+		if fills == 0 {
+			return nil, callError("offer_fills", &call)
 		}
-		if intent.MaxContinuousFee != nil {
-			fee, err := readUint(*intent.MaxContinuousFee, "max_continuous_fee", call)
-			if err != nil {
+		if len(callbacks) != fills {
+			return nil, callError("taker_callback_data", &call)
+		}
+		for _, callback := range callbacks {
+			if err := checkMidnightAdapterFunding(ctx, intent, decoded.Args[0].(common.Address), callback); err != nil {
 				return nil, err
 			}
-			if decoded.Args[6].(*big.Int).Cmp(fee) > 0 {
-				return nil, amountError("max_continuous_fee", call)
-			}
+		}
+		if intent.MaxContinuousFee == nil {
+			return nil, amountError("max_continuous_fee", call)
+		}
+		fee, err := readUint(*intent.MaxContinuousFee, "max_continuous_fee", call)
+		if err != nil {
+			return nil, err
+		}
+		if decoded.Args[7].(*big.Int).Cmp(fee) > 0 {
+			return nil, amountError("max_continuous_fee", call)
 		}
 	}
 	return []DecodedCalldataCall{decoded}, nil
@@ -146,42 +163,69 @@ func checkMidnightAdapterOrder(ctx midnightContext, intent MidnightAdapterIntent
 	if !sameAddress(market.LoanToken.Hex(), intent.Asset) {
 		return &CalldataTargetError{detail("asset", &call, nil)}
 	}
-	target, bound := args[2].(*big.Int), args[3].(*big.Int)
+	target := args[2].(*big.Int)
 	if err := ctx.targetAmount(unit, target, false); err != nil {
 		return err
 	}
-	field := "min_assets"
-	if unit == "assets" {
-		field = "max_units"
-	}
-	if buy {
-		field = "max_assets"
-		if unit == "assets" {
-			field = "min_units"
-		}
-	}
-	guard := intent.Guard
-	if guard == nil || (guard.Type != "slippage" && guard.Type != field) {
-		return &CalldataUnsupportedError{detail("guard.type", &call, nil)}
-	}
-	if err := ctx.amountGuard(unit, target, bound); err != nil {
+	if err := checkMidnightAdapterFillLimits(intent, call, buy, target, args[3].(*big.Int), args[4].(*big.Int)); err != nil {
 		return err
-	}
-	if guard.Type == "slippage" && (bound.Sign() == 0 || bound.Cmp(maxUint128) > 0 ||
-		(field == "min_assets" && target.Cmp(maxUint256) != 0 && bound.Cmp(target) > 0) ||
-		(field == "max_units" && bound.Cmp(target) < 0)) {
-		return amountError(field, call)
 	}
 	if !validGroup(intent.Group) {
 		return &CalldataTargetError{detail("group", &call, nil)}
 	}
-	fills := reflect.ValueOf(args[4])
+	fills := reflect.ValueOf(args[5])
 	if err := ctx.fills(fills, !buy, intent.Adapter, intent.Vault); err != nil {
 		return err
+	}
+	// The bundle averages the floor with credit withdrawn at par, so a cheap offer could still fill after a repayment.
+	if !buy {
+		// Reserve the largest Midnight settlement fee (0.005 WAD) on every offer.
+		minGrossPrice := new(big.Int).Add(args[4].(*big.Int), big.NewInt(5_000_000_000_000_000))
+		for i := 0; i < fills.Len(); i++ {
+			tick := fills.Index(i).FieldByName("Offer").FieldByName("Tick").Interface().(*big.Int)
+			if tick.Cmp(midnightMaxTick) > 0 || midnightTickPrice(tick).Cmp(minGrossPrice) < 0 {
+				return amountError("offer_fills.tick", call)
+			}
+		}
 	}
 	deadline := args[len(args)-1].(*big.Int)
 	if deadline.Sign() == 0 || deadline.Cmp(maxUint256) == 0 {
 		return amountError("deadline", call)
+	}
+	return nil
+}
+
+// checkMidnightAdapterFillLimits checks the encoded average price limit and accepted shortfall.
+// A price outside (0, WAD] leaves the order without price protection, since a unit trades for at most one asset.
+func checkMidnightAdapterFillLimits(intent MidnightAdapterIntent, call CalldataCall, buy bool, target, maxUnfilled, price *big.Int) error {
+	field := "min_price"
+	if buy {
+		field = "max_price"
+	}
+	guard := intent.Guard
+	if guard == nil || guard.Type != field {
+		return &CalldataUnsupportedError{detail("guard.type", &call, nil)}
+	}
+	if price.Sign() == 0 || price.Cmp(wad) > 0 {
+		return amountError(field, call)
+	}
+	requested, err := readUint(guard.Value, "guard.value", call)
+	if err != nil {
+		return err
+	}
+	if cmp := price.Cmp(requested); requested.Sign() == 0 || requested.Cmp(wad) > 0 || (buy && cmp > 0) || (!buy && cmp < 0) {
+		return amountError("guard.value", call)
+	}
+	allowed := new(big.Int)
+	if intent.MaxUnfilled != nil {
+		var err error
+		if allowed, err = readUint(*intent.MaxUnfilled, "max_unfilled", call); err != nil {
+			return err
+		}
+	}
+	// A shortfall as large as the target would let the order succeed without filling anything.
+	if maxUnfilled.Cmp(allowed) > 0 || maxUnfilled.Cmp(target) >= 0 {
+		return amountError("max_unfilled", call)
 	}
 	return nil
 }

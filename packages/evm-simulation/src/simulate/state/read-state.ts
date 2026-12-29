@@ -115,7 +115,7 @@ type SlippageMeasurement = {
 /** Caller quote paired with exactly the observations it needs. @internal */
 export interface SlippageOperationReads {
   readonly limit: ParsedOperationLimit;
-  /** Contract-derived subjects for an unaudited MidnightAdapterBundlesV1 order. */
+  /** Contract-derived subjects for a MidnightAdapterBundlesV1 order. */
   readonly adapterAccounts?: {
     readonly account: Address;
     readonly receiver: Address;

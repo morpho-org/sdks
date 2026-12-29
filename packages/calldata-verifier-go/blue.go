@@ -31,6 +31,13 @@ type BlueCalldataIntent struct {
 	// response asks for; without them that response is refused.
 	MarketParams *BlueMarketParams `json:"market_params,omitempty"`
 
+	// MaxRepayAssets caps the loan token a repay may pull, referral fee
+	// included: a nonzero decimal string below uint256-max in base units,
+	// computed from the caller's own market state and never from the response.
+	// When set, a permit or an encoded maxRepayAssets above it is refused. A
+	// permit for a repay in shares or all requires it.
+	MaxRepayAssets *string `json:"max_repay_assets,omitempty"`
+
 	// MaxReallocationPenaltyBPS caps each allocator leg for borrow, withdraw,
 	// and refinance at 0–200 basis points. Nil means zero.
 	MaxReallocationPenaltyBPS *int `json:"max_reallocation_penalty_bps,omitempty"`
@@ -52,6 +59,12 @@ func (i *BlueCalldataIntent) UnmarshalJSON(data []byte) error {
 	*i = BlueCalldataIntent(decoded.Fields)
 	if string(raw["collateral_amount"]) == "null" {
 		i.CollateralAmount = &Amount{}
+	}
+	if string(raw["max_repay_assets"]) == "null" {
+		i.MaxRepayAssets = new(string)
+	}
+	if string(raw["expires_at"]) == "null" {
+		i.ExpiresAt = new(uint64)
 	}
 	if decoded.Penalty != nil {
 		var number *float64
@@ -130,6 +143,9 @@ func verifyBlue(intent BlueCalldataIntent, calls []CalldataCall, chain Deploymen
 	}
 	if decoded.FunctionName != expected {
 		return nil, callError("function", &call)
+	}
+	if err := checkRequestTerms(decoded, "blueBundle", intent.CalldataOrigin, intent.ExpiresAt); err != nil {
+		return nil, err
 	}
 	value, err := readUint(call.Value, "value", call)
 	if err != nil {
@@ -210,6 +226,15 @@ func blueMarketID(params blueMarketParams) string {
 		panic(err)
 	}
 	return crypto.Keccak256Hash(data).Hex()
+}
+
+// repayLimit reads the caller's cap on what a repay pulls, or nil when the
+// intent sets none.
+func repayLimit(intent BlueCalldataIntent, call CalldataCall) (*big.Int, error) {
+	if intent.Action != "blue.repay" || intent.MaxRepayAssets == nil {
+		return nil, nil
+	}
+	return readLimit(*intent.MaxRepayAssets, "max_repay_assets", call)
 }
 
 func checkBlueFee(intent BlueCalldataIntent, fee *big.Int, to common.Address, call CalldataCall) error {
@@ -485,6 +510,13 @@ func blueRepayWithdraw(intent BlueCalldataIntent, params blueMarketParams, decod
 			if maximum.Cmp(want) != 0 {
 				return req, amountError("max_repay_assets", call)
 			}
+		}
+		limit, err := repayLimit(intent, call)
+		if err != nil {
+			return req, err
+		}
+		if limit != nil && maximum.Cmp(limit) > 0 {
+			return req, amountError("max_repay_assets", call)
 		}
 		if err := checkOptionalCollateral(collateral, intent.CollateralAmount, call); err != nil {
 			return req, err

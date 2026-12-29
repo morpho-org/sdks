@@ -26,10 +26,12 @@ import {
   checked,
   decode,
   mainCall,
+  readLimit,
   requireAccount,
   requireAmount,
   requireFee,
   requireNativeBudget,
+  requireRequestTerms,
   requireTarget,
   sameAddress,
   uint,
@@ -411,6 +413,12 @@ function checkRepayWithdraw(
         field: 'max_repay_assets',
       });
     }
+    if (
+      intent.max_repay_assets !== undefined &&
+      maximum > readLimit(intent.max_repay_assets, { field: 'max_repay_assets', call })
+    ) {
+      throw new CalldataAmountError('max_repay_assets', call.id);
+    }
     if (intent.collateral_amount === undefined) {
       requireAmount(collateral, {
         expected: 0n,
@@ -511,6 +519,12 @@ function verifyBlue(intent: BlueCalldataIntent, context: Context): readonly Deco
   if (decoded.functionName !== functions[intent.action]) {
     throw new CalldataCallError('function', call.id);
   }
+  requireRequestTerms(call, {
+    intent,
+    abi: blueBundlesV1Abi,
+    decoded,
+    deadline: decoded.args.at(-1) as bigint,
+  });
   const value = uint(call.value, { field: 'value', call });
   const checkMarket = (params: MarketParams) =>
     requireMarket(params, {

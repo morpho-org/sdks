@@ -36,6 +36,17 @@ export interface E2eTestContext {
 const chains: readonly Chain[] = Object.values(viemChains);
 
 /**
+ * Midnight needs the CLZ opcode, which these chains run but Anvil's default hardfork for them does
+ * not enable. Anvil takes OP Stack chains only on OP Stack hardforks, where Karst adds CLZ.
+ */
+const CLZ_HARDFORKS: { readonly [chainId: number]: 'Osaka' | 'Karst' } = {
+  [ChainId.ArbitrumMainnet]: 'Osaka',
+  [ChainId.Unichain]: 'Karst',
+  [ChainId.WorldChainMainnet]: 'Karst',
+  [ChainId.KatanaMainnet]: 'Karst',
+};
+
+/**
  * Declares a scenario family once and runs its body on every chain the address registry makes
  * eligible, each on an Anvil fork pinned by `getE2eRuns`. Chains are skipped when `ERPC_SECRET` is
  * unset. Required deployments without a registered block must have code at the fork block.
@@ -62,8 +73,7 @@ export const describeE2e = (
           {
             forkUrl: run.status === 'run' ? run.forkUrl : undefined,
             forkBlockNumber,
-            // Midnight needs CLZ (Osaka), which Anvil's Arbitrum default does not enable.
-            hardfork: chainId === ChainId.ArbitrumMainnet ? 'Osaka' : undefined,
+            hardfork: CLZ_HARDFORKS[chainId],
             // HyperEVM small blocks cap gas at 3M, below a Vault V2 deployment.
             gasLimit: 60_000_000n,
             stepsTracing: false,

@@ -1,5 +1,59 @@
 # @morpho-org/calldata-verifier-go
 
+## 0.16.0
+
+### Minor Changes
+
+- Verify a Blue leverage request without knowing its 0x quote. `blue.lever`, `blue.delever` and `blue.close` intents now also accept the request as the Actions API takes it, with `limits` the caller computes: the most it borrows or sells, the least it repays or buys, the highest LTV, the latest deadline and the highest 0x fee rate (`BlueLeverageRequestIntent` in Go). The call must encode the requested amounts exactly and stay within every limit, then passes the same checks as an exact intent. `verifyActionResponse` reads the 0x fee from the signed response and refuses it above the caller's rate. Exact leverage intents are unchanged.
+- **Breaking for Midnight adapter orders:** match the interface of the deployed
+  `MidnightAdapterBundlesV1`. Orders built with the previous interface revert on it.
+
+  - `midnightAdapterSell` and `midnightAdapterBuy` targets replace `minSellerAssets`, `maxUnits`,
+    `maxBuyerAssets` and `minUnits` with an average price limit (`minSellerPrice` or `maxBuyerPrice`,
+    WAD-scaled loan assets per unit) and a required accepted shortfall (`maxUnfilledUnits` or
+    `maxUnfilledAssets`; pass `0n` to fill the target or revert). A price limit more than 10% looser
+    than the supplied offers, for the full target or the smallest fill the shortfall accepts, throws `MidnightAdapterPriceLimitTooLooseError`.
+  - `midnightAdapterSell` reserves the maximum settlement fee of 0.005 per unit and refuses an offer priced below `minSellerPrice` with `MidnightAdapterOfferBelowMinPriceError`,
+    so a repayment before execution cannot hide a cheap sale in the average price.
+  - Root builders require the adapter’s `parentVault` and buys also require the effective market `continuousFee`.
+  - In `/entities`, `MorphoVaultV2MidnightAdapter` orders replace `buildTx()` with `buildCheckedTx()`, which runs `getRequirements()` and returns the
+    transaction only once it passes. `getRequirements()` refuses a sell whose `minSellerPrice` is too loose for the credit left to sell, a units target above the credit, and a buy whose `maxContinuousFee` is below the
+    market's fee or more than 10% above it.
+  - `toSimulationLimits` requires both `expected.creditRedeemed` and `expected.assetsReceived` for a
+    sell of all the credit.
+  - The `vault_v2.midnight_adapter_sell` and `vault_v2.midnight_adapter_buy` intents take `min_price`
+    and `max_price` guards instead of amount or slippage guards, and an optional `max_unfilled`. Buys must
+    set `max_continuous_fee`. Buys without offers and sells with an offer priced below the encoded floor are rejected.
+  - The contract is audited, so its symbols leave `@morpho-org/morpho-sdk/unaudited`: import the builders,
+    types and errors from `@morpho-org/morpho-sdk`, `midnightAdapterBundlesV1Abi` from `/abis` and
+    `MorphoVaultV2MidnightAdapter` from `/entities`. The deprecated entry point keeps
+    synchronous `buildTx()` and accepts builder calls without vault and fee snapshots until the next major.
+    Those calls skip the corresponding state checks. Migrate the target on both paths.
+  - `TransactionAction` includes `MidnightAdapterBuyAction` and `MidnightAdapterSellAction`.
+
+  The `morpho-test` bundle fixture runs the deployed build.
+
+- Add an optional `max_repay_assets` limit to `blue.repay` intents (`MaxRepayAssets` in Go). Set it to the most loan token the repay may pull, computed from your own market state. A repay permit or an encoded `maxRepayAssets` above it is refused, and `verifyActionResponse` now accepts a permit for a repay in shares or of the whole debt when this limit is set. Without it, those permits still throw `CalldataUnsupportedError`.
+- Check more of what the request fixes, so apps no longer compare it themselves:
+
+  - `expires_at`: a vault or Blue bundle call whose deadline is later is refused.
+  - `calldata_origin`: a vault, Blue or Blue leverage call that does not carry the requested tag is refused.
+  - `max_share_price` (deposits) and `min_share_price` (exact-asset Vault V2 force withdrawals): new optional RAY-scaled limits on the encoded share price.
+  - `force_deallocate_penalties`: new optional list of penalty rates read onchain. Every adapter that an in-kind redemption or a force withdrawal of `all` exits must be listed at a rate of at most `max_penalty_bps`.
+
+  Intents that already set `expires_at` or `calldata_origin` get the first two checks without any change.
+
+### Patch Changes
+
+- Register `MidnightAdapterBundlesV1` on Ethereum, Base, Arbitrum,
+  Optimism, Polygon, World Chain, Unichain, Katana, Monad, Stable, Tempo,
+  Robinhood Chain, Arc, and Alpen. The TypeScript registry includes the deployment
+  blocks, and the Go calldata verifier recognizes the shipped addresses.
+
+  Remove any custom registration of a different bundle address or deployment
+  block on these chains before upgrading. Registries reject values that conflict
+  with a shipped deployment.
+
 ## 0.15.0
 
 ### Minor Changes

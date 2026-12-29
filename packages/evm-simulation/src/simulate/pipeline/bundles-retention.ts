@@ -166,7 +166,7 @@ export function planBundlesRetentionReads(params: {
 
 /**
  * Find value retained by standalone `bundles` periphery contracts
- * (`VaultExitBundlesV1`, `VaultBundlesV1`, `BlueBundlesV1`, and the unaudited
+ * (`VaultExitBundlesV1`, `VaultBundlesV1`, `BlueBundlesV1`, and
  * `MidnightAdapterBundlesV1` on chains that register
  * `bundles.midnightAdapterBundlesV1`) or by `MidnightBundlesV2`
  * (`midnightBundlesV2`).

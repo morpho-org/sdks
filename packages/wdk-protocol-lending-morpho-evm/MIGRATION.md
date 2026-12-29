@@ -5,6 +5,8 @@ The SDK no longer requests Permit2 funding. Use ERC-2612 permits
 Pass `useSimplePermit: false` to force approvals.
 All token funding routes check the bundles allowance first and return no token requirement
 when it already covers the amount, without probing ERC-2612 support.
+When the funding token's metadata is malformed, requirements ask for an approval instead of
+rejecting with `MalformedTokenMetadataError`; the 3.0 section below describes the earlier behavior.
 The legacy `permit2Nonce` option is deprecated and ignored. Builders still accept
 previously collected signatures. Permit2 descriptions below document historical behavior.
 

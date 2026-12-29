@@ -1,0 +1,89 @@
+{
+  "operation": "Vault V1 redeem, prerequisites as signatures",
+  "chainId": 1,
+  "sender": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+  "inputs": {
+    "chainId": 1,
+    "account": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+    "now": "1800000000",
+    "supportSignature": true,
+    "calldataOrigin": "0x6b49d200cafe",
+    "shareToken": {
+      "address": "0x0000000000000000000000000000000000001001",
+      "name": "In Kind V1",
+      "symbol": "ikV1",
+      "decimals": 0,
+      "underlying": "0x0000000000000000000000000000000000001003",
+      "asset": "0x0000000000000000000000000000000000001003",
+      "decimalsOffset": "0",
+      "totalSupply": "1000",
+      "totalAssets": "1000",
+      "owner": "0x0000000000000000000000000000000000001004",
+      "curator": "0x0000000000000000000000000000000000001004",
+      "guardian": "0x0000000000000000000000000000000000001004",
+      "skimRecipient": "0x0000000000000000000000000000000000001004",
+      "feeRecipient": "0x0000000000000000000000000000000000001004",
+      "timelock": "0",
+      "fee": "0",
+      "pendingOwner": "0x0000000000000000000000000000000000001004",
+      "pendingGuardian": { "value": "0x0000000000000000000000000000000000001004", "validAt": "0" },
+      "pendingTimelock": { "value": "0", "validAt": "0" },
+      "supplyQueue": ["0x68578a98918c99ba6b05e717033fe7fcc14d1fadc13dc733a19eff64e11213a8"],
+      "withdrawQueue": ["0x68578a98918c99ba6b05e717033fe7fcc14d1fadc13dc733a19eff64e11213a8"],
+      "lastTotalAssets": "1000",
+      "deadShares": "1000000000",
+      "allocations": {},
+      "collateralAllocations": {}
+    },
+    "shares": "100"
+  },
+  "calls": [
+    {
+      "to": "0x02912516d49dE997db75B9D7858faAE59209650B",
+      "value": "0",
+      "data": [
+        "0x932084a8",
+        "0000000000000000000000000000000000000000000000000000000000001001",
+        "0000000000000000000000000000000000000000000000000000000000000000",
+        "0000000000000000000000000000000000000000000000000000000000000064",
+        "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "0000000000000000000000000000000000000000000000000000000000000007",
+        "000000000000000000000000000000000000000000000000000000006b49ee20",
+        "000000000000000000000000000000000000000000000000000000000000001c",
+        "cea70bd31b1cbf7a660981afa81acc146332b4c878fa6c5596ee6006438b6c5c",
+        "68837a0ec480a9148738c9c29f8606b90735f5c6da0584c9609c0b1e76fea5f3",
+        "0000000000000000000000000000000000000000000000000000000000000000",
+        "0000000000000000000000000000000000000000000000000000000000000000",
+        "000000000000000000000000000000000000000000000000000000006b49ee20",
+        "6b49d200cafe"
+      ]
+    }
+  ],
+  "typedData": [
+    {
+      "domain": {
+        "name": "In Kind V1",
+        "version": "1",
+        "chainId": 1,
+        "verifyingContract": "0x0000000000000000000000000000000000001001"
+      },
+      "types": {
+        "Permit": [
+          { "name": "owner", "type": "address" },
+          { "name": "spender", "type": "address" },
+          { "name": "value", "type": "uint256" },
+          { "name": "nonce", "type": "uint256" },
+          { "name": "deadline", "type": "uint256" }
+        ]
+      },
+      "message": {
+        "owner": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+        "spender": "0x02912516d49dE997db75B9D7858faAE59209650B",
+        "value": "115792089237316195423570985008687907853269984665640564039457584007913129639935",
+        "nonce": "7",
+        "deadline": "1800007200"
+      },
+      "primaryType": "Permit"
+    }
+  ]
+}

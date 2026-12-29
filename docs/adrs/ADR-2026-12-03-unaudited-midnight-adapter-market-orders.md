@@ -217,3 +217,4 @@ rules.
 - ADR-2026-09-18-evm-simulation-calldata-verification: simulation and calldata verification for
   every action.
 - ADR-2026-11-04-transaction-plan-format: precedent for a scoped semver exemption on beta APIs.
+- Exposure through `/unaudited`, semver exemption, order targets, the credit check of a sell of all the credit, and the pinned bundle commit superseded by ADR-2026-12-28-midnight-adapter-bundle-price-limits.

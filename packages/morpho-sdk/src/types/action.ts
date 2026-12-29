@@ -7,6 +7,7 @@ import type { Address, Hex, TypedDataDefinition, WalletClient } from 'viem';
 
 import type { LeverageActionOracleDeviation } from '../helpers/leverage/limits.js';
 import type { Deallocation } from './deallocation.js';
+import type { MidnightAdapterBuyAction, MidnightAdapterSellAction } from './midnightAdapter.js';
 import type { LeverageActionSwapFee, ZeroExQuoteMode } from './zeroEx.js';
 
 import {
@@ -904,6 +905,8 @@ export interface BlueDeleverAction extends BaseAction<
  */
 export type TransactionAction =
   | VaultV2MidnightAction
+  | MidnightAdapterBuyAction
+  | MidnightAdapterSellAction
   | ERC20ApprovalAction
   | VaultV2DepositAction
   | VaultV2WithdrawAction

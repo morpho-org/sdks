@@ -1,0 +1,86 @@
+{
+  "operation": "Blue withdraw from a buy callback",
+  "chainId": 1,
+  "sender": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+  "inputs": {
+    "chainId": 1,
+    "account": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+    "callbackAddress": "0x00000000000000000000000000000000000000C1",
+    "now": "1800000000",
+    "calldataOrigin": "0x6b49d200cafe",
+    "marketId": "0x64d65c9a2d91c36d56fbc42d69e979335320169b3df63bf92789e2c8883fcc64",
+    "marketData": {
+      "chainId": 1,
+      "market": {
+        "params": {
+          "collateralToken": "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf",
+          "loanToken": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+          "oracle": "0xA6D6950c9F177F1De7f7757FB33539e3Ec60182a",
+          "irm": "0x870aC11D48B15DB9a138Cf899d20F13F79Ba00BC",
+          "lltv": "860000000000000000",
+          "id": "0x64d65c9a2d91c36d56fbc42d69e979335320169b3df63bf92789e2c8883fcc64",
+          "liquidationIncentiveFactor": "1043841336116910229"
+        },
+        "totalSupplyAssets": "1000000000000000000000000",
+        "totalBorrowAssets": "500000000000000000000000",
+        "totalSupplyShares": "1000000000000000000000000",
+        "totalBorrowShares": "500000000000000000000000",
+        "lastUpdate": "1799999400",
+        "fee": "0",
+        "price": "1000000000000000000000000000000000000",
+        "rateAtTarget": "3170979198",
+        "deadSupplyShares": "1000000000"
+      }
+    },
+    "positionData": {
+      "chainId": 1,
+      "position": {
+        "user": "0x00000000000000000000000000000000000000C1",
+        "marketId": "0x64d65c9a2d91c36d56fbc42d69e979335320169b3df63bf92789e2c8883fcc64",
+        "supplyShares": "1000000000000000000000",
+        "borrowShares": "0",
+        "collateral": "0",
+        "market": {
+          "params": {
+            "collateralToken": "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf",
+            "loanToken": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+            "oracle": "0xA6D6950c9F177F1De7f7757FB33539e3Ec60182a",
+            "irm": "0x870aC11D48B15DB9a138Cf899d20F13F79Ba00BC",
+            "lltv": "860000000000000000",
+            "id": "0x64d65c9a2d91c36d56fbc42d69e979335320169b3df63bf92789e2c8883fcc64",
+            "liquidationIncentiveFactor": "1043841336116910229"
+          },
+          "totalSupplyAssets": "1000000000000000000000000",
+          "totalBorrowAssets": "500000000000000000000000",
+          "totalSupplyShares": "1000000000000000000000000",
+          "totalBorrowShares": "500000000000000000000000",
+          "lastUpdate": "1799999400",
+          "fee": "0",
+          "price": "1000000000000000000000000000000000000",
+          "rateAtTarget": "3170979198",
+          "deadSupplyShares": "1000000000"
+        }
+      }
+    }
+  },
+  "calls": [
+    {
+      "to": "0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb",
+      "value": "0",
+      "data": [
+        "0x5c2bea49",
+        "000000000000000000000000a0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+        "000000000000000000000000cbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+        "000000000000000000000000a6d6950c9f177f1de7f7757fb33539e3ec60182a",
+        "000000000000000000000000870ac11d48b15db9a138cf899d20f13f79ba00bc",
+        "0000000000000000000000000000000000000000000000000bef55718ad60000",
+        "0000000000000000000000000000000000000000000000000000000000000000",
+        "00000000000000000000000000000000000000000000003635c9adc5dea00000",
+        "00000000000000000000000000000000000000000000000000000000000000c1",
+        "000000000000000000000000f39fd6e51aad88f6f4ce6ab8827279cfffb92266",
+        "6b49d200cafe"
+      ]
+    }
+  ],
+  "typedData": []
+}

@@ -12,3 +12,5 @@ export {
   type VaultV2MidnightRedeemParams,
   type VaultV2MidnightTransaction,
 } from './midnight.js';
+export { type MidnightAdapterBuyParams, midnightAdapterBuy } from './midnightAdapterBuy.js';
+export { type MidnightAdapterSellParams, midnightAdapterSell } from './midnightAdapterSell.js';

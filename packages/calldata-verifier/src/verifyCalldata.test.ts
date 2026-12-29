@@ -878,9 +878,8 @@ const ROOT_SDK_NAMES = new Set([
 ]);
 
 /**
- * Morpho-sdk import violations in production source: a morpho-sdk path other than `/abis`, `/unaudited` and the
- * root, a `/unaudited` reference other than `import { midnightAdapterBundlesV1Abi }`, a root reference that is not a
- * brace `import` (namespace, default, re-export), a root name outside the allowlist, or any static, side-effect or
+ * Morpho-sdk import violations in production source: a morpho-sdk path other than `/abis` and the root, a root
+ * reference that is not a brace `import` (namespace, default, re-export), a root name outside the allowlist, or any static, side-effect or
  * dynamic import or re-export from `./test/`, whose files the guard does not check.
  */
 function sdkImportViolations(source: string): string[] {
@@ -899,24 +898,10 @@ function sdkImportViolations(source: string): string[] {
       .map((name) => name.replace(/^\s*type\s+/, '').trim())
       .filter((name) => name !== ''),
   );
-  const unauditedReferences = paths.filter(
-    (path) => path === '@morpho-org/morpho-sdk/unaudited',
-  ).length;
-  const unauditedAbiImports = [
-    ...source.matchAll(
-      /import\s*\{\s*midnightAdapterBundlesV1Abi\s*,?\s*\}\s*from\s*["']@morpho-org\/morpho-sdk\/unaudited["']/g,
-    ),
-  ].length;
   return [
     ...paths.filter(
-      (path) =>
-        path !== '@morpho-org/morpho-sdk/abis' &&
-        path !== '@morpho-org/morpho-sdk' &&
-        path !== '@morpho-org/morpho-sdk/unaudited',
+      (path) => path !== '@morpho-org/morpho-sdk/abis' && path !== '@morpho-org/morpho-sdk',
     ),
-    ...(unauditedReferences === unauditedAbiImports
-      ? []
-      : ['unaudited reference that is not the bundle ABI import']),
     ...(rootReferences === braceImports.length
       ? []
       : ['root reference that is not a brace import']),
@@ -953,8 +938,7 @@ describe('morpho-sdk import guard', () => {
     'const fixtures = await import("./test/vault.fixtures.js");',
     'import("@morpho-org/morpho-sdk");',
     'import "@morpho-org/morpho-sdk";',
-    'import { midnightAdapterSell } from "@morpho-org/morpho-sdk/unaudited";',
-    'import * as unaudited from "@morpho-org/morpho-sdk/unaudited";',
+    'import { midnightAdapterBundlesV1Abi } from "@morpho-org/morpho-sdk/unaudited";',
   ])('error: flags %s', (source) => {
     expect(sdkImportViolations(source)).not.toEqual([]);
   });
@@ -962,7 +946,6 @@ describe('morpho-sdk import guard', () => {
   it.each([
     'import { zeroExLeverageBundlesV1Abi } from "@morpho-org/morpho-sdk/abis";',
     'import { type ZeroExLeverageSwapKind, validateZeroExSwapData } from "@morpho-org/morpho-sdk";',
-    'import { midnightAdapterBundlesV1Abi } from "@morpho-org/morpho-sdk/unaudited";',
   ])('behavior: allows %s', (source) => {
     expect(sdkImportViolations(source)).toEqual([]);
   });

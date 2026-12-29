@@ -60,3 +60,4 @@ audit are still required, and no other error inherits this extension.
 
 - [ADR-2026-10-09: Ship fail-closed token, chain and contract-code errors without a deprecation minor](./ADR-2026-10-09-fail-closed-errors-without-deprecation.md)
 - Accepted in the PR that added this file.
+- Rejection under `useSimplePermit` superseded by ADR-2026-12-28-malformed-metadata-approval-fallback.

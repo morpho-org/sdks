@@ -25,7 +25,7 @@ import { morphoViemExtension } from '../../src/index.js';
 import { borrow, supplyCollateral, supplyLoan } from './blue.js';
 import { setUpSingleAdapterVaultV2, submitAndAcceptVaultV2Call } from './vaultV2.js';
 
-const sourceMarket = new MarketParams({
+export const sourceMarket = new MarketParams({
   loanToken: '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2',
   collateralToken: '0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0',
   oracle: '0xbD60A6770b27E084E8617335ddE769241B0e71D8',

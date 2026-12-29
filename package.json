@@ -52,6 +52,7 @@
     "test": "dotenv -- vitest",
     "test:ci": "dotenv -- vitest run",
     "test:e2e": "dotenv -- vitest run --project morpho-sdk-fork --project evm-simulation-fork packages/morpho-sdk/test/e2e packages/evm-simulation/test/e2e",
+    "calldata-corpus:update": "UPDATE_CALLDATA_CORPUS=1 vitest run --root packages/morpho-sdk/test/corpus calldata.test.ts && oxfmt packages/morpho-sdk/test/corpus/calldata && UPDATE_CALLDATA_CORPUS=1 vitest run --root packages/morpho-sdk/test/corpus summaries.test.ts",
     "test:coverage": "bun run test --coverage",
     "coverage:report": "genhtml --hierarchical --sort --prefix \"$(pwd)\" -o coverage/lcov coverage/lcov.info",
     "changeset": "changeset",

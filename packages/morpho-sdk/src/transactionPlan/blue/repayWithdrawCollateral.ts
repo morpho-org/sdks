@@ -218,7 +218,6 @@ export function resolveBlueRepayWithdrawCollateralPlan(
  * @throws {ChainWNativeMissingError} when native funding is requested on a chain without wNative.
  * @throws {NativeAmountOnNonWNativeAssetError} when native funding targets a loan token other than wNative.
  * @throws {UnknownTokenError} when permit metadata has no usable token decimals.
- * @throws {MalformedTokenMetadataError} when token metadata returns malformed non-empty data.
  * @throws {UnexpectedRequirementSignatureError} when a signable prerequisite has no bigint nonce.
  * @throws {TransactionPlanSignatureMismatchError} when a permit request disagrees with the exact token pull.
  * @throws {MissingContractCodeError} when BlueBundlesV1 or Morpho Blue has no deployed code.

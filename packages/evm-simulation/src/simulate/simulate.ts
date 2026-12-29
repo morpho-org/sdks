@@ -225,6 +225,9 @@ export function withCcipReadDisabled(client: SimulationClient): SimulationClient
  *   without a result is treated as no code and fails calldata targets with
  *   `SimulationValidationError`. A looked-up state block without
  *   number/hash is reported as `InvalidSimulationResponseError`.
+ * - `RpcCapabilityError`: the `RpcTransportError` subclass for an endpoint that
+ *   answers `eth_simulateV1` with JSON-RPC -32601 or rejects
+ *   `validation: false`. Nothing was simulated; it is never a revert.
  *
  * Sender-outflow findings (`UnexpectedTokenTransferError`, code
  * `UNEXPECTED_TOKEN_TRANSFER`) never block or enter `failures`. They are kept in a

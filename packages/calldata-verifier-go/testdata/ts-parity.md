@@ -3,12 +3,12 @@
 Reference: the `@morpho-org/calldata-verifier` source and tests in this repository,
 at the commit that contains this file.
 
-All **546 declarations** are accounted for: **105 mapped** to Go
-tests, **429 ported** as **2721 distinct verifier inputs**, and **12 JS-only**.
+All **607 declarations** are accounted for: **120 mapped** to Go
+tests, **473 ported** as **3606 distinct verifier inputs**, and **14 JS-only**.
 A declaration using `it.each` or `test.each` may expand to multiple tests. The
 parenthesized counts below are distinct verifier inputs per ported declaration.
 
-The nine `ts-parity-*.json` files were recorded by running the TypeScript suite with a
+The `ts-parity-*.json` files were recorded by running the TypeScript suite with a
 test-only wrapper around `verifyCalldata`. They preserve the inputs, decoded call
 trees and ABI arguments, or the reported error class, field and call ID. The Go
 replay normalizes ABI integers to decimal strings, hex to lowercase, and tuple
@@ -125,6 +125,8 @@ See [regeneration instructions](parity-generation.md) after a TypeScript change.
 | `blue.test.ts:1145` | rejects a zero maximum in an all-mode Blue repay | Ported: `TestParityBlue/blue.test.ts:1145` (2) |
 | `blue.test.ts:1170` | does not allow an all-withdrawal fee to pay another account | Ported: `TestParityBlue/blue.test.ts:1170` (1) |
 | `blue.test.ts:1177` | does not allow a repay-only call to withdraw collateral | Ported: `TestParityBlue/blue.test.ts:1177` (1) |
+| `blueRequestTerms.test.ts:25` | behavior: %s may end at expires_at, never later | Ported: `TestParityBlue/blueRequestTerms.test.ts:25` (32) |
+| `blueRequestTerms.test.ts:36` | behavior: %s carries the requested origin tag | Ported: `TestParityBlue/blueRequestTerms.test.ts:36` (80) |
 | `blueSdk.test.ts:64` | requires the Base bundle for a Base Blue supply | Ported: `TestParityBlue/blueSdk.test.ts:64` (2) |
 | `blueSdk.test.ts:86` | verifies an ERC-2612 permit encoded by the Blue supply builder | Ported: `TestParityBlue/blueSdk.test.ts:86` (1) |
 | `blueSdk.test.ts:128` | verifies an SDK-built Blue withdraw in all mode and rejects $pair | Ported: `TestParityBlue/blueSdk.test.ts:128` (3) |
@@ -133,6 +135,11 @@ See [regeneration instructions](parity-generation.md) after a TypeScript change.
 | `blueSdk.test.ts:229` | verifies an SDK-built Blue withdraw with an idle reallocation and rejects a tampered one | Ported: `TestParityBlue/blueSdk.test.ts:229` (3) |
 | `blueSdk.test.ts:361` | verifies SDK-built $intent.action and rejects modified parameters | Ported: `TestParityBlue/blueSdk.test.ts:361` (57) |
 | `blueSdk.test.ts:402` | accepts a signed maxLtv up to the safe LTV over the execution buffer and rejects one above it | Ported: `TestParityBlue/blueSdk.test.ts:402` (4) |
+| `calldataCorpus.test.ts:21` | every stored action has a request or is listed as having no rule | JS-only: It checks that the TypeScript tests cover every stored SDK action; the Go tests replay the cases they produce. |
+| `calldataCorpus.test.ts:26` | accepts the stored calls of $name and rejects another target | Ported: `TestParityCorpus/calldataCorpus.test.ts:26` (124) |
+| `calldataCorpus.test.ts:35` | refuses the stored calls of $name | Ported: `TestParityCorpus/calldataCorpus.test.ts:35` (6) |
+| `calldataCorpus.test.ts:50` | accepts the stored typed data of $name and rejects another spender | Mapped: `TestCorpusSignatures` |
+| `calldataCorpus.test.ts:83` | refuses the stored typed data of $name | Mapped: `TestCorpusSignatures` |
 | `checks.test.ts:28` | rejects %s as an unsigned decimal amount | Mapped: `TestCheckNumericBounds` |
 | `checks.test.ts:41` | rejects invalid referral bps %j with a zero encoded fee | Mapped: `TestCheckNumericBounds` |
 | `checks.test.ts:64` | rejects ETH sent to a token approval | Mapped: `TestApprovalAndCanonicalEncoding` |
@@ -224,6 +231,24 @@ See [regeneration instructions](parity-generation.md) after a TypeScript change.
 | `leverageRecordedRoutes.test.ts:389` | default: accepts an SDK-built exact-output Delever over the recorded exact-output WETH to USDC route | Ported: `TestParityBlueLeverage/leverageRecordedRoutes.test.ts:389` (1) |
 | `leverageRecordedRoutes.test.ts:393` | default: accepts an SDK-built Close over the recorded exact-output WETH to USDC route | Ported: `TestParityBlueLeverage/leverageRecordedRoutes.test.ts:393` (1) |
 | `leverageRecordedRoutes.test.ts:397` | error: refuses a $name whose route pulls another amount than it signs | Ported: `TestParityBlueLeverage/leverageRecordedRoutes.test.ts:397` (4) |
+| `leverageRequest.test.ts:116` | default: accepts an SDK-built $name at its limits | Ported: `TestParityBlueLeverage/leverageRequest.test.ts:116` (5) |
+| `leverageRequest.test.ts:120` | behavior: accepts a call when %s | Ported: `TestParityBlueLeverage/leverageRequest.test.ts:120` (2) |
+| `leverageRequest.test.ts:138` | error: CalldataAmountError when a %s | Ported: `TestParityBlueLeverage/leverageRequest.test.ts:138` (13) |
+| `leverageRequest.test.ts:224` | error: CalldataAmountError when %s is passed or unusable | Ported: `TestParityBlueLeverage/leverageRequest.test.ts:224` (30) |
+| `leverageRequest.test.ts:243` | error: refuses a deadline after the limit and an unusable limit | Ported: `TestParityBlueLeverage/leverageRequest.test.ts:243` (4) |
+| `leverageRequest.test.ts:256` | error: refuses a null limits object | Ported: `TestParityBlueLeverage/leverageRequest.test.ts:256` (1) |
+| `leverageRequest.test.ts:264` | error: refuses a $name on another market or entry point | Ported: `TestParityBlueLeverage/leverageRequest.test.ts:264` (10) |
+| `leverageRequest.test.ts:276` | error: refuses an unlimited Lever LTV, an uncounted penalty and an unrequested native value | Ported: `TestParityBlueLeverage/leverageRequest.test.ts:276` (3) |
+| `leverageRequest.test.ts:288` | error: refuses a swap sent elsewhere or selling another amount | Ported: `TestParityBlueLeverage/leverageRequest.test.ts:288` (5) |
+| `leverageRequest.test.ts:316` | behavior: $intent.action pays exactly the requested fee | Ported: `TestParityBlueLeverage/leverageRequest.test.ts:316` (18) |
+| `leverageRequest.test.ts:338` | error: CalldataFeeError on a rate outside 1 to 1,000 basis points or a bad recipient | Ported: `TestParityBlueLeverage/leverageRequest.test.ts:338` (4) |
+| `leverageRequest.test.ts:398` | behavior: accepts a reported fee within the cap that the swap pays | Mapped: `TestLeverageRequestZeroExFee` |
+| `leverageRequest.test.ts:410` | error: refuses a fee above the cap, unreported, understated or unpaid | Mapped: `TestLeverageRequestZeroExFee` |
+| `leverageRequest.test.ts:433` | error: refuses a signature request: the leverage bundle takes none | Mapped: `TestLeverageRequestRefusesSignatures` |
+| `leverageRequest.test.ts:474` | error: refuses a malformed fee report | Mapped: `TestLeverageRequestMalformedFeeReport` |
+| `leverageRequest.test.ts:492` | behavior: a recorded buy-token fee of 15 basis points fits a cap of 15 | Mapped: `TestLeverageRequestBuyTokenFee` |
+| `leverageRequest.test.ts:541` | behavior: a buy-token fee on a Delever is measured on the quoted buy amount | Mapped: `TestLeverageRequestBuyTokenFee` |
+| `leverageRequestTerms.test.ts:9` | behavior: a Close carries the requested origin tag | Ported: `TestParityBlueLeverage/leverageRequestTerms.test.ts:9` (4) |
 | `midnight.sellerReceiver.test.ts:11` | %s | Mapped: `TestMidnightFillSellerReceiver` |
 | `midnight.test.ts:36` | rejects all mode and unknown units on collateral supplies | Ported: `TestParityMidnight/midnight.test.ts:36` (2) |
 | `midnight.test.ts:51` | verifies %s and rejects another market | Mapped: `TestMidnightMarketVectors` |
@@ -280,56 +305,62 @@ See [regeneration instructions](parity-generation.md) after a TypeScript change.
 | `midnight.test.ts:1838` | rejects tampered prerequisites on native supply_collateral | Ported: `TestParityMidnight/midnight.test.ts:1838` (4) |
 | `midnight.test.ts:1899` | rejects native value when the intent has no funding | Ported: `TestParityMidnight/midnight.test.ts:1899` (1) |
 | `midnight.test.ts:1907` | rejects a MidnightBundlesV2 function outside the take rules | Ported: `TestParityMidnight/midnight.test.ts:1907` (1) |
-| `midnightAdapter.test.ts:111` | accepts the requested sell %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:111` (7) |
-| `midnightAdapter.test.ts:124` | rejects a bound the builder never encodes under a slippage guard %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:124` (5) |
-| `midnightAdapter.test.ts:138` | accepts any floor up to uint128 on an all-credit sale under a slippage guard | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:138` (1) |
-| `midnightAdapter.test.ts:151` | rejects an unexpected call sequence %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:151` (4) |
-| `midnightAdapter.test.ts:159` | rejects the wrong bundle | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:159` (1) |
-| `midnightAdapter.test.ts:164` | requires the intended vault even if the bundle withdraws only repaid credit | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:164` (1) |
-| `midnightAdapter.test.ts:171` | checks the call sequence before the missing vault | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:171` (1) |
-| `midnightAdapter.test.ts:176` | fails closed without a registered bundle on chain %i | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:176` (2) |
-| `midnightAdapter.test.ts:181` | rejects native value | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:181` (1) |
-| `midnightAdapter.test.ts:186` | rejects malformed or noncanonical data %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:186` (4) |
-| `midnightAdapter.test.ts:194` | rejects an unexpected selector %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:194` (2) |
-| `midnightAdapter.test.ts:205` | rejects an unexpected or invalid adapter %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:205` (3) |
-| `midnightAdapter.test.ts:214` | rejects an altered market %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:214` (5) |
-| `midnightAdapter.test.ts:230` | rejects a loan token that differs from the trusted asset | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:230` (1) |
-| `midnightAdapter.test.ts:235` | rejects the wrong target amount or unit %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:235` (7) |
-| `midnightAdapter.test.ts:255` | rejects a weaker bound %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:255` (2) |
-| `midnightAdapter.test.ts:263` | rejects an unsupported or missing guard %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:263` (7) |
-| `midnightAdapter.test.ts:283` | rejects disallowed offer fills %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:283` (5) |
-| `midnightAdapter.test.ts:295` | accepts a lend-side offer with no seller receiver, which it never pays | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:295` (1) |
-| `midnightAdapter.test.ts:300` | rejects a fill on another market | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:300` (1) |
-| `midnightAdapter.test.ts:306` | rejects an incorrect or malformed group %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:306` (3) |
-| `midnightAdapter.test.ts:311` | rejects a maker different from the requested maker | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:311` (1) |
-| `midnightAdapter.test.ts:316` | requires all fills to use one maker when the request omits it | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:316` (1) |
-| `midnightAdapter.test.ts:322` | rejects a reduce-only offer | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:322` (1) |
-| `midnightAdapter.test.ts:328` | rejects the deadline %s | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:328` (2) |
-| `midnightAdapter.test.ts:438` | accepts a maxContinuousFee within max_continuous_fee %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:438` (3) |
-| `midnightAdapter.test.ts:448` | rejects a maxContinuousFee above max_continuous_fee or a malformed ceiling %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:448` (5) |
-| `midnightAdapter.test.ts:464` | rejects a buy bound the builder never encodes under a slippage guard %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:464` (4) |
-| `midnightAdapter.test.ts:477` | accepts the requested funding %o | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:477` (5) |
-| `midnightAdapter.test.ts:484` | accepts the requested buy %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:484` (4) |
-| `midnightAdapter.test.ts:495` | rejects a sell entrypoint for a buy and a buy entrypoint for a sell | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:495` (2) |
-| `midnightAdapter.test.ts:500` | rejects native value and the wrong bundle | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:500` (2) |
-| `midnightAdapter.test.ts:509` | rejects the wrong target amount or unit %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:509` (3) |
-| `midnightAdapter.test.ts:520` | rejects a weaker bound %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:520` (2) |
-| `midnightAdapter.test.ts:529` | rejects an unsupported guard %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:529` (4) |
-| `midnightAdapter.test.ts:542` | rejects disallowed offer fills %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:542` (5) |
-| `midnightAdapter.test.ts:558` | rejects the deadline %s | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:558` (2) |
-| `midnightAdapter.test.ts:564` | rejects another funding adapter %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:564` (11) |
-| `midnightAdapter.test.ts:602` | rejects malformed funding data %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:602` (4) |
-| `midnightAdapter.test.ts:623` | rejects a malformed taker callback %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:623` (4) |
-| `midnightAdapter.test.ts:635` | error: CalldataUnsupportedError for a nonzero boundContract | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:635` (1) |
-| `midnightAdapter.test.ts:643` | rejects another funding market %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:643` (3) |
-| `midnightAdapter.test.ts:673` | rejects midnight_market funding from the order's own market | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:673` (1) |
-| `midnightAdapter.test.ts:695` | rejects a funding market of another loan token %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:695` (2) |
-| `midnightAdapter.test.ts:726` | rejects a missing or unknown funding type %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:726` (2) |
-| `midnightAdapterSdk.test.ts:66` | verifies a $order.amount.unit sell and rejects a substituted adapter | Ported: `TestParityMidnightAdapter/midnightAdapterSdk.test.ts:66` (6) |
-| `midnightAdapterSdk.test.ts:112` | accepts the SDK's analytics metadata after the call | Ported: `TestParityMidnightAdapter/midnightAdapterSdk.test.ts:112` (1) |
-| `midnightAdapterSdk.test.ts:129` | verifies the SDK call and rejects an altered target or a weaker bound | Ported: `TestParityMidnightAdapter/midnightAdapterSdk.test.ts:129` (600) |
-| `midnightAdapterSdk.test.ts:253` | verifies the SDK call and rejects a weaker bound or another funding source | Ported: `TestParityMidnightAdapter/midnightAdapterSdk.test.ts:253` (600) |
-| `midnightAdapterSdk.test.ts:329` | verifies a buy funded by %o and rejects another funding source | Ported: `TestParityMidnightAdapter/midnightAdapterSdk.test.ts:329` (10) |
+| `midnightAdapter.test.ts:105` | accepts the requested sell %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:105` (10) |
+| `midnightAdapter.test.ts:129` | rejects a price floor the builder never encodes %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:129` (3) |
+| `midnightAdapter.test.ts:138` | rejects an offer priced below the encoded floor %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:138` (3) |
+| `midnightAdapter.test.ts:147` | rejects a shortfall beyond max_unfilled or as large as the target %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:147` (6) |
+| `midnightAdapter.test.ts:162` | rejects an unexpected call sequence %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:162` (4) |
+| `midnightAdapter.test.ts:170` | rejects the wrong bundle | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:170` (1) |
+| `midnightAdapter.test.ts:175` | requires the intended vault even if the bundle withdraws only repaid credit | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:175` (1) |
+| `midnightAdapter.test.ts:182` | checks the call sequence before the missing vault | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:182` (1) |
+| `midnightAdapter.test.ts:187` | fails closed without a registered bundle on chain %i | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:187` (2) |
+| `midnightAdapter.test.ts:192` | rejects native value | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:192` (1) |
+| `midnightAdapter.test.ts:197` | rejects malformed or noncanonical data %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:197` (4) |
+| `midnightAdapter.test.ts:205` | rejects an unexpected selector %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:205` (2) |
+| `midnightAdapter.test.ts:216` | rejects an unexpected or invalid adapter %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:216` (3) |
+| `midnightAdapter.test.ts:225` | rejects an altered market %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:225` (5) |
+| `midnightAdapter.test.ts:241` | rejects a loan token that differs from the trusted asset | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:241` (1) |
+| `midnightAdapter.test.ts:246` | rejects the wrong target amount or unit %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:246` (7) |
+| `midnightAdapter.test.ts:266` | rejects a weaker price limit %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:266` (2) |
+| `midnightAdapter.test.ts:274` | rejects an unsupported or missing guard %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:274` (9) |
+| `midnightAdapter.test.ts:296` | rejects disallowed offer fills %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:296` (5) |
+| `midnightAdapter.test.ts:308` | accepts a lend-side offer with no seller receiver, which it never pays | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:308` (1) |
+| `midnightAdapter.test.ts:313` | rejects a fill on another market | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:313` (1) |
+| `midnightAdapter.test.ts:319` | rejects an incorrect or malformed group %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:319` (3) |
+| `midnightAdapter.test.ts:324` | rejects a maker different from the requested maker | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:324` (1) |
+| `midnightAdapter.test.ts:329` | requires all fills to use one maker when the request omits it | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:329` (1) |
+| `midnightAdapter.test.ts:335` | rejects a reduce-only offer | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:335` (1) |
+| `midnightAdapter.test.ts:341` | rejects the deadline %s | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:341` (2) |
+| `midnightAdapter.test.ts:457` | accepts a maxContinuousFee within max_continuous_fee %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:457` (3) |
+| `midnightAdapter.test.ts:467` | rejects a maxContinuousFee above max_continuous_fee or a malformed ceiling %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:467` (5) |
+| `midnightAdapter.test.ts:483` | requires max_continuous_fee | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:483` (1) |
+| `midnightAdapter.test.ts:490` | rejects a price cap the builder never encodes %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:490` (3) |
+| `midnightAdapter.test.ts:499` | rejects a shortfall beyond max_unfilled or as large as the target %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:499` (3) |
+| `midnightAdapter.test.ts:514` | rejects a buy without offers, which carries no funding source to check | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:514` (1) |
+| `midnightAdapter.test.ts:519` | rejects %i taker callbacks for two offers | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:519` (3) |
+| `midnightAdapter.test.ts:528` | checks the funding source of every offer | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:528` (2) |
+| `midnightAdapter.test.ts:538` | accepts the requested funding %o | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:538` (5) |
+| `midnightAdapter.test.ts:545` | accepts the requested buy %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:545` (4) |
+| `midnightAdapter.test.ts:560` | rejects a sell entrypoint for a buy and a buy entrypoint for a sell | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:560` (2) |
+| `midnightAdapter.test.ts:565` | rejects native value and the wrong bundle | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:565` (2) |
+| `midnightAdapter.test.ts:574` | rejects the wrong target amount or unit %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:574` (3) |
+| `midnightAdapter.test.ts:585` | rejects a weaker price limit %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:585` (2) |
+| `midnightAdapter.test.ts:594` | rejects an unsupported guard %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:594` (6) |
+| `midnightAdapter.test.ts:609` | rejects disallowed offer fills %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:609` (5) |
+| `midnightAdapter.test.ts:625` | rejects the deadline %s | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:625` (2) |
+| `midnightAdapter.test.ts:631` | rejects another funding adapter %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:631` (11) |
+| `midnightAdapter.test.ts:669` | rejects malformed funding data %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:669` (4) |
+| `midnightAdapter.test.ts:690` | rejects a malformed taker callback %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:690` (4) |
+| `midnightAdapter.test.ts:702` | error: CalldataUnsupportedError for a nonzero boundContract | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:702` (1) |
+| `midnightAdapter.test.ts:710` | rejects another funding market %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:710` (3) |
+| `midnightAdapter.test.ts:740` | rejects midnight_market funding from the order's own market | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:740` (1) |
+| `midnightAdapter.test.ts:762` | rejects a funding market of another loan token %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:762` (2) |
+| `midnightAdapter.test.ts:793` | rejects a missing or unknown funding type %# | Ported: `TestParityMidnightAdapter/midnightAdapter.test.ts:793` (2) |
+| `midnightAdapterSdk.test.ts:56` | verifies a $order.amount.unit sell and rejects a substituted adapter | Ported: `TestParityMidnightAdapter/midnightAdapterSdk.test.ts:56` (6) |
+| `midnightAdapterSdk.test.ts:93` | accepts the SDK's analytics metadata after the call | Ported: `TestParityMidnightAdapter/midnightAdapterSdk.test.ts:93` (1) |
+| `midnightAdapterSdk.test.ts:109` | verifies the SDK call and rejects an altered target or a weaker bound | Ported: `TestParityMidnightAdapter/midnightAdapterSdk.test.ts:109` (800) |
+| `midnightAdapterSdk.test.ts:234` | verifies the SDK call and rejects a weaker bound or another funding source | Ported: `TestParityMidnightAdapter/midnightAdapterSdk.test.ts:234` (800) |
+| `midnightAdapterSdk.test.ts:319` | verifies a buy funded by %o and rejects another funding source | Ported: `TestParityMidnightAdapter/midnightAdapterSdk.test.ts:319` (10) |
 | `midnightMakers.test.ts:337` | default: accepts the Actions API %s fixture | Ported: `TestParityMidnightMakers/midnightMakers.test.ts:337` (6) |
 | `midnightMakers.test.ts:347` | behavior: accepts an SDK-built $action $type publication | Ported: `TestParityMidnightMakers/midnightMakers.test.ts:347` (8) |
 | `midnightMakers.test.ts:356` | behavior: accepts collateral supplied with native funding on make_borrow | Ported: `TestParityMidnightMakers/midnightMakers.test.ts:356` (1) |
@@ -461,6 +492,17 @@ See [regeneration instructions](parity-generation.md) after a TypeScript change.
 | `midnightSdk.test.ts:253` | verifies an SDK-built Midnight withdrawal with a deadline inside the borrow cutoff | Ported: `TestParityMidnight/midnightSdk.test.ts:253` (1) |
 | `midnightSdk.test.ts:304` | verifies SDK-built $intent.action and rejects modified parameters | Ported: `TestParityMidnight/midnightSdk.test.ts:304` (69) |
 | `midnightSdk.test.ts:350` | verifies SDK-built native midnight.supply_collateral and rejects modified parameters | Ported: `TestParityMidnight/midnightSdk.test.ts:350` (12) |
+| `repayLimit.test.ts:116` | default | Ported: `TestParityBlue/repayLimit.test.ts:116` (2) |
+| `repayLimit.test.ts:123` | behavior: caps a repay in shares and one that withdraws collateral | Ported: `TestParityBlue/repayLimit.test.ts:123` (4) |
+| `repayLimit.test.ts:148` | error: CalldataAmountError for a full repay that pulls %s above the cap | Ported: `TestParityBlue/repayLimit.test.ts:148` (3) |
+| `repayLimit.test.ts:161` | error: CalldataAmountError for an exact repay above the cap | Ported: `TestParityBlue/repayLimit.test.ts:161` (1) |
+| `repayLimit.test.ts:168` | error: CalldataAmountError for the unusable cap "%s" | Ported: `TestParityBlue/repayLimit.test.ts:168` (7) |
+| `repayLimit.test.ts:181` | error: CalldataAmountError for a null cap | Ported: `TestParityBlue/repayLimit.test.ts:181` (1) |
+| `repayLimit.test.ts:190` | signature: a permit up to the cap is accepted for a repay in shares or all | Mapped: `TestRepayLimitPermit` |
+| `repayLimit.test.ts:198` | signature: a permit of zero, above the cap or unlimited throws | Mapped: `TestRepayLimitPermit` |
+| `repayLimit.test.ts:208` | signature: the cap also lowers the bound of an exact repay permit | Mapped: `TestRepayLimitExactPermit` |
+| `repayLimit.test.ts:227` | signature: a cap below an exact repay is refused before a permit or an authorization | Mapped: `TestRepayLimitBelowExactRepay` |
+| `repayLimit.test.ts:284` | signature: a capped permit keeps every other permit check | Mapped: `TestRepayLimitKeepsPermitChecks` |
 | `signatures.test.ts:167` | default | Mapped: `TestSignatureRequestVector` |
 | `signatures.test.ts:217` | behavior: accepts unlimited vault-share permits for the bundle the exit targets | Mapped: `TestSignatureVaultSharePermits` |
 | `signatures.test.ts:244` | behavior: checks Blue permits against the market parameters | Mapped: `TestSignatureBluePermits` |
@@ -509,6 +551,25 @@ See [regeneration instructions](parity-generation.md) after a TypeScript change.
 | `signatures.test.ts:883` | behavior: a repay permit carries no referral fee without a valid fee recipient | Mapped: `TestSignatureRepayReferralRecipient` |
 | `signatures.test.ts:895` | error: CalldataChainError for a non-positive chain before the registry lookup | Mapped: `TestSignatureChainZero` |
 | `signatures.test.ts:913` | error: CalldataUnsupportedError for a full or share-mode repay permit without market parameters | Mapped: `TestSignatureRepayNonAssetPermitWithoutMarketParams` |
+| `vaultLimits.test.ts:125` | default | Ported: `TestParityVault/vaultLimits.test.ts:125` (3) |
+| `vaultLimits.test.ts:135` | behavior: a price better than the limit is accepted | Ported: `TestParityVault/vaultLimits.test.ts:135` (2) |
+| `vaultLimits.test.ts:142` | error: CalldataAmountError for a price one unit worse than the limit | Ported: `TestParityVault/vaultLimits.test.ts:142` (2) |
+| `vaultLimits.test.ts:155` | error: CalldataAmountError for the unusable limit "%s" | Ported: `TestParityVault/vaultLimits.test.ts:155` (10) |
+| `vaultLimits.test.ts:167` | error: CalldataAmountError for a null limit | Ported: `TestParityVault/vaultLimits.test.ts:167` (2) |
+| `vaultLimits.test.ts:178` | default | Ported: `TestParityVault/vaultLimits.test.ts:178` (2) |
+| `vaultLimits.test.ts:195` | error: CalldataFeeError for a penalty above the cap on any exited adapter | Ported: `TestParityVault/vaultLimits.test.ts:195` (3) |
+| `vaultLimits.test.ts:221` | error: CalldataFeeError for the worst of two rates listed for one adapter | Ported: `TestParityVault/vaultLimits.test.ts:221` (1) |
+| `vaultLimits.test.ts:231` | error: CalldataFeeError for an exited adapter without a listed penalty | Ported: `TestParityVault/vaultLimits.test.ts:231` (3) |
+| `vaultLimits.test.ts:257` | error: CalldataFeeError for listed penalties without a cap | Ported: `TestParityVault/vaultLimits.test.ts:257` (1) |
+| `vaultLimits.test.ts:265` | error: a null list or a malformed penalty is refused | Ported: `TestParityVault/vaultLimits.test.ts:265` (2) |
+| `vaultLimits.test.ts:282` | error: CalldataUnsupportedError for a limit the action cannot enforce | Ported: `TestParityVault/vaultLimits.test.ts:282` (11) |
+| `vaultLimits.test.ts:327` | behavior: a %s may end at expires_at, never later | Ported: `TestParityVault/vaultLimits.test.ts:327` (12) |
+| `vaultLimits.test.ts:335` | error: CalldataCallError for a deposit that never expires | Ported: `TestParityVault/vaultLimits.test.ts:335` (1) |
+| `vaultLimits.test.ts:353` | behavior: a %s carries the requested tag | Ported: `TestParityVault/vaultLimits.test.ts:353` (45) |
+| `vaultLimits.test.ts:375` | error: CalldataCallError for a malformed requested tag | Ported: `TestParityVault/vaultLimits.test.ts:375` (4) |
+| `vaultLimits.test.ts:433` | signature: an unusable vault limit is refused before its permit is returned | Mapped: `TestVaultLimitsBeforePermit` |
+| `vaultLimits.test.ts:471` | signature: a malformed origin tag is refused before the permit is returned | Mapped: `TestOriginBeforePermit` |
+| `vaultLimits.test.ts:484` | the exit bundle ABI ends every checked call with its deadline | JS-only: It reads the TypeScript ABI and calls no verifier; the Go ABIs come from the same snapshot. |
 | `vaultMidnight.test.ts:32` | deallocates adapter credit only to the parent vault for the resolved units | Ported: `TestParityVaultMidnight/vaultMidnight.test.ts:32` (11) |
 | `vaultMidnight.test.ts:86` | cancels exactly one group through the adapter | Ported: `TestParityVaultMidnight/vaultMidnight.test.ts:86` (9) |
 | `vaultMidnight.test.ts:106` | checks adapter rate publication with isSubRatifier=%s | Ported: `TestParityVaultMidnight/vaultMidnight.test.ts:106` (31) |
@@ -564,6 +625,6 @@ See [regeneration instructions](parity-generation.md) after a TypeScript change.
 | `verifyCalldata.test.ts:814` | checks the market in an in-kind redemption | Ported: `TestParityVault/verifyCalldata.test.ts:814` (2) |
 | `verifyCalldata.test.ts:831` | reports a missing withdrawal amount as an amount.unit error | Ported: `TestParityVault/verifyCalldata.test.ts:831` (1) |
 | `verifyCalldata.test.ts:848` | requires the action-specific intent fields | JS-only: TypeScript compile-time union and required-property assertions do not apply to Go's struct API. |
-| `verifyCalldata.test.ts:931` | default: production source imports morpho-sdk ABIs and only the 0x swap check from the root | JS-only: The JavaScript SDK import-boundary assertions do not apply to the Go module. |
-| `verifyCalldata.test.ts:942` | error: flags %s | JS-only: The JavaScript SDK import-boundary assertions do not apply to the Go module. |
-| `verifyCalldata.test.ts:962` | behavior: allows %s | JS-only: The JavaScript SDK import-boundary assertions do not apply to the Go module. |
+| `verifyCalldata.test.ts:916` | default: production source imports morpho-sdk ABIs and only the 0x swap check from the root | JS-only: The JavaScript SDK import-boundary assertions do not apply to the Go module. |
+| `verifyCalldata.test.ts:927` | error: flags %s | JS-only: The JavaScript SDK import-boundary assertions do not apply to the Go module. |
+| `verifyCalldata.test.ts:946` | behavior: allows %s | JS-only: The JavaScript SDK import-boundary assertions do not apply to the Go module. |

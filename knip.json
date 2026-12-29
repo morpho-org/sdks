@@ -15,7 +15,7 @@
       "ignore": ["src/queries/**/index.ts"]
     },
     "packages/morpho-sdk": {
-      "entry": ["examples/**/*.ts"]
+      "entry": ["examples/**/*.ts", "test/corpus/vitest.config.ts"]
     },
     "packages/wdk-protocol-lending-morpho-evm": {
       "entry": ["bare.js"]

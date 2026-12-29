@@ -91,6 +91,16 @@ function mockPermitToken(scenario = 'matching', token: Address = usdc) {
             types: { EIP712Domain: getTypesForEIP712Domain({ domain }) },
           }),
   });
+  if (scenario === 'malformed') {
+    handle.dispatch.set(`${token.toLowerCase()}|0x84b0196e`, '0xdeadbeef'); // eip712Domain()
+  }
+  // PERMIT_TYPEHASH(): DAI's permit struct, or absent.
+  handle.dispatch.set(
+    `${token.toLowerCase()}|0x30adf81f`,
+    scenario === 'DAI permit'
+      ? '0xea2aa0a1be11a07ed86d755c93467f4f82362b452371d1ba94d1715123511acb'
+      : '0x',
+  );
   return handle;
 }
 
@@ -131,6 +141,7 @@ test('signs a version 2 permit for cbBTC, which the address registry does not li
     result: '2',
   });
   handle.dispatch.set(`${token.toLowerCase()}|0x84b0196e`, '0x');
+  handle.dispatch.set(`${token.toLowerCase()}|0x30adf81f`, '0x'); // PERMIT_TYPEHASH()
 
   const permit = await getTokenPermit(handle.client, { ...params, token });
 
@@ -140,8 +151,13 @@ test('signs a version 2 permit for cbBTC, which the address registry does not li
     chainId: mainnet.id,
     verifyingContract: token,
   });
-  // nonces, the four metadata reads, DOMAIN_SEPARATOR and version().
-  expect(handle.request.mock.calls.filter(([call]) => call.method === 'eth_call')).toHaveLength(7);
+  // nonces, the four metadata reads, DOMAIN_SEPARATOR, PERMIT_TYPEHASH and version().
+  expect(handle.request.mock.calls.filter(([call]) => call.method === 'eth_call')).toHaveLength(8);
+});
+
+test("returns undefined for a token whose PERMIT_TYPEHASH is DAI's", async () => {
+  const handle = mockPermitToken('DAI permit');
+  expect(await getTokenPermit(handle.client, params)).toBeUndefined();
 });
 
 test('returns undefined for DAI without reading its nonce', async () => {
@@ -177,7 +193,7 @@ test('propagates nonce transport errors instead of treating the token as unsuppo
   });
 });
 
-test.each(['wrong chain', 'wrong token', 'extensions', 'mismatch'])(
+test.each(['wrong chain', 'wrong token', 'extensions', 'mismatch', 'malformed'])(
   'returns undefined for an ineligible permit domain: %s',
   async (scenario) => {
     const handle = mockPermitToken(scenario);

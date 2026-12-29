@@ -349,26 +349,28 @@ for (const kind of ['takeLend', 'supplyCollateralMakeBorrow'] as const) {
             bytecode: '0x60006000fd',
           });
           await withProxy({ client, faults: [] }, async (proxy) => {
-            const error = await expectFailClosed(
-              simulateOrThrow(configFor(proxy.url), {
-                ...params,
-                limits: {
-                  ...params.limits,
-                  operations: params.limits.operations.map((operation) => {
-                    if (
-                      operation.type !== 'midnightSupplyCollateral' &&
-                      operation.type !== 'midnightSupplyCollateralMakeBorrow'
-                    )
-                      throw new Error('Unexpected Midnight operation');
-                    const { market: _market, ...limit } = operation;
-                    return { ...limit, assetPaid: revertingToken };
-                  }),
-                },
-              }),
-              'integrity',
-            );
-            expect(error).toBeInstanceOf(SlippageCheckUnavailableError);
-            expect(error.cause).toMatchObject({ code: 3 });
+            const rejection: unknown = await simulateOrThrow(configFor(proxy.url), {
+              ...params,
+              limits: {
+                ...params.limits,
+                operations: params.limits.operations.map((operation) => {
+                  if (
+                    operation.type !== 'midnightSupplyCollateral' &&
+                    operation.type !== 'midnightSupplyCollateralMakeBorrow'
+                  )
+                    throw new Error('Unexpected Midnight operation');
+                  const { market: _market, ...limit } = operation;
+                  return { ...limit, assetPaid: revertingToken };
+                }),
+              },
+            }).catch((error: unknown) => error);
+            // Each planned read of the reverting token reports its own failure.
+            if (!(rejection instanceof AggregateError)) throw rejection;
+            for (const failure of rejection.errors) {
+              const error = await expectFailClosed(Promise.reject(failure), 'integrity');
+              expect(error).toBeInstanceOf(SlippageCheckUnavailableError);
+              expect(error.cause).toMatchObject({ code: 3 });
+            }
             expect(
               proxy.log
                 .filter((entry) => entry.method === 'eth_simulateV1')

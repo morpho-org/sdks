@@ -135,3 +135,4 @@ same security checks, and a consumer that skipped one had no failing check to te
 
 - ADR-2026-10-21-unlimited-sdk-approvals
 - ADR-2026-12-11-zero-ex-response-signatures
+- The refusal of every `blue.repay` permit in shares or `all` superseded by ADR-2026-12-29-capped-repay-permits.

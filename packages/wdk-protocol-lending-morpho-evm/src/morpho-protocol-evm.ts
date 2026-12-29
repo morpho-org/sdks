@@ -319,10 +319,6 @@ export interface PreparedMorphoSupply {
    * @throws {ExpiredDeadlineError} when the prepared deposit's execution deadline has passed.
    * @throws {UnknownTokenError} when the token's `decimals()` reverts, has no code, returns
    *   undecodable data, or is out of range.
-   * @throws {MalformedTokenMetadataError} when the token's `eip712Domain()` or
-   *   `bytes32` `name`/`symbol` retry returns non-empty data that does not decode, or, unless
-   *   `supportDeployless` is `false`, when the deployless query reports malformed
-   *   `name()`/`symbol()`/`eip712Domain()` returndata (no fallback).
    * @throws {MissingContractCodeError} when a fixed bundles or protocol contract has no code
    *   at its registered address.
    * @throws {viem.BaseError} when a required chain, allowance, nonce, or token metadata read fails.
@@ -2088,10 +2084,6 @@ export default class MorphoProtocolEvm extends LendingProtocol {
    * @throws {ChainIdMismatchError} when the provider chain changes or conflicts with the configured target.
    * @throws {UnknownTokenError} when the token's `decimals()` reverts, has no code, returns
    *   undecodable data, or is out of range.
-   * @throws {MalformedTokenMetadataError} when the token's `eip712Domain()` or
-   *   `bytes32` `name`/`symbol` retry returns non-empty data that does not decode, or, unless
-   *   `supportDeployless` is `false`, when the deployless query reports malformed
-   *   `name()`/`symbol()`/`eip712Domain()` returndata (no fallback).
    * @throws {MissingContractCodeError} when a fixed bundles or protocol contract has no code
    *   at its registered address.
    * @throws {viem.BaseError} when a position, allowance, or nonce read fails.
@@ -2347,10 +2339,6 @@ export default class MorphoProtocolEvm extends LendingProtocol {
    * @throws {MixedBlueCollateralFundingError} when ERC-20 and native funding are both supplied.
    * @throws {UnknownTokenError} when the token's `decimals()` reverts, has no code, returns
    *   undecodable data, or is out of range.
-   * @throws {MalformedTokenMetadataError} when the token's `eip712Domain()` or
-   *   `bytes32` `name`/`symbol` retry returns non-empty data that does not decode, or, unless
-   *   `supportDeployless` is `false`, when the deployless query reports malformed
-   *   `name()`/`symbol()`/`eip712Domain()` returndata (no fallback).
    * @throws {MissingContractCodeError} when a fixed bundles or protocol contract has no code
    *   at its registered address.
    * @throws {viem.BaseError} when an allowance, nonce, or token-metadata read fails.

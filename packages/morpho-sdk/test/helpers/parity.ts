@@ -12,9 +12,11 @@ import {
   type Hex,
   hashDomain,
   isAddressEqual,
+  keccak256,
   maxUint256,
   parseAbi,
   type TypedData,
+  toBytes,
   toFunctionSelector,
   zeroAddress,
 } from 'viem';
@@ -148,7 +150,9 @@ export function nonceProbes(handle: MockClientHandle<Chain>, token: Address) {
  * separator; `"separatorOnly"` serves only a matching separator; `"separatorMismatch"` and
  * `"separatorRevert"` serve no ERC-5267 domain and a wrong or reverting separator;
  * `"wrongChain"`, `"wrongToken"` and `"extensions"` serve an ERC-5267 domain with that defect;
- * `"missing"` serves neither a name nor an ERC-5267 domain.
+ * `"malformed"` serves an undecodable ERC-5267 domain with a matching separator;
+ * `"missing"` serves neither a name nor an ERC-5267 domain; `"daiTypehash"` serves a matching domain
+ * with the `PERMIT_TYPEHASH` of DAI's permit, which no other case serves.
  */
 export type PermitDomain =
   | 'eip712Domain'
@@ -158,12 +162,18 @@ export type PermitDomain =
   | 'wrongChain'
   | 'wrongToken'
   | 'extensions'
-  | 'missing';
+  | 'malformed'
+  | 'missing'
+  | 'daiTypehash';
 
 const nameSelector = toFunctionSelector('function name()');
 const eip712DomainSelector = toFunctionSelector('function eip712Domain()');
 const domainSeparatorSelector = toFunctionSelector('function DOMAIN_SEPARATOR()');
 const versionSelector = toFunctionSelector('function version()');
+const permitTypehashSelector = toFunctionSelector('function PERMIT_TYPEHASH()');
+const daiPermitTypehash = keccak256(
+  toBytes('Permit(address holder,address spender,uint256 nonce,uint256 expiry,bool allowed)'),
+);
 
 /** Serves `token`'s ERC-20 metadata and the ERC-2612 domain `permitDomain` describes. */
 export function mockPermitDomain(
@@ -221,9 +231,16 @@ export function mockPermitDomain(
           }),
   });
   const key = (selector: Hex) => `${token.toLowerCase()}|${selector}`;
+  handle.dispatch.set(
+    key(permitTypehashSelector),
+    permitDomain === 'daiTypehash' ? daiPermitTypehash : '0x',
+  );
   if (['separatorOnly', 'separatorMismatch', 'separatorRevert', 'missing'].includes(permitDomain)) {
     handle.dispatch.set(key(eip712DomainSelector), '0x');
     handle.dispatch.set(key(versionSelector), '0x');
+  }
+  if (permitDomain === 'malformed') {
+    handle.dispatch.set(key(eip712DomainSelector), '0xdeadbeef');
   }
   if (permitDomain === 'missing') {
     handle.dispatch.set(key(nameSelector), '0x');

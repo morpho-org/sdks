@@ -31,7 +31,7 @@ import { vaultMidnightRules } from './vaultMidnight.js';
 
 type Rule = (
   intent: CalldataIntent,
-  context: { calls: readonly CalldataCall[]; chain: ChainAddresses },
+  context: { calls: readonly CalldataCall[]; chain: ChainAddresses; estimatedSwap?: unknown },
 ) => readonly DecodedCalldataCall[];
 const rules: Readonly<Partial<Record<string, Rule>>> = {
   ...vaultRules,
@@ -50,9 +50,6 @@ const rules: Readonly<Partial<Record<string, Rule>>> = {
  *
  * @deprecated Use `verifyActionResponse`, which also authenticates the response proof for every decision
  * and binds the response to the intent. `verifyCalldata` is removed at the next major.
- *
- * **Unaudited:** `vault_v2.midnight_adapter_buy` and `vault_v2.midnight_adapter_sell` call MidnightAdapterBundlesV1,
- * which has not been audited.
  *
  * To use proof verification, fetch JWKS from `/.well-known/morpho-actions-jwks.json`
  * on the trusted Actions origin and supply the exact exchange bytes and current
@@ -138,9 +135,11 @@ export function verifyCalldata(
 }
 
 /** @internal */
+// oxlint-disable-next-line eslint/max-params -- The swap report exists only for a call read from a response.
 export function verifyCalls(
   intent: CalldataIntent,
   calls: readonly CalldataCall[],
+  estimatedSwap?: unknown,
 ): readonly DecodedCalldataCall[] {
   if (!Array.isArray(calls)) {
     throw new CalldataCallError('calls');
@@ -191,5 +190,5 @@ export function verifyCalls(
   if (rule == null) {
     throw new CalldataCallError('action', first);
   }
-  return Object.freeze(rule(intent, { calls, chain }));
+  return Object.freeze(rule(intent, { calls, chain, estimatedSwap }));
 }

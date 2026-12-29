@@ -278,26 +278,37 @@ function resolveRepayTarget(
   };
 }
 
+/**
+ * Rejects a buy's continuous fee ceiling below the market's fee, or more than 10% above it.
+ *
+ * @internal
+ */
+export const validateMidnightContinuousFeeCeiling = ({
+  maxContinuousFee,
+  continuousFee,
+}: {
+  readonly maxContinuousFee: bigint;
+  readonly continuousFee: bigint;
+}): void => {
+  if (maxContinuousFee < continuousFee) {
+    throw new MidnightContinuousFeeAboveMaxError({ maxContinuousFee, continuousFee });
+  }
+  const limit =
+    continuousFee + MathLib.mulDivDown(continuousFee, MIDNIGHT_MAX_TAKE_SLIPPAGE, MathLib.WAD);
+  if (maxContinuousFee > limit) {
+    throw new MidnightContinuousFeeCeilingTooLooseError({ maxContinuousFee, continuousFee, limit });
+  }
+};
+
 /** Rejects excessive continuous fees and reduce-only buys exceeding debt. @internal */
 function assertMidnightBuyBounds(params: MidnightTakeFeasibilityParams, marketFee: bigint): void {
   if (params.side !== 'buy') {
     return;
   }
-  if (params.maxContinuousFee < marketFee) {
-    throw new MidnightContinuousFeeAboveMaxError({
-      maxContinuousFee: params.maxContinuousFee,
-      continuousFee: marketFee,
-    });
-  }
-  const maxFeeCeiling =
-    marketFee + MathLib.mulDivDown(marketFee, MIDNIGHT_MAX_TAKE_SLIPPAGE, MathLib.WAD);
-  if (params.maxContinuousFee > maxFeeCeiling) {
-    throw new MidnightContinuousFeeCeilingTooLooseError({
-      maxContinuousFee: params.maxContinuousFee,
-      continuousFee: marketFee,
-      limit: maxFeeCeiling,
-    });
-  }
+  validateMidnightContinuousFeeCeiling({
+    maxContinuousFee: params.maxContinuousFee,
+    continuousFee: marketFee,
+  });
   const { debt, target: buyTarget } = params;
   if (debt !== undefined) {
     // Reduce-only buys fill at most the debt, and an assets target pays at most one asset per unit.

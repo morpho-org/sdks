@@ -463,8 +463,7 @@ function checkGuardType({ intent, call }: Context) {
   throw new CalldataUnsupportedError('guard.type', call.id);
 }
 
-/** @internal */
-export function checkAmountGuard(
+function checkAmountGuard(
   { unit, target, bound }: { unit: 'assets' | 'units'; target: bigint; bound: bigint },
   { intent, call }: GuardContext,
 ) {
@@ -740,6 +739,7 @@ type OfferFills = readonly {
     readonly maker: Address;
     readonly receiverIfMakerIsSeller: Address;
     readonly group: Hex;
+    readonly tick: bigint;
     readonly reduceOnly: boolean;
   };
   readonly units: bigint;

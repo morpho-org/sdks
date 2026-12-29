@@ -1,4 +1,9 @@
-import { BASE_HISTORICAL_FORK_BLOCK, getErpcForkUrl, MAINNET_FORK_BLOCK } from '@morpho-org/test';
+import {
+  BASE_FORK_BLOCK,
+  BASE_HISTORICAL_FORK_BLOCK,
+  getErpcForkUrl,
+  MAINNET_FORK_BLOCK,
+} from '@morpho-org/test';
 import { createViemTest } from '@morpho-org/test/vitest';
 import { base, mainnet } from 'viem/chains';
 
@@ -49,6 +54,15 @@ export const vaultV2Test: ReturnType<typeof createViemTest<typeof base>> = creat
   pruneHistory: false,
   stepsTracing: false,
 });
+
+/** Shared Base fork block, with live Vault V1.0 and V1.1 supply queues of 1 to 6 markets. */
+export const vaultV1DepositTest: ReturnType<typeof createViemTest<typeof base>> = createViemTest(
+  base,
+  {
+    forkUrl: getErpcForkUrl(base.id, process.env.ERPC_SECRET),
+    forkBlockNumber: BASE_FORK_BLOCK,
+  },
+);
 
 /** This test preserves historical ERC-3643 issuer and recipient eligibility. */
 export const erc3643Test: ReturnType<typeof createViemTest<typeof base>> = createViemTest(base, {

@@ -46,6 +46,23 @@ const createMidnightAddresses = () => ({
   permit2: randomAddress(),
 });
 
+const midnightAdapterBundleDeployments = [
+  [ChainId.EthMainnet, '0xAe91f4760146B1C4FC8b69bfb542FF11bdD19596', 26_724_775n],
+  [ChainId.BaseMainnet, '0x2370E8311b9C9e23931faC3b5B2DA068e61eb4E7', 76_108_168n],
+  [ChainId.PolygonMainnet, '0xD68Bd2b648DE374E5855A23e10235896C037eea5', 99_804_326n],
+  [ChainId.ArbitrumMainnet, '0xC18ea2b56bd901549Eb9440Bc9Fb222A36eF94f0', 537_270_279n],
+  [ChainId.OptimismMainnet, '0xf68D6D2977B7A236cD5E93E4983969E1575CaDB5', 161_406_622n],
+  [ChainId.WorldChainMainnet, '0xc542bBAE49ea042CD1a7Cc9c9126242b2b0ff65B', 39_538_191n],
+  [ChainId.Unichain, '0xc9f5589d9A1A8e8E184809C32e815CEaAFBFd272', 67_663_664n],
+  [ChainId.KatanaMainnet, '0xA18D3937922745E6Ec729C1fC50b43FBe59d8C7F', 51_669_210n],
+  [ChainId.MonadMainnet, '0xBD755A1E98bf4BBCEba5687c8a84901ca708b8bD', 134_569_347n],
+  [ChainId.StableMainnet, '0x31449A3F9666FE4492e5B907043Ffd4f5668fdf4', 52_207_307n],
+  [ChainId.TempoMainnet, '0x254855DE1274D3906b0dbd85f90b72165f22DA7a', 55_970_448n],
+  [ChainId.ArcMainnet, '0x629A4251d93911aD64fc2FdCCF12a47919869644', 38_637_685n],
+  [ChainId.RobinhoodMainnet, '0xA31C1466c425F8fc84a25e38f1ECdAEefe3e4542', 147_942_348n],
+  [ChainId.AlpenMainnet, '0xB1d72Bd739fD1Eb5791f91106b9BAD4ee79aefFd', 2_239_957n],
+] as const;
+
 const createBlueAddresses = () =>
   ({
     blue: randomAddress(),
@@ -142,6 +159,9 @@ describe('getChainAddress', () => {
 
   test('error: UnknownAddressError for the unregistered MidnightAdapterBundlesV1', () => {
     for (const chainId of Object.keys(addressesRegistry).map(Number)) {
+      if (midnightAdapterBundleDeployments.some(([registered]) => registered === chainId)) {
+        continue;
+      }
       expect(() => getChainAddress(chainId, 'bundles.midnightAdapterBundlesV1')).toThrow(
         UnknownAddressError,
       );
@@ -169,6 +189,14 @@ describe('getChainAddress', () => {
 });
 
 describe('addressesRegistry', () => {
+  test.each(midnightAdapterBundleDeployments)(
+    'behavior: exposes MidnightAdapterBundlesV1 and its creation block on chain %i',
+    (...[chainId, address, block]) => {
+      expect(getChainAddress(chainId, 'bundles.midnightAdapterBundlesV1')).toBe(address);
+      expect(deployments[chainId].bundles?.midnightAdapterBundlesV1).toBe(block);
+    },
+  );
+
   test.each([
     ['blue', '0x056Bc53136978BC5C4e5223376e5bb597acd1C7D', 1_531_751n],
     ['adaptiveCurveIrm', '0xC11A0f6dB0613a088Bf73740430831647110Dcfa', 1_531_751n],
@@ -196,11 +224,13 @@ describe('addressesRegistry', () => {
       vaultExitBundlesV1: '0xDD1a91fA8bC97bd7622c387F503c800125075A90',
       vaultBundlesV1: '0x9e6F4ca37eDe2E48FcecE993F9A3D79bcc07c6D7',
       blueBundlesV1: '0xa3e4be8fB302A9674810300775a4FA6AAF8a9335',
+      midnightAdapterBundlesV1: '0xB1d72Bd739fD1Eb5791f91106b9BAD4ee79aefFd',
     });
     expect(deployments[ChainId.AlpenMainnet].bundles).toStrictEqual({
       vaultExitBundlesV1: 1_531_763n,
       vaultBundlesV1: 1_531_762n,
       blueBundlesV1: 1_531_764n,
+      midnightAdapterBundlesV1: 2_239_957n,
     });
   });
 

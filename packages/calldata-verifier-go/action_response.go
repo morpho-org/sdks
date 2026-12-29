@@ -152,7 +152,7 @@ func VerifyActionResponse(input ActionResponseInput) (ActionResponseVerification
 	if !ok {
 		return none, callError("response.calls", nil)
 	}
-	decoded, err := verifyCalls(bound, calls, input.Registry)
+	decoded, err := verifyCalls(bound, calls, input.Registry, data["estimated_swap"])
 	if err != nil {
 		return none, err
 	}

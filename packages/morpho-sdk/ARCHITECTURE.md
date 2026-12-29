@@ -323,18 +323,25 @@ For ERC-20 deposits, `getBundlesTokenRequirements` checks the direct allowance t
 first. An allowance to canonical Permit2 does not count toward this check. The first applicable
 route below determines the requirements:
 
-| Route                                                                                                          | Prerequisites                                                                                                                                                                                               |
-| -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| All routes                                                                                                     | Check ERC-20 allowance to VaultBundlesV1 first; return no token requirement when it already covers the amount.                                                                                              |
-| Insufficient allowance, `supportSignature: false` (default)                                                    | Return an unlimited approval, preceded by a zero reset for tokens that require it.                                                                                                                          |
-| Insufficient allowance, `supportSignature: true`, `useSimplePermit` omitted or true, compatible ERC-2612 token | Read the token nonce and metadata; return a signable permit naming VaultBundlesV1 only when DOMAIN_SEPARATOR matches the signing domain. Missing, mismatched, or unsupported domains fall back to approval. |
-| Insufficient allowance, no available signature route                                                           | Return a classic VaultBundlesV1 approval using the allowance already read.                                                                                                                                  |
+| Route                                                                                                          | Prerequisites                                                                                                                                                                                                          |
+| -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| All routes                                                                                                     | Check ERC-20 allowance to VaultBundlesV1 first; return no token requirement when it already covers the amount.                                                                                                         |
+| Insufficient allowance, `supportSignature: false` (default)                                                    | Return an unlimited approval, preceded by a zero reset for tokens that require it.                                                                                                                                     |
+| Insufficient allowance, `supportSignature: true`, `useSimplePermit` omitted or true, compatible ERC-2612 token | Read the token nonce and metadata; return a signable permit naming VaultBundlesV1 only when DOMAIN_SEPARATOR matches the signing domain. Missing, malformed, mismatched, or unsupported domains fall back to approval. |
+| Insufficient allowance, no available signature route                                                           | Return a classic VaultBundlesV1 approval using the allowance already read.                                                                                                                                             |
 
 The signing domain is the token's EIP-5267 domain. For a token without one, it is the token's
 `name()` with whichever of its `version()`, `"1"` and `"2"` hashes to `DOMAIN_SEPARATOR`, so the
 token need not be in the address registry. `version()` alone isn't enough: many permit tokens lack it,
-and some return a release number. It is read in parallel with `DOMAIN_SEPARATOR`, so a client with
-`batch.multicall` sends both in one `eth_call`. BlueBundlesV1 funding uses the same check.
+and some return a release number.
+
+A matching domain isn't enough either: DAI, and tokens that copied its permit such as USDD, CHAI and
+RAI, use a standard domain but a permit struct of their own, which the bundles contracts can't submit.
+A token whose `PERMIT_TYPEHASH` is not ERC-2612's therefore gets an approval. Most permit tokens don't
+expose `PERMIT_TYPEHASH`, and those keep their permit.
+
+`version()` and `PERMIT_TYPEHASH` are read in parallel with `DOMAIN_SEPARATOR`, so a client with
+`batch.multicall` sends all three in one `eth_call`. BlueBundlesV1 funding uses the same checks.
 
 Concurrent `getRequirements()` calls share one in-flight read and its first caller's options.
 After that read settles, the next call refreshes allowance and nonce state using its own options.
@@ -366,7 +373,7 @@ Blue token requirements resolve against the direct contract route:
 - With insufficient allowance and no signature support, return a classic approval.
 - With insufficient allowance and signature support, use ERC-2612 by default unless `useSimplePermit: false`; its
   spender is BlueBundlesV1. The token's DOMAIN_SEPARATOR must match the signing domain;
-  missing, mismatched, or unsupported domains fall back to approval.
+  missing, malformed, mismatched, or unsupported domains fall back to approval.
 - Otherwise, fall back to a classic BlueBundlesV1 approval. Permit2 funding is no longer requested;
   the legacy `permit2Nonce` option is deprecated and ignored.
 

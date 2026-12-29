@@ -51,6 +51,38 @@ export const E2E_FORK_BLOCKS: { readonly [chainId: number]: bigint } = {
   29032: 1_585_357n,
 };
 
+const NOT_SERVED = 'the Morpho eRPC does not serve this chain';
+
+/**
+ * Chains the Nightly workflow can't fork, with the reason its run shows. `getE2eRuns` skips them
+ * only when `E2E_SKIP_UNREACHABLE` is `"1"` and `E2E_CHAINS` is blank, so naming a chain in
+ * `E2E_CHAINS` still runs it.
+ *
+ * To bring a chain back, make its scenarios pass with `E2E_CHAINS=<chain>` and `ERPC_SECRET` set,
+ * then delete its entry.
+ */
+export const E2E_UNREACHABLE_CHAINS: { readonly [chainId: number]: string } = {
+  [ChainId.CronosMainnet]: NOT_SERVED,
+  [ChainId.XdcMainnet]: `${NOT_SERVED}, and its forks need the Cancun hardfork`,
+  [ChainId.SonicMainnet]: NOT_SERVED,
+  [ChainId.TacMainnet]: NOT_SERVED,
+  [ChainId.FraxtalMainnet]: NOT_SERVED,
+  [ChainId.EdenMainnet]: `${NOT_SERVED}, and its wrapped token has 0 decimals before block 61283445`,
+  [ChainId.LiskMainnet]: NOT_SERVED,
+  [ChainId.SeiMainnet]: 'the Morpho eRPC no longer has the state of its fork block',
+  [ChainId.SoneiumMainnet]: NOT_SERVED,
+  [ChainId.AbstractMainnet]: `${NOT_SERVED}, and Anvil can't run its tokens' EraVM bytecode`,
+  [ChainId.ZeroGMainnet]: NOT_SERVED,
+  [ChainId.ModeMainnet]: NOT_SERVED,
+  [ChainId.CeloMainnet]: NOT_SERVED,
+  [ChainId.HemiMainnet]: NOT_SERVED,
+  [ChainId.InkMainnet]: NOT_SERVED,
+  [ChainId.LineaMainnet]: NOT_SERVED,
+  [ChainId.BitlayerMainnet]: NOT_SERVED,
+  [ChainId.ScrollMainnet]: NOT_SERVED,
+  [ChainId.GensynMainnet]: NOT_SERVED,
+};
+
 /** A required deployment and its registered address. */
 export interface E2eDeployment {
   readonly label: AddressLabel;
@@ -253,15 +285,17 @@ export type E2eRun =
  * name a known chain. Every eligible chain forks through the Morpho eRPC when `ERPC_SECRET` is set
  * (see `getErpcForkUrl` from `@morpho-org/test`). A selected chain where the scenario is not
  * deployed is left out.
- * Without `E2E_CHAINS` (or when it is blank), chains are skipped when `ERPC_SECRET` is unset.
+ * Without `E2E_CHAINS` (or when it is blank), chains are skipped when `ERPC_SECRET` is unset, and
+ * the chains in `E2E_UNREACHABLE_CHAINS` are skipped when `E2E_SKIP_UNREACHABLE` is `"1"`.
  *
  * The fork URL embeds the secret, so runners must not put `forkUrl` in test names or logs.
  *
  * @param params.scenario - Scenario to select targets for.
- * @param params.env - Environment to read `ERPC_SECRET` and `E2E_CHAINS` from.
+ * @param params.env - Environment to read `ERPC_SECRET`, `E2E_CHAINS` and `E2E_SKIP_UNREACHABLE`
+ *   from.
  * @param params.registries - Registries to read instead of the canonical ones.
- * @returns The runs, and the skips when ERPC_SECRET is unset, for eligible chains matching the
- *   environment selection.
+ * @returns The runs, and the skips with their reason, for eligible chains matching the environment
+ *   selection.
  * @throws {E2eUnknownChainError} When an `E2E_CHAINS` entry names no known chain.
  * @throws {E2eErpcSecretUnsetError} When `E2E_CHAINS` names an eligible chain and `ERPC_SECRET` is
  * unset.
@@ -318,6 +352,13 @@ export const getE2eRuns = ({
     }
 
     const { target } = entry;
+    const unreachable =
+      env.E2E_SKIP_UNREACHABLE === '1' && selectedIds.length === 0
+        ? E2E_UNREACHABLE_CHAINS[chainId]
+        : undefined;
+    if (unreachable !== undefined) {
+      return [{ status: 'skip', target, reason: unreachable }];
+    }
     const forkUrl = getErpcForkUrl(target.chainId, env.ERPC_SECRET);
     if (forkUrl !== undefined) {
       return [{ status: 'run', target, forkUrl }];

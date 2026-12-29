@@ -892,9 +892,22 @@ describe('LiquidityAdapter vaultV1', () => {
 
       const result = accrualVaultV2.maxDeposit(MathLib.MAX_UINT_256);
       expect(result).toStrictEqual({
-        value: 1001123682308137952n,
+        value: 1001123682308137947n,
         limiter: CapacityLimitReason.cap,
       });
+
+      const { timestamp } = await client.getBlock();
+      const { vault } = accrualVaultV2.accrueInterest(timestamp);
+      const { morphoVaultV1 } =
+        accrualVaultV2.accrualLiquidityAdapter as AccrualVaultV2MorphoVaultV1Adapter;
+      expect(vault.maxDeposit(MathLib.MAX_UINT_256).value).toBe(
+        await readContract(client, {
+          address: morphoVaultV1,
+          abi: erc4626Abi,
+          functionName: 'maxDeposit',
+          args: [vaultV2AdapterVaultV1Address],
+        }),
+      );
     });
   });
 

@@ -1628,3 +1628,69 @@ describe('getLiquidationPrice', () => {
     ).toBe(thresholdPrice);
   });
 });
+
+const utilizationCase = fc.record({
+  totalSupplyAssets: uint128,
+  totalBorrowAssets: uint128,
+  utilization: positiveLltv,
+});
+
+describe('getSupplyToUtilization', () => {
+  test.prop([utilizationCase], { numRuns: 1_000 })(
+    'behavior: is the smallest supply that brings utilization down to the target',
+    ({ utilization, ...market }) => {
+      const supplied = MarketUtils.getSupplyToUtilization(market, utilization);
+      const debt = market.totalBorrowAssets * WAD;
+      const supply = market.totalSupplyAssets + supplied;
+      expect(debt).toBeLessThanOrEqual(supply * utilization);
+      if (supplied > 0n) expect(debt).toBeGreaterThan((supply - 1n) * utilization);
+    },
+  );
+});
+
+describe('getWithdrawToUtilization', () => {
+  test.prop([utilizationCase], { numRuns: 1_000 })(
+    'behavior: is the largest withdrawal that keeps utilization at or under the target',
+    ({ utilization, ...market }) => {
+      const withdrawn = MarketUtils.getWithdrawToUtilization(market, utilization);
+      const debt = market.totalBorrowAssets * WAD;
+      const supply = market.totalSupplyAssets - withdrawn;
+      expect(supply).toBeGreaterThanOrEqual(0n);
+      if (withdrawn > 0n) {
+        expect(debt).toBeLessThanOrEqual(supply * utilization);
+        expect(market.totalBorrowAssets).toBeLessThanOrEqual(supply);
+      }
+      if (supply > 0n) expect(debt).toBeGreaterThan((supply - 1n) * utilization);
+    },
+  );
+});
+
+describe('getBorrowToUtilization', () => {
+  test.prop([utilizationCase], { numRuns: 1_000 })(
+    'behavior: is the largest borrow that keeps utilization at or under the target',
+    ({ utilization, ...market }) => {
+      const borrowed = MarketUtils.getBorrowToUtilization(market, utilization);
+      const debt = market.totalBorrowAssets + borrowed;
+      const target = market.totalSupplyAssets * utilization;
+      if (borrowed > 0n) {
+        expect(debt * WAD).toBeLessThanOrEqual(target);
+        expect(debt).toBeLessThanOrEqual(market.totalSupplyAssets);
+      }
+      expect((debt + 1n) * WAD).toBeGreaterThan(target);
+    },
+  );
+});
+
+describe('getRepayToUtilization', () => {
+  test.prop([utilizationCase], { numRuns: 1_000 })(
+    'behavior: is the smallest repayment that brings utilization down to the target',
+    ({ utilization, ...market }) => {
+      const repaid = MarketUtils.getRepayToUtilization(market, utilization);
+      const debt = market.totalBorrowAssets - repaid;
+      const target = market.totalSupplyAssets * utilization;
+      expect(debt).toBeGreaterThanOrEqual(0n);
+      expect(debt * WAD).toBeLessThanOrEqual(target);
+      if (repaid > 0n) expect((debt + 1n) * WAD).toBeGreaterThan(target);
+    },
+  );
+});

@@ -1,0 +1,126 @@
+{
+  "operation": "Vault V2 deposit, prerequisites as signatures",
+  "chainId": 1,
+  "sender": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+  "inputs": {
+    "chainId": 1,
+    "account": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+    "now": "1800000000",
+    "supportSignature": true,
+    "calldataOrigin": "0x6b49d200cafe",
+    "vault": {
+      "address": "0x0000000000000000000000000000000000001001",
+      "name": "In Kind V2",
+      "symbol": "ikV2",
+      "decimals": 18,
+      "underlying": "0x0000000000000000000000000000000000001003",
+      "asset": "0x0000000000000000000000000000000000001003",
+      "totalAssets": "1000",
+      "totalSupply": "1000",
+      "virtualShares": "1",
+      "maxRate": "0",
+      "lastUpdate": "1799996400",
+      "adapters": ["0x0000000000000000000000000000000000001002"],
+      "liquidityAdapter": "0x0000000000000000000000000000000000000000",
+      "liquidityData": "0x",
+      "performanceFee": "0",
+      "managementFee": "0",
+      "performanceFeeRecipient": "0x0000000000000000000000000000000000001004",
+      "managementFeeRecipient": "0x0000000000000000000000000000000000001004",
+      "performanceFeeRecipientCanReceiveShares": true,
+      "managementFeeRecipientCanReceiveShares": true,
+      "deadShares": "1000000000",
+      "deadAssets": "1000000",
+      "absoluteCaps": { "0x157d10dc04f5f17c5d3a775ca69e926c749ba2845ff10a46fff598beb435986e": "1" },
+      "accrualAdapters": [
+        {
+          "type": "VaultV2MorphoMarketV1AdapterV2",
+          "address": "0x0000000000000000000000000000000000001002",
+          "parentVault": "0x0000000000000000000000000000000000001001",
+          "adapterId": "0x61e95e8381c0037f8f2a44b37e197f39b1cf4eb84a4fb774caee6bf6767d2e14",
+          "skimRecipient": "0x0000000000000000000000000000000000001004",
+          "marketIds": ["0x68578a98918c99ba6b05e717033fe7fcc14d1fadc13dc733a19eff64e11213a8"],
+          "adaptiveCurveIrm": "0x0000000000000000000000000000000000001008",
+          "supplyShares": {
+            "0x68578a98918c99ba6b05e717033fe7fcc14d1fadc13dc733a19eff64e11213a8": "1000000000"
+          },
+          "markets": [
+            {
+              "params": {
+                "collateralToken": "0x0000000000000000000000000000000000001006",
+                "loanToken": "0x0000000000000000000000000000000000001003",
+                "oracle": "0x0000000000000000000000000000000000001007",
+                "irm": "0x0000000000000000000000000000000000001008",
+                "lltv": "860000000000000000",
+                "id": "0x68578a98918c99ba6b05e717033fe7fcc14d1fadc13dc733a19eff64e11213a8",
+                "liquidationIncentiveFactor": "1043841336116910229"
+              },
+              "totalSupplyAssets": "1000",
+              "totalBorrowAssets": "900",
+              "totalSupplyShares": "1000000000",
+              "totalBorrowShares": "900",
+              "lastUpdate": "1799996400",
+              "fee": "0",
+              "rateAtTarget": "0",
+              "deadSupplyShares": "1000000000"
+            }
+          ]
+        }
+      ],
+      "assetBalance": "0",
+      "forceDeallocatePenalties": { "0x0000000000000000000000000000000000001002": "0" }
+    },
+    "assets": "100"
+  },
+  "calls": [
+    {
+      "to": "0x02912516d49dE997db75B9D7858faAE59209650B",
+      "value": "0",
+      "data": [
+        "0x6bbba4e0",
+        "0000000000000000000000000000000000000000000000000000000000001001",
+        "0000000000000000000000000000000000000000000000000000000000000064",
+        "0000000000000000000000000000000000000000033b6dc3a828241dcb800000",
+        "00000000000000000000000000000000000000000000000000000000000000e0",
+        "0000000000000000000000000000000000000000000000000000000000000000",
+        "0000000000000000000000000000000000000000000000000000000000000000",
+        "000000000000000000000000000000000000000000000000000000006b49ee20",
+        "0000000000000000000000000000000000000000000000000000000000000001",
+        "0000000000000000000000000000000000000000000000000000000000000040",
+        "0000000000000000000000000000000000000000000000000000000000000080",
+        "000000000000000000000000000000000000000000000000000000006b49ee20",
+        "000000000000000000000000000000000000000000000000000000000000001b",
+        "e4c95a55427ec3dd58d10b3fcfe8954fd90585ccd8305e0a00bf612e19849ea7",
+        "30de9dfff82bf14f4138c40b29d82ba6ba4867c8c798c8e68efa950e95a74f87",
+        "6b49d200cafe"
+      ]
+    }
+  ],
+  "typedData": [
+    {
+      "domain": {
+        "name": "Token",
+        "version": "1",
+        "chainId": 1,
+        "verifyingContract": "0x0000000000000000000000000000000000001003"
+      },
+      "types": {
+        "Permit": [
+          { "name": "owner", "type": "address" },
+          { "name": "spender", "type": "address" },
+          { "name": "value", "type": "uint256" },
+          { "name": "nonce", "type": "uint256" },
+          { "name": "deadline", "type": "uint256" }
+        ]
+      },
+      "message": {
+        "owner": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+        "spender": "0x02912516d49dE997db75B9D7858faAE59209650B",
+        "value": "100",
+        "nonce": "7",
+        "deadline": "1800007200"
+      },
+      "primaryType": "Permit"
+    }
+  ]
+}

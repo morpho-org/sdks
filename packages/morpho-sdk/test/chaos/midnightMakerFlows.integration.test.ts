@@ -13,10 +13,12 @@ import {
 import { getChainAddress } from '@morpho-org/morpho-ts';
 import { type FaultOutcome, type FaultRule, fault } from '@morpho-org/test/chaos';
 import {
+  type Address,
   BaseError,
   type Client,
   getAbiItem,
   type Hex,
+  isAddressEqual,
   maxUint256,
   parseEther,
   toFunctionSelector,
@@ -47,7 +49,7 @@ type MidnightFlow = (client: MidnightFlowClient) => Promise<{
 }>;
 
 const units = parseEther('1');
-const multicall3 = base.contracts.multicall3.address;
+const midnight = getChainAddress(base.id, 'midnight');
 const marketStateSelector = toFunctionSelector(
   getAbiItem({ abi: midnightAbi, name: 'marketState' })!,
 );
@@ -97,13 +99,15 @@ const priceTree = ({
     ],
   });
 
-const matchesMulticallSelector =
+/** Matches a direct call to Midnight: the proxied client doesn't batch reads through multicall. */
+const matchesMidnightCall =
   (selector: Hex) =>
   ({ params }: { readonly params: unknown }) => {
-    const request = JSON.stringify(params).toLowerCase();
+    const [call] = params as readonly [{ readonly to?: Address; readonly data?: Hex }];
     return (
-      request.includes(multicall3.toLowerCase()) &&
-      request.includes(selector.slice(2).toLowerCase())
+      call.to != null &&
+      isAddressEqual(call.to, midnight) &&
+      call.data?.startsWith(selector) === true
     );
   };
 
@@ -153,7 +157,6 @@ const setUpCreditAndDebt = async (
   },
 ) => {
   const sharedClient = client as unknown as AnvilTestClient;
-  const midnight = getChainAddress(base.id, 'midnight');
   const maker = E2E_MIDNIGHT_WALLETS.A;
   const lender = E2E_MIDNIGHT_WALLETS.B;
   const collateralAssets = parseEther('10');
@@ -310,7 +313,7 @@ describe.sequential('chaos: Midnight maker RPC', () => {
         flow,
         faultRule: {
           method: 'eth_call',
-          match: matchesMulticallSelector(marketStateSelector),
+          match: matchesMidnightCall(marketStateSelector),
           fault: fault.rpcError(-32005, 'limit exceeded'),
         },
         outcome: 'rpcError',
@@ -437,7 +440,7 @@ describe.sequential('chaos: Midnight maker RPC', () => {
         flow,
         faultRule: {
           method: 'eth_call',
-          match: matchesMulticallSelector(debtSelector),
+          match: matchesMidnightCall(debtSelector),
           fault: fault.refuse(),
         },
         outcome: 'refuse',
@@ -492,7 +495,7 @@ describe.sequential('chaos: Midnight maker RPC', () => {
         flow,
         faultRule: {
           method: 'eth_call',
-          match: matchesMulticallSelector(consumedSelector),
+          match: matchesMidnightCall(consumedSelector),
           fault: fault.status(429),
         },
         outcome: 'status',

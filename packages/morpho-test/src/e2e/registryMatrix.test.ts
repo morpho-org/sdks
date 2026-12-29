@@ -17,6 +17,7 @@ import { describe, expect, test } from 'vitest';
 
 import {
   E2E_FORK_BLOCKS,
+  E2E_UNREACHABLE_CHAINS,
   E2eErpcSecretUnsetError,
   E2eForkBlockMissingError,
   type E2eScenario,
@@ -47,6 +48,11 @@ const vaultExitScenario: E2eScenario = {
     'morphoMarketV1AdapterV2Factory',
     'bundles.vaultExitBundlesV1',
   ],
+};
+
+const forceRedeemScenario: E2eScenario = {
+  name: 'forceRedeem',
+  requires: ['blue', 'adaptiveCurveIrm', 'vaultV2Factory', 'morphoMarketV1AdapterV2Factory'],
 };
 
 const eligibleChainIds = (scenario: E2eScenario, registries = {}) =>
@@ -348,6 +354,37 @@ describe('getE2eRuns', () => {
         env: { ...env, E2E_CHAINS: 'BaseMainnet' },
       }),
     ).toThrow(E2eErpcSecretUnsetError);
+  });
+
+  test('behavior: E2E_SKIP_UNREACHABLE skips every unreachable chain with its reason', () => {
+    const runs = (env: { readonly E2E_SKIP_UNREACHABLE?: string }) =>
+      getE2eRuns({ scenario: forceRedeemScenario, env: { ERPC_SECRET: 'key', ...env } });
+    const skipped = runs({ E2E_SKIP_UNREACHABLE: '1' }).flatMap((run) =>
+      run.status === 'skip' ? [[String(run.target.chainId), run.reason]] : [],
+    );
+
+    // Every listed chain registers this scenario, so none can stay listed without being skipped.
+    expect(Object.fromEntries(skipped)).toStrictEqual(E2E_UNREACHABLE_CHAINS);
+    expect(
+      runs({ E2E_SKIP_UNREACHABLE: '1' }).map((run) => run.target.chainId),
+      'a skipped chain stays in the matrix',
+    ).toStrictEqual(eligibleChainIds(forceRedeemScenario));
+    for (const env of [{}, { E2E_SKIP_UNREACHABLE: '' }, { E2E_SKIP_UNREACHABLE: '0' }]) {
+      expect(runs(env).map((run) => run.status)).toStrictEqual(
+        eligibleChainIds(forceRedeemScenario).map(() => 'run'),
+      );
+    }
+  });
+
+  test('behavior: E2E_CHAINS runs a named chain even when E2E_SKIP_UNREACHABLE is set', () => {
+    const runs = getE2eRuns({
+      scenario: forceRedeemScenario,
+      env: { ERPC_SECRET: 'key', E2E_CHAINS: 'CeloMainnet', E2E_SKIP_UNREACHABLE: '1' },
+    });
+
+    expect(runs.map((run) => [run.target.chainId, run.status])).toStrictEqual([
+      [ChainId.CeloMainnet, 'run'],
+    ]);
   });
 
   test('invariant: only forkUrl carries ERPC_SECRET', () => {

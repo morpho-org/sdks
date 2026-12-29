@@ -20,14 +20,13 @@ async function emit(name: string, content: string | Uint8Array) {
 }
 
 const source = (path: string) => import(pathToFileURL(join(root, path)).href);
-const [registry, common, bundles, blue, midnight, { erc20Abi }, { midnightAdapterBundlesV1Abi }] = await Promise.all([
+const [registry, common, bundles, blue, midnight, { erc20Abi }] = await Promise.all([
   source("packages/morpho-ts/src/addresses.ts"),
   source("packages/morpho-ts/src/abis.ts"),
   source("packages/morpho-sdk/src/abis.ts"),
   source("packages/blue-sdk-viem/src/abis.ts"),
   source("packages/midnight-sdk/src/abis.ts"),
   source("node_modules/viem/_esm/index.js"),
-  source("packages/morpho-sdk/src/unaudited/abis.ts"),
 ]);
 const deployments = Object.fromEntries(
   Object.entries(registry.addressesRegistry).map(([chain, raw]) => {
@@ -64,7 +63,7 @@ const abis = {
   midnightBundle: midnight.midnightBundlesV2Abi,
   midnightAdapter: common.midnightAdapterAbi,
   adapterRate: common.midnightAdapterRateRatifierV1Abi,
-  midnightAdapterBundle: midnightAdapterBundlesV1Abi,
+  midnightAdapterBundle: bundles.midnightAdapterBundlesV1Abi,
   blueFallbackRolling: midnight.blueFallbackRollingAbi,
   zeroExLeverageBundle: bundles.zeroExLeverageBundlesV1Abi,
   zeroExAllowanceHolder: bundles.zeroExAllowanceHolderAbi,
@@ -87,6 +86,8 @@ for (const [name, exported, file = name] of [["vault", "vaultCases"], ["blue", "
   const fixtures = await source(`packages/calldata-verifier/src/test/${file}.fixtures.ts`);
   await emit(`${name}-vectors.json`, JSON.stringify({ source: sourcePackage, cases: fixtures[exported] }, null, 2) + "\n");
 }
+const { corpusSignatureVectors } = await source("packages/calldata-verifier/src/test/calldataCorpus.ts");
+await emit("corpus-signature-vectors.json", JSON.stringify({ source: sourcePackage, cases: corpusSignatureVectors }, null, 2) + "\n");
 for (const file of ["action-proof-vectors.json", "action-proof-jwks.json"]) {
   await emit(file, readFileSync(join(root, "packages/calldata-verifier/src/test", file)));
 }

@@ -22,7 +22,6 @@ import { privateKeyToAccount } from 'viem/accounts';
 import { base as baseChain, mainnet } from 'viem/chains';
 import { describe, expect, test } from 'vitest';
 
-import { MalformedTokenMetadataError } from '../../errors.js';
 import {
   ChainIdMismatchError,
   ExpiredDeadlineError,
@@ -40,6 +39,7 @@ const account = privateKeyToAccount(
 );
 const ERC2612_NONCES_SELECTOR = '0x7ecebe00';
 const versionAbi = parseAbi(['function version() view returns (string)']);
+const PERMIT_TYPEHASH_SELECTOR = '0x30adf81f';
 
 describe('getBundlesTokenRequirements', () => {
   test('DAI uses a direct allowance without probing nonces even when simple permits are enabled', async () => {
@@ -330,6 +330,7 @@ describe('getBundlesTokenRequirements', () => {
     });
     handle.dispatch.set(`${usdc.toLowerCase()}|0x06fdde03`, '0x');
     handle.dispatch.set(`${usdc.toLowerCase()}|0x84b0196e`, '0x');
+    handle.dispatch.set(`${usdc.toLowerCase()}|${PERMIT_TYPEHASH_SELECTOR}`, '0x');
   };
 
   test("nested ERC-2612 fallback shares the SDK preflight but retains fetchToken's chain lookup", async () => {
@@ -532,14 +533,15 @@ describe('getBundlesTokenRequirements', () => {
     });
   });
 
-  // A working nonces() probe with a garbled eip712Domain() result is a token
-  // defect, not a missing domain: it must not fall back to Permit2.
-  test('error: a malformed eip712Domain() result rejects', async () => {
+  // Such as stETH, whose eip712Domain() returns four fields instead of EIP-5267's seven. The token
+  // has a name, so only the malformed result rules out a permit.
+  test('behavior: a malformed eip712Domain() result falls back to direct approval', async () => {
     const handle = createMockClient(mainnet);
     mockMissingPermitDomain(handle);
+    mockRead(handle, { address: usdc, abi: erc20Abi, functionName: 'name', result: 'USD Coin' });
     handle.dispatch.set(`${usdc.toLowerCase()}|0x84b0196e`, '0xdeadbeef');
 
-    const error = await getBundlesTokenRequirements(handle.client, {
+    const requirements = await getBundlesTokenRequirements(handle.client, {
       token: usdc,
       spender: blueBundlesV1,
       amount: 1n,
@@ -549,8 +551,13 @@ describe('getBundlesTokenRequirements', () => {
       supportSignature: true,
       useSimplePermit: true,
       supportDeployless: false,
-    }).catch((failure: unknown) => failure);
-    expect(error).toBeInstanceOf(MalformedTokenMetadataError);
+    });
+
+    expect(requirements).toHaveLength(1);
+    expect(requirements[0]?.action).toMatchObject({
+      type: 'erc20Approval',
+      args: { spender: blueBundlesV1 },
+    });
   });
 
   test('error: an HTTP 503 body saying execution reverted on nonces() propagates', async () => {
@@ -816,6 +823,7 @@ describe('getBundlesTokenRequirements', () => {
         functionName: 'DOMAIN_SEPARATOR',
         result: separator,
       });
+      handle.dispatch.set(`${token.toLowerCase()}|${PERMIT_TYPEHASH_SELECTOR}`, '0x');
       if (eip5267)
         mockRead(handle, {
           address: token,
@@ -852,13 +860,54 @@ describe('getBundlesTokenRequirements', () => {
           },
         },
       ]);
-      // allowance, nonces, the four metadata reads and DOMAIN_SEPARATOR, plus version() when the
-      // token publishes no domain.
+      // allowance, nonces, the four metadata reads, DOMAIN_SEPARATOR and PERMIT_TYPEHASH, plus
+      // version() when the token publishes no domain.
       expect(handle.request.mock.calls.filter(([call]) => call.method === 'eth_call')).toHaveLength(
-        eip5267 ? 7 : 8,
+        eip5267 ? 8 : 9,
       );
     },
   );
+
+  test("behavior: USDD, whose permit is DAI's, falls back to direct approval", async () => {
+    const token = '0x4f8e5DE400DE08B164E7421B3EE387f461beCD1A';
+    const handle = createMockClient(mainnet);
+    for (const [functionName, result] of [
+      ['allowance', 0n],
+      ['decimals', 18],
+      ['symbol', 'USDD'],
+      ['name', 'Usdd Stablecoin'],
+    ] as const)
+      mockRead(handle, { address: token, abi: erc20Abi, functionName, result });
+    mockRead(handle, { address: token, abi: erc2612Abi, functionName: 'nonces', result: 0n });
+    // As deployed; the token has no eip712Domain().
+    handle.dispatch.set(`${token.toLowerCase()}|0x84b0196e`, '0x');
+    mockRead(handle, { address: token, abi: versionAbi, functionName: 'version', result: '1' });
+    mockRead(handle, {
+      address: token,
+      abi: erc2612Abi,
+      functionName: 'DOMAIN_SEPARATOR',
+      result: '0x120a56b9f0cc41b2058d72a860ad68c3dcc9a8073588c9ccf7a555c3acf1c21b',
+    });
+    handle.dispatch.set(
+      `${token.toLowerCase()}|${PERMIT_TYPEHASH_SELECTOR}`,
+      '0xea2aa0a1be11a07ed86d755c93467f4f82362b452371d1ba94d1715123511acb',
+    );
+
+    const requirements = await getBundlesTokenRequirements(handle.client, {
+      token,
+      spender: blueBundlesV1,
+      amount: 1n,
+      owner: account.address,
+      chainId: mainnet.id,
+      deadline: maxUint256,
+      supportSignature: true,
+      supportDeployless: false,
+    });
+
+    expect(requirements).toMatchObject([
+      { to: token, action: { type: 'erc20Approval', args: { spender: blueBundlesV1 } } },
+    ]);
+  });
 
   test.each([undefined, true, false])(
     'behavior: a working permit domain with useSimplePermit=%s honours the selection and overridden now',
@@ -909,6 +958,7 @@ describe('getBundlesTokenRequirements', () => {
         functionName: 'eip712Domain',
         result: ['0x0f', 'USD Coin', '2', BigInt(mainnet.id), usdc, `0x${'00'.repeat(32)}`, []],
       });
+      handle.dispatch.set(`${usdc.toLowerCase()}|${PERMIT_TYPEHASH_SELECTOR}`, '0x');
 
       mockRead(handle, {
         address: usdc,

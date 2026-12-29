@@ -24,7 +24,12 @@ import { zeroExLeverageBundlesV1Abi } from '@morpho-org/morpho-sdk/abis';
 import { type ChainAddresses, isShippedZeroExLeverageBundle } from '@morpho-org/morpho-ts';
 import { type Address, type Hex, isAddress, maxUint256, zeroAddress } from 'viem';
 
-import type { BlueLeverageCalldataIntent, CalldataCall, DecodedCalldataCall } from './types.js';
+import type {
+  BlueLeverageCalldataIntent,
+  BlueLeverageRequestIntent,
+  CalldataCall,
+  DecodedCalldataCall,
+} from './types.js';
 
 import { checkLtv, requireMarket, requireReallocations, WAD_PER_BASIS_POINT } from './blue.js';
 import {
@@ -34,6 +39,7 @@ import {
   mainCall,
   requireAmount,
   requireNativeBudget,
+  requireRequestTerms,
   requireTarget,
   sameAddress,
   uint,
@@ -46,10 +52,13 @@ import {
   CalldataRecipientError,
   CalldataTargetError,
 } from './errors.js';
+import { boundLeverageRequest, type LeverageArguments } from './leverageRequest.js';
 
 type Context = {
   readonly calls: readonly CalldataCall[];
   readonly chain: ChainAddresses;
+  /** `estimated_swap` of the authenticated response, when there is one. */
+  readonly estimatedSwap?: unknown;
 };
 type LeverageCall = ReturnType<typeof decode<typeof zeroExLeverageBundlesV1Abi>>;
 type MarketParams = Extract<
@@ -155,7 +164,11 @@ function checkSwap(
     minAmountOut: bigint;
     deadline: bigint;
   },
-  { intent, call }: { intent: BlueLeverageCalldataIntent; call: CalldataCall },
+  {
+    intent,
+    call,
+    maxZeroExFeePpm,
+  }: { intent: BlueLeverageCalldataIntent; call: CalldataCall; maxZeroExFeePpm?: bigint },
 ) {
   // A JSON intent may write the missing fee as `null`: read it as no fee.
   const fee = intent.swap_fee ?? undefined;
@@ -189,6 +202,14 @@ function checkSwap(
     });
   } catch (cause) {
     throw swapError(cause, call);
+  }
+  // The rate the calldata pays, not the one the quote estimated.
+  if (
+    maxZeroExFeePpm !== undefined &&
+    validated.zeroExFeePpm !== undefined &&
+    validated.zeroExFeePpm > maxZeroExFeePpm
+  ) {
+    throw new CalldataFeeError('limits.max_zero_ex_fee_bps', call.id);
   }
   if (fee === undefined) {
     return;
@@ -527,8 +548,49 @@ function checkAuthorization(
   return checked(call, decoded);
 }
 
+function leverageArguments(decoded: LeverageCall): LeverageArguments {
+  switch (decoded.functionName) {
+    case 'zeroExLeverageBundlesV1Lever': {
+      const [
+        params,
+        collateralAssets,
+        loanAssets,
+        output,
+        maxBorrowAssets,
+        ,
+        ,
+        ,
+        penalty,
+        deadline,
+      ] = decoded.args;
+      const { loanToken, collateralToken } = params;
+      const swapInput = loanAssets + maxBorrowAssets - penalty;
+      return {
+        loanToken,
+        collateralToken,
+        output,
+        swapInput,
+        deadline,
+        collateralAssets,
+        loanAssets,
+        maxBorrowAssets,
+      };
+    }
+    case 'zeroExLeverageBundlesV1Delever': {
+      const [{ loanToken, collateralToken }, swapInput, output, , maxLtv, deadline] = decoded.args;
+      return { loanToken, collateralToken, output, swapInput, deadline, maxLtv };
+    }
+    default: {
+      const [{ loanToken, collateralToken }, swapInput, output, , deadline] = (
+        decoded as Extract<LeverageCall, { functionName: 'zeroExLeverageBundlesV1Close' }>
+      ).args;
+      return { loanToken, collateralToken, output, swapInput, deadline };
+    }
+  }
+}
+
 function verifyLeverage(
-  intent: BlueLeverageCalldataIntent,
+  request: BlueLeverageCalldataIntent | BlueLeverageRequestIntent,
   context: Context,
 ): readonly DecodedCalldataCall[] {
   const { calls, chain } = context;
@@ -539,13 +601,23 @@ function verifyLeverage(
   const bundle = chain.bundles?.zeroExLeverageBundlesV1;
   requireTarget(call, bundle);
   const decoded = decode(call, { abi: zeroExLeverageBundlesV1Abi });
-  if (decoded.functionName !== functions[intent.action]) {
+  if (decoded.functionName !== functions[request.action]) {
     throw new CalldataCallError('function', call.id);
   }
+  requireRequestTerms(call, { intent: request, abi: zeroExLeverageBundlesV1Abi, decoded });
   requireMarket(decoded.args[0] as MarketParams, {
-    selector: intent.market,
+    selector: request.market,
     call,
   });
+  // Bounded against the request first, then checked in full as the exact intent of this call.
+  const { intent, maxZeroExFeePpm }: ReturnType<typeof boundLeverageRequest> =
+    'limits' in request && request.limits !== undefined
+      ? boundLeverageRequest(request, {
+          args: leverageArguments(decoded),
+          call,
+          estimatedSwap: context.estimatedSwap,
+        })
+      : { intent: request as BlueLeverageCalldataIntent };
   const { swap, pulls, authorize } = bundleChecks(intent, {
     decoded,
     call,
@@ -564,7 +636,7 @@ function verifyLeverage(
     call,
     nonzero: true,
   });
-  checkSwap(swap, { intent, call });
+  checkSwap(swap, { intent, call, maxZeroExFeePpm });
   const { checkedCalls, hasAuthorization } = checkPrerequisites(
     { ...context, calls: operationCalls.slice(0, -1) },
     {

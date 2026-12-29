@@ -477,4 +477,9 @@ export interface ValidatedZeroExSwapData {
    * recipient can receive one unit less, or more; `simulate()` in `@morpho-org/evm-simulation` checks the payout.
    */
   readonly swapFeeAssets: bigint;
+  /**
+   * Rate of the matched 0x fee in parts per million, as the Settler transfer encodes it; absent when the swap pays
+   * none. The amount a quote reports for a buy-token fee is an estimate, so compare a rate cap with this value.
+   */
+  readonly zeroExFeePpm?: bigint;
 }

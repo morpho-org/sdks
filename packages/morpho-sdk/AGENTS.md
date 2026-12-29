@@ -8,7 +8,7 @@ Transaction builders for VaultV1, VaultV2, Blue, and Midnight, plus shared requi
 
 > **TransactionPlan:** the public API and stored plan types are experimental during beta; breaking changes follow the scoped [experimental TransactionPlan exception](../../docs/EXCEPTIONS.md#experimental-transactionplan-apis). Existing entity flows remain the recommended stable path during the shadow-mode rollout. Plans never use Permit2, and the SDK never signs; see [TransactionPlan format ADR](../../docs/adrs/ADR-2026-11-04-transaction-plan-format.md).
 
-> **Unaudited surface:** `@morpho-org/morpho-sdk/unaudited` is the only entry point for symbols tied to the unaudited MidnightAdapterBundlesV1. Nothing there is re-exported from the root barrel or another subpath, every export's JSDoc carries the `**Unaudited:**` note, and breaking changes follow the scoped [unaudited Midnight adapter market orders exception](../../docs/EXCEPTIONS.md#unaudited-midnight-adapter-market-orders); see [ADR-2026-12-03-unaudited-midnight-adapter-market-orders](../../docs/adrs/ADR-2026-12-03-unaudited-midnight-adapter-market-orders.md).
+> **Deprecated subpath:** `@morpho-org/morpho-sdk/unaudited` keeps the previous synchronous order handles and optional snapshots for compatibility, sharing the encoders, checks, ABI and errors with the new entry points. Add no new symbols to it; it is removed in the next major. See [ADR-2026-12-28-midnight-adapter-bundle-price-limits](../../docs/adrs/ADR-2026-12-28-midnight-adapter-bundle-price-limits.md).
 
 ## Architecture
 
@@ -26,11 +26,12 @@ Cross-layer leaks (entities encoding calldata, actions reading state, helpers de
 
 - `morphoViemExtension()` rides on top of a viem client the integrator owns, exposing a stateless `morpho` namespace under `client.morpho` plus readonly options. No `init()`, no cache, no warm-up — those couple us to a host runtime and break statelessness.
 - **Entity flows are stateless: no in-memory state may be shared between `getRequirements()`/`sign()` and `buildTx()`.** An `ActionOutput` must not close over a mutable cache (a `Map`, `Set`, array, or object mutated during signing) that `buildTx` later reads. Everything `buildTx` needs must be derivable from the arguments it is handed — including the payloads and derived data carried on the `RequirementSignature` objects passed to it. This keeps `prepare-on-instance-A → finalize-on-instance-B` (and serialize-then-resume) flows correct: the signature is the transport, not a shared closure. If a builder needs a value that only signing can compute (e.g. an encoded offer-root payload), put it on the signature's `args`, not in a side Map. The only mutable binding a handle may hold is an in-flight `getRequirements()` promise shared between concurrent callers and cleared on settlement; `buildTx` never touches it. Decision and acceptance checklist: [`ADR-2026-09-23-stateless-entity-flows`](../../docs/adrs/ADR-2026-09-23-stateless-entity-flows.md); every flow that consumes a signature carries a cross-handle test (prepare on A, finalize identically on a fresh B).
+- **The entity flow and the TransactionPlan preparer of an action agree:** same calls, amounts and refusals for the same request. A change to one makes the same change in the other, preferably in a helper both call. The PR explains any difference it leaves. A refusal missing from one path, an extra or reordered call, or a larger or looser amount, allowance or limit also needs an ADR or `docs/EXCEPTIONS.md` entry accepted earlier, except a new call tracked under `KNOWN_DIFFERENCES` (see [Tests](#tests)) whose ticket names that call, when the other path has no call with the same target, function and spender.
 - Actions and transaction builders are synchronous and pure: no `async`, clocks, randomness, network reads, or signing (root §2 rule 3). Every returned `Transaction` is `deepFreeze`d.
 - Adding or modifying an action or transaction builder must include the corresponding updates in both [`evm-simulation`](../evm-simulation/AGENTS.md) and [`calldata-verifier`](../calldata-verifier/AGENTS.md) (the decoder) in the same PR.
 - No lint rule bans cross-layer imports or `async` in actions; both are review-time rules and binding regardless.
 
-> Applied by personas: [`module-api-architecture`](../../.agents/pr-review-engine/agents/module-api-architecture.md) (layering), [`web3-security`](../../.agents/pr-review-engine/agents/web3-security.md) (Action-layer purity), [`test-coverage`](../../.agents/pr-review-engine/agents/test-coverage.md) (cross-handle statelessness tests).
+> Applied by personas: [`module-api-architecture`](../../.agents/pr-review-engine/agents/module-api-architecture.md) (layering, matching build paths), [`web3-security`](../../.agents/pr-review-engine/agents/web3-security.md) (Action-layer purity), [`test-coverage`](../../.agents/pr-review-engine/agents/test-coverage.md) (cross-handle statelessness tests, and the drift tests under [Tests](#tests)).
 
 ## Routing summary
 
@@ -71,7 +72,17 @@ Cross-layer leaks (entities encoding calldata, actions reading state, helpers de
 
 Per root §5, unit tests are colocated as `src/**/*.test.ts`. Fork and integration tests are named `*.integration.test.ts` and live under `packages/morpho-sdk/test/`; test-only helper units stay beside their helper there. Use parameterized fixtures (`randomMarket(...)`); never weaken assertions to make a test pass.
 
+Past production failures on money paths each keep one file under `test/regressions/`: `*.integration.test.ts` on a fork, `*.test.ts` in the unit project (root §5).
+
 Security invariants are tests (root §5): deposit routing, inflation-attack guard, LLTV buffer, bounded slippage, `chainId` validation, authorization, accounting, bounded referral fees, and the Midnight maturity buffer each keep an `[INV-NN]`-tagged test that fails if the invariant is removed. [`SECURITY.md`](../../SECURITY.md) holds the table.
+
+A new or changed limit constant, wherever it is defined, that must still hold when the transaction executes needs a drift test, titled with the constant in brackets; [`test/drift/README.md`](./test/drift/README.md) says how to write one and which limits need none.
+
+Every exported builder needs a fixture in `test/fixtures/builders/`: `test/determinism/builders.test.ts` lists the builders from the package's types, runs each at one explicit time, then again under another device clock and random seed, in the same SDK instance and in a freshly loaded one, and fails when the bytes differ or a fixture is missing. Its `CLOCK_READERS` tracks the builders that still read the device clock when given a time; never add one whose own code could use that time instead.
+
+`test/corpus/calldata/` stores each action's inputs, calls and typed data, one JSON file per action. `test/corpus/calldata.test.ts` fails when the entity method or the plan preparer gives anything else, or when an action has no file; the calldata verifiers' tests read the same files. When a calldata change is intended, run `bun run calldata-corpus:update`, then `bun packages/calldata-verifier-go/generate-snapshot.ts`, and review the JSON diff. CI never rewrites the corpus. A call marked `only` is made by one of the two paths: `KNOWN_DIFFERENCES` tracks those actions, and no other may be added without a ticket.
+
+`test/corpus/summaries/` says in words what each stored action asks for: permissions given, taken back and left open, then token, position and limit changes, then every argument. The same command regenerates it, so a PR that changes calldata shows the effects before and after in its own diff: read those files first. Never edit one by hand. `test/corpus/summaries.test.ts` fails when a summary doesn't match its stored calls. Summaries read the stored calls and typed data only, never the inputs. When it reports `NO EFFECT RULE`, describe the new function in `test/helpers/calldataSummary/effects.ts` from the contract at the commit its ABI is pinned to.
 
 ## Glossary
 

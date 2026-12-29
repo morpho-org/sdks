@@ -1,13 +1,10 @@
 import { MarketParams } from '@morpho-org/blue-sdk';
+import { type MidnightAdapterBuyFunding, midnightAdapterBuy } from '@morpho-org/morpho-sdk';
 import { blueAbi, vaultV2Abi } from '@morpho-org/morpho-sdk/abis';
+import { midnightAdapterBundlesV1Abi } from '@morpho-org/morpho-sdk/abis';
 import { midnightAbi, midnightEventsAbi } from '@morpho-org/morpho-sdk/midnight/abis';
 import { Offer, Tree } from '@morpho-org/morpho-sdk/midnight/entities';
 import { MarketUtils } from '@morpho-org/morpho-sdk/midnight/utils';
-import {
-  type MidnightAdapterBuyFunding,
-  midnightAdapterBundlesV1Abi,
-  midnightAdapterBuy,
-} from '@morpho-org/morpho-sdk/unaudited';
 import { wrapE2eNative } from '@morpho-org/morpho-test';
 import {
   createE2eMidnightMarket,
@@ -18,7 +15,6 @@ import {
 } from '@morpho-org/morpho-test/midnight';
 import {
   etchMidnightAdapterBundle,
-  registerMidnightAdapterBundlesV1,
   setMidnightAdapterBundleAllocator,
 } from '@morpho-org/morpho-test/midnightAdapterBundle';
 import { getChainAddress, Time } from '@morpho-org/morpho-ts';
@@ -67,7 +63,7 @@ const test = createViemTest(base, {
   forkBlockNumber: BASE_MIDNIGHT_FORK_BLOCK_NUMBER,
   redactForkUrl: true,
 });
-const bundle: Address = '0x0000000000000000000000000000000000090000';
+const bundle = getChainAddress(base.id, 'bundles.midnightAdapterBundlesV1');
 const units = parseEther('1');
 const repaid = units / 2n;
 const bought = repaid / 2n;
@@ -76,8 +72,6 @@ const { A: borrower } = E2E_MIDNIGHT_WALLETS;
 const usdc: Address = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
 /** Moonwell Flagship ETH, a Base MetaMorpho vault of WETH with liquidity at the fork block. */
 const metaMorphoWeth: Address = '0xa0E430870c4604CcfC7B38Ca7845B1FF653D0ff1';
-registerMidnightAdapterBundlesV1(base.id, bundle);
-
 /**
  * Creates the order market and a funding market of the same loan token, a vault with two Midnight adapters, idle
  * assets, and a borrower with collateral on both markets.
@@ -160,11 +154,18 @@ async function fixture(client: AnvilTestClient<typeof base>) {
   }
   async function buy(funding: MidnightAdapterBuyFunding) {
     return midnightAdapterBuy({
+      parentVault: vault,
+      continuousFee: 0n,
       chainId: base.id,
       vault,
       adapter,
       market,
-      target: { type: 'units', units: bought, maxBuyerAssets: bought },
+      target: {
+        type: 'units',
+        units: bought,
+        maxUnfilledUnits: 0n,
+        maxBuyerPrice: parseEther('1'),
+      },
       funding,
       takeableOffers: (await borrowOffers(market)).map((offer) => ({
         ...offer,
@@ -405,13 +406,17 @@ describe('midnightAdapterBuy on Base', () => {
     const fundingMarketId = MarketUtils.toId(fundingMarket);
     const tx = await buy({ type: 'midnightMarket', market: fundingMarket });
     // The deployed adapter reads `boundContract` from the third field: zero bounds nothing.
-    const { args } = decodeFunctionData({ abi: midnightAdapterBundlesV1Abi, data: tx.data });
+    const { args, functionName } = decodeFunctionData({
+      abi: midnightAdapterBundlesV1Abi,
+      data: tx.data,
+    });
+    expect.assert(functionName === 'midnightAdapterBundlesV1BuyWithUnitsTarget');
     expect(
       await client.readContract({
         address: adapter,
         abi: midnightAdapterAbi,
         functionName: 'buyerAssetsBound',
-        args: [MarketUtils.toId(market), MarketUtils.toStruct(market), adapter, args[5] as Hex],
+        args: [MarketUtils.toId(market), MarketUtils.toStruct(market), adapter, args[6][0]!],
       }),
     ).toBe(maxUint256);
 

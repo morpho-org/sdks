@@ -1093,6 +1093,7 @@ propertyTest.prop([
         chainId: 1,
         verifyingContract: address,
       };
+      handle.dispatch.set(`${address.toLowerCase()}|0x30adf81f`, '0x'); // PERMIT_TYPEHASH()
       mockRead(handle, {
         address: address,
         abi: erc2612Abi,

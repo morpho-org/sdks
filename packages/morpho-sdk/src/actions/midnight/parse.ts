@@ -25,6 +25,39 @@ type TakeSnapshot<Target> = {
   readonly metadata: Metadata | undefined;
 };
 
+/** Owns an order's market, offers and metadata without freezing caller-owned classes or extra context. @internal */
+export const snapshotMidnightOrder = (
+  params: SnapshotInput,
+): Omit<TakeSnapshot<never>, 'target'> => {
+  return {
+    market: deepFreeze(MarketUtils.toStruct(params.market)),
+    takeableOffers: deepFreeze(
+      params.takeableOffers.map(({ units, offer, ratifierData }) => ({
+        units,
+        offer: {
+          market: MarketUtils.toStruct(offer.market),
+          buy: offer.buy,
+          maker: offer.maker,
+          start: offer.start,
+          expiry: offer.expiry,
+          tick: offer.tick,
+          group: offer.group,
+          callback: offer.callback,
+          callbackData: offer.callbackData,
+          receiverIfMakerIsSeller: offer.receiverIfMakerIsSeller,
+          ratifier: offer.ratifier,
+          reduceOnly: offer.reduceOnly,
+          maxUnits: offer.maxUnits,
+          maxAssets: offer.maxAssets,
+          continuousFeeCap: offer.continuousFeeCap,
+        },
+        ratifierData,
+      })),
+    ),
+    metadata: snapshotMidnightMetadata(params.metadata),
+  };
+};
+
 /** Owns supported buy fields without freezing caller-owned classes or extra context. @internal */
 export function snapshotMidnightTakeParams(
   params: SnapshotInput & {
@@ -83,32 +116,5 @@ export function snapshotMidnightTakeParams(
             minSellerAssets: params.target.minSellerAssets,
           };
   }
-  return {
-    market: deepFreeze(MarketUtils.toStruct(params.market)),
-    target: Object.freeze(target),
-    takeableOffers: deepFreeze(
-      params.takeableOffers.map(({ units, offer, ratifierData }) => ({
-        units,
-        offer: {
-          market: MarketUtils.toStruct(offer.market),
-          buy: offer.buy,
-          maker: offer.maker,
-          start: offer.start,
-          expiry: offer.expiry,
-          tick: offer.tick,
-          group: offer.group,
-          callback: offer.callback,
-          callbackData: offer.callbackData,
-          receiverIfMakerIsSeller: offer.receiverIfMakerIsSeller,
-          ratifier: offer.ratifier,
-          reduceOnly: offer.reduceOnly,
-          maxUnits: offer.maxUnits,
-          maxAssets: offer.maxAssets,
-          continuousFeeCap: offer.continuousFeeCap,
-        },
-        ratifierData,
-      })),
-    ),
-    metadata: snapshotMidnightMetadata(params.metadata),
-  };
+  return { ...snapshotMidnightOrder(params), target: Object.freeze(target) };
 }

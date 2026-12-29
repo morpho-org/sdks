@@ -19,6 +19,7 @@ import {
   LimitAccountMismatchError,
   MidnightTakeBoundTooLooseSimulationError,
   MissingExpectedQuoteError,
+  RpcCapabilityError,
   RpcTransportError,
   SIMULATION_ERROR_CODES,
   SimulationAssertError,
@@ -130,6 +131,7 @@ const SEVERITY_BY_CLASS = {
   UnsupportedLimitActionError: 'error',
   TransactionPlanSimulationError: 'error',
   RpcTransportError: 'error',
+  RpcCapabilityError: 'error',
   InvalidSimulationResponseError: 'error',
   SlippageCheckUnavailableError: 'error',
   ApprovalCheckUnavailableError: 'error',
@@ -214,6 +216,7 @@ const errors = [
   new SimulationValidationError('invalid'),
   new UnsupportedChainError(1),
   new RpcTransportError('unavailable'),
+  new RpcCapabilityError('unsupported method'),
   new UnsupportedOperationError('unsupported'),
   new InvalidSimulationResponseError('malformed'),
   new SlippageCheckUnavailableError('missing'),
@@ -506,6 +509,7 @@ describe('SimulationPackageError', () => {
       new UnsupportedChainError(1, options),
       ...[
         RpcTransportError,
+        RpcCapabilityError,
         UnsupportedOperationError,
         InvalidSimulationResponseError,
         SlippageCheckUnavailableError,
@@ -657,7 +661,7 @@ describe('severity', () => {
     const severities: SimulationErrorSeverity[] = Object.values(SEVERITY_BY_CLASS);
     const count = (level: SimulationErrorSeverity) =>
       severities.filter((severity) => severity === level).length;
-    expect([count('fatal'), count('error'), count('warn')]).toEqual([14, 15, 5]);
+    expect([count('fatal'), count('error'), count('warn')]).toEqual([14, 16, 5]);
   });
 
   test('behavior: groups set the default and only UnusedAuthorizationError overrides it', () => {
@@ -736,6 +740,15 @@ describe('error names match class names', () => {
     },
   ])('name: $expected', ({ error, expected }) => {
     expect(error.name).toBe(expected);
+  });
+});
+
+describe('RpcCapabilityError', () => {
+  test('behavior: callers that match RpcTransportError by class, name or code still catch it', () => {
+    const error = new RpcCapabilityError('unsupported method');
+    expect(error).toBeInstanceOf(RpcTransportError);
+    expect(error).toMatchObject({ name: 'RpcTransportError', code: 'RPC_TRANSPORT_ERROR' });
+    expect(new RpcTransportError('down')).not.toBeInstanceOf(RpcCapabilityError);
   });
 });
 

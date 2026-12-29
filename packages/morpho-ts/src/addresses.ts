@@ -41,9 +41,6 @@ export interface ChainAddresses {
     /**
      * MidnightAdapterBundlesV1 periphery contract for Vault V2 allocators' Midnight market orders through a
      * MidnightAdapter.
-     *
-     * Unaudited: the MidnightAdapterBundlesV1 contract has not been audited. Not registered on any chain until the
-     * bundle is deployed.
      */
     readonly midnightAdapterBundlesV1?: `0x${string}`;
   };
@@ -132,6 +129,7 @@ const _addressesRegistry = {
       vaultBundlesV1: '0x02912516d49dE997db75B9D7858faAE59209650B',
       blueBundlesV1: '0x38B0C12AB81976e9417D4ebfe2A34DB6DF22e6AD',
       zeroExLeverageBundlesV1: '0x6E9Ad40D9340B6115354b219eB77e438B9F48D60',
+      midnightAdapterBundlesV1: '0xAe91f4760146B1C4FC8b69bfb542FF11bdD19596',
     },
     adaptiveCurveIrm: '0x870aC11D48B15DB9a138Cf899d20F13F79Ba00BC',
     vaultV2BluePublicAllocator: '0x00b8e1509398ED692C3F326CbAf1694F9A881e27',
@@ -228,6 +226,7 @@ const _addressesRegistry = {
       vaultBundlesV1: '0x2B08A911f48dE25A7e305D910Afb5597aBE8ea7B',
       blueBundlesV1: '0x4D28D900e381eCE4B351302f1Abe588496793A2b',
       zeroExLeverageBundlesV1: '0xb693602B277174b5D5808395820885d4C5Ae75FB',
+      midnightAdapterBundlesV1: '0x2370E8311b9C9e23931faC3b5B2DA068e61eb4E7',
     },
     adaptiveCurveIrm: '0x46415998764C29aB2a25CbeA6254146D50D22687',
     vaultV2BluePublicAllocator: '0xAED282B8aD9257BB1272e93aE63A32A53621e412',
@@ -273,6 +272,7 @@ const _addressesRegistry = {
       vaultBundlesV1: '0x386ABE0188b7FADA897cE4dF9d72E8F57915B103',
       blueBundlesV1: '0x93a1B342f3DF2c2bb5D0d8D5AF819450fFA4bE78',
       zeroExLeverageBundlesV1: '0x91F08A83ED2797a7b13a9bDb3Ad78E736f9e2B01',
+      midnightAdapterBundlesV1: '0xD68Bd2b648DE374E5855A23e10235896C037eea5',
     },
     adaptiveCurveIrm: '0xe675A2161D4a6E2de2eeD70ac98EEBf257FBF0B0',
     vaultV2BluePublicAllocator: '0xAb06a92cd253Bc12Dec8f719a693a6b472CCDfF4',
@@ -310,6 +310,7 @@ const _addressesRegistry = {
       vaultBundlesV1: '0x5afAb0B2414E30c92a708234ea1b383Ce6317ED5',
       blueBundlesV1: '0x30a388A64b99192702a83D2CA9B95D79702afbf2',
       zeroExLeverageBundlesV1: '0xe9c4452E0714e59bdDC0474fF81794187c21c898',
+      midnightAdapterBundlesV1: '0xC18ea2b56bd901549Eb9440Bc9Fb222A36eF94f0',
     },
     adaptiveCurveIrm: '0x66F30587FB8D4206918deb78ecA7d5eBbafD06DA',
     vaultV2BluePublicAllocator: '0x85b66Fe31e6788E5a6825EAe689f4c6c38AF3704',
@@ -347,6 +348,7 @@ const _addressesRegistry = {
       vaultBundlesV1: '0x112088363eE4CcF3F37EaBD98FDDeEd98F0Be485',
       blueBundlesV1: '0x317ca3534f8Cf92Accb4b4366F48017E596bc34a',
       zeroExLeverageBundlesV1: '0xf5Ca1102fd22114880A1aF3f4232965202deb69a',
+      midnightAdapterBundlesV1: '0xf68D6D2977B7A236cD5E93E4983969E1575CaDB5',
     },
     adaptiveCurveIrm: '0x8cD70A8F399428456b29546BC5dBe10ab6a06ef6',
     vaultV2BluePublicAllocator: '0xc6945A915Bb7e2A365469f120A33D2FA42951cF3',
@@ -383,6 +385,7 @@ const _addressesRegistry = {
       vaultBundlesV1: '0x768BBD5F6c22b2498cC9C19832d3AEE08240755a',
       blueBundlesV1: '0xEd44094c917D891D68f46E8cc2fd50D790707a65',
       zeroExLeverageBundlesV1: '0xfcef5D65AE34ae92eaDa71CA090cbe9b43c2eef5',
+      midnightAdapterBundlesV1: '0xc542bBAE49ea042CD1a7Cc9c9126242b2b0ff65B',
     },
     adaptiveCurveIrm: '0x34E99D604751a72cF8d0CFDf87069292d82De472',
     vaultV2BluePublicAllocator: '0x5Fe47f63ACd84f8A69b97E0a5122fCBff08Df48F',
@@ -467,6 +470,7 @@ const _addressesRegistry = {
       vaultBundlesV1: '0x40755e3e2513D71cB79DC3Eeefd8Eb848d9cd899',
       blueBundlesV1: '0x2c4331BC5EC245da744F35832C8797456cFC8045',
       zeroExLeverageBundlesV1: '0x96FD2f50C35138ff015bF49532Df5326f90B8aD4',
+      midnightAdapterBundlesV1: '0xc9f5589d9A1A8e8E184809C32e815CEaAFBFd272',
     },
     adaptiveCurveIrm: '0x9a6061d51743B31D2c3Be75D83781Fa423f53F0E',
     vaultV2BluePublicAllocator: '0x2b7Bf2f2027bcfE3A1F6Bc93EA80220a883a6851',
@@ -587,6 +591,7 @@ const _addressesRegistry = {
       vaultBundlesV1: '0x2464F4d0a4481732e7cC90ADD5abF986A48A06Dd',
       blueBundlesV1: '0xCA52e5B901D9939013Fa8744dCbDeE0B6BdD5B39',
       zeroExLeverageBundlesV1: '0x8Bb6290212479Bca00247D63bdDD709dfE34FadA',
+      midnightAdapterBundlesV1: '0xA18D3937922745E6Ec729C1fC50b43FBe59d8C7F',
     },
     adaptiveCurveIrm: '0x4F708C0ae7deD3d74736594C2109C2E3c065B428',
     vaultV2BluePublicAllocator: '0xd952175e940D97775cBC5a523977a6f091D0d702',
@@ -736,6 +741,7 @@ const _addressesRegistry = {
       vaultBundlesV1: '0xcDDc5311A7ccDb2A7Bf97299149bE1D687F3C76e',
       blueBundlesV1: '0x9C76E91bf08E712a713e3baB2F5AE01f6ec8845A',
       zeroExLeverageBundlesV1: '0x511E19598b77bc24cC6cD287d0E8E2Dc9b6011D2',
+      midnightAdapterBundlesV1: '0xBD755A1E98bf4BBCEba5687c8a84901ca708b8bD',
     },
     adaptiveCurveIrm: '0x09475a3D6eA8c314c592b1a3799bDE044E2F400F',
     vaultV2BluePublicAllocator: '0x0A503aB026EFACBC0F7feE7795F34B80b5B9a662',
@@ -770,6 +776,7 @@ const _addressesRegistry = {
       vaultExitBundlesV1: '0x258d5c815CCE7017E24c63a7669F51ABcD0Dd4e5',
       vaultBundlesV1: '0x2b910f5368e4939A2906ADa85c21fc0e51C4A861',
       blueBundlesV1: '0xFB606389166c04828D6Dba36F77871489673CeA0',
+      midnightAdapterBundlesV1: '0x31449A3F9666FE4492e5B907043Ffd4f5668fdf4',
     },
     adaptiveCurveIrm: '0x41e846FC8108b8527C1D4EDB4c9564E56442940f',
     vaultV2BluePublicAllocator: '0x5C884d4B1510EAd302EC50A2AB4DE9c0b9E407ce',
@@ -899,6 +906,7 @@ const _addressesRegistry = {
       vaultBundlesV1: '0xe8aA1d8f1Cb111B7f52957D662Ee310D6d2Ee9B9',
       blueBundlesV1: '0xAE863452f44ADD237739A85eb6BB1989E2368362',
       zeroExLeverageBundlesV1: '0xC5fca573ebC999303Eeab7BAFBfA337f96895851',
+      midnightAdapterBundlesV1: '0x254855DE1274D3906b0dbd85f90b72165f22DA7a',
     },
     adaptiveCurveIrm: '0x112fd4042E442C3C12C67AD23587b0afe36eB74E',
     vaultV2BluePublicAllocator: '0xDC9693CE6488640faEf173Ec2635ff99fdC25a07',
@@ -1007,6 +1015,7 @@ const _addressesRegistry = {
       vaultBundlesV1: '0x76c1dEefAe48523E14903085081Bda2999450b68',
       blueBundlesV1: '0x3c4BaE2a2Ef708ddaAE40A0b66623afE44eF4A7F',
       zeroExLeverageBundlesV1: '0xEF1b00d3b8878335d647fe7E687783E6Fd0f2127',
+      midnightAdapterBundlesV1: '0x629A4251d93911aD64fc2FdCCF12a47919869644',
     },
     adaptiveCurveIrm: '0xF02615d094Fc02fC031C35fe705e175aA4653f20',
     vaultV2BluePublicAllocator: '0x4c2ff4D792d0a03A0e461e4B9B00Bc812A0147C2',
@@ -1071,6 +1080,7 @@ const _addressesRegistry = {
       vaultBundlesV1: '0xcC108538f36242D6E0d6B9255f6D9Ccd137D70Fe',
       blueBundlesV1: '0x53A1eB6589861F686af7c531211E35Aefe30210f',
       zeroExLeverageBundlesV1: '0x5Af16646729D2b652D3A399F1b94a286C6C6FB0D',
+      midnightAdapterBundlesV1: '0xA31C1466c425F8fc84a25e38f1ECdAEefe3e4542',
     },
     adaptiveCurveIrm: '0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1',
     vaultV2BluePublicAllocator: '0xCe5c1aFa115fF8b1D6913509bfc79D9AE08CC857',
@@ -1123,6 +1133,7 @@ const _addressesRegistry = {
       vaultExitBundlesV1: '0xDD1a91fA8bC97bd7622c387F503c800125075A90',
       vaultBundlesV1: '0x9e6F4ca37eDe2E48FcecE993F9A3D79bcc07c6D7',
       blueBundlesV1: '0xa3e4be8fB302A9674810300775a4FA6AAF8a9335',
+      midnightAdapterBundlesV1: '0xB1d72Bd739fD1Eb5791f91106b9BAD4ee79aefFd',
     },
     vaultV2BluePublicAllocator: '0x85e56151Bb9eE1F85d023BfCb139C2154E56a7F8',
     vaultV2Factory: '0xB2bEE825D90B50ab4c1b4e92a6DcD089AF974e29',
@@ -1158,7 +1169,11 @@ const _deployments = {
   [ChainId.EthMainnet]: {
     blue: 18883124n,
     permit2: 15986406n,
-    bundles: { vaultExitBundlesV1: 25_720_868n, zeroExLeverageBundlesV1: 26_591_599n },
+    bundles: {
+      vaultExitBundlesV1: 25_720_868n,
+      zeroExLeverageBundlesV1: 26_591_599n,
+      midnightAdapterBundlesV1: 26_724_775n,
+    },
     adaptiveCurveIrm: 18883124n,
     vaultV2BluePublicAllocator: 25770408n,
     metaMorphoFactory: 21439510n,
@@ -1188,7 +1203,11 @@ const _deployments = {
   [ChainId.BaseMainnet]: {
     blue: 13977148n,
     permit2: 1425180n,
-    bundles: { vaultExitBundlesV1: 49_765_458n, zeroExLeverageBundlesV1: 68_084_792n },
+    bundles: {
+      vaultExitBundlesV1: 49_765_458n,
+      zeroExLeverageBundlesV1: 68_084_792n,
+      midnightAdapterBundlesV1: 76_108_168n,
+    },
     adaptiveCurveIrm: 13977152n,
     vaultV2BluePublicAllocator: 50063965n,
     metaMorphoFactory: 23928808n,
@@ -1217,7 +1236,11 @@ const _deployments = {
   },
   [ChainId.PolygonMainnet]: {
     blue: 66931042n,
-    bundles: { vaultExitBundlesV1: 91_743_910n, zeroExLeverageBundlesV1: 98_734_260n },
+    bundles: {
+      vaultExitBundlesV1: 91_743_910n,
+      zeroExLeverageBundlesV1: 98_734_260n,
+      midnightAdapterBundlesV1: 99_804_326n,
+    },
     permit2: 35701901n,
     adaptiveCurveIrm: 66931042n,
     vaultV2BluePublicAllocator: 92141509n,
@@ -1245,7 +1268,11 @@ const _deployments = {
   },
   [ChainId.ArbitrumMainnet]: {
     blue: 296446593n,
-    bundles: { vaultExitBundlesV1: 492_901_559n, zeroExLeverageBundlesV1: 531_678_024n },
+    bundles: {
+      vaultExitBundlesV1: 492_901_559n,
+      zeroExLeverageBundlesV1: 531_678_024n,
+      midnightAdapterBundlesV1: 537_270_279n,
+    },
     permit2: 38692735n,
     adaptiveCurveIrm: 296446593n,
     vaultV2BluePublicAllocator: 495274087n,
@@ -1273,7 +1300,11 @@ const _deployments = {
   },
   [ChainId.OptimismMainnet]: {
     blue: 130770075n,
-    bundles: { vaultExitBundlesV1: 155_360_936n, zeroExLeverageBundlesV1: 160_604_040n },
+    bundles: {
+      vaultExitBundlesV1: 155_360_936n,
+      zeroExLeverageBundlesV1: 160_604_040n,
+      midnightAdapterBundlesV1: 161_406_622n,
+    },
     permit2: 38854427n,
     adaptiveCurveIrm: 130770075n,
     vaultV2BluePublicAllocator: 155659263n,
@@ -1301,7 +1332,11 @@ const _deployments = {
   },
   [ChainId.WorldChainMainnet]: {
     blue: 9025669n,
-    bundles: { vaultExitBundlesV1: 33_492_822n, zeroExLeverageBundlesV1: 38_735_640n },
+    bundles: {
+      vaultExitBundlesV1: 33_492_822n,
+      zeroExLeverageBundlesV1: 38_735_640n,
+      midnightAdapterBundlesV1: 39_538_191n,
+    },
     adaptiveCurveIrm: 9025669n,
     vaultV2BluePublicAllocator: 33790828n,
     metaMorphoFactory: 9025733n,
@@ -1365,7 +1400,11 @@ const _deployments = {
   [ChainId.Unichain]: {
     blue: 9139027n,
     permit2: 0n,
-    bundles: { vaultExitBundlesV1: 55_572_727n, zeroExLeverageBundlesV1: 66_058_528n },
+    bundles: {
+      vaultExitBundlesV1: 55_572_727n,
+      zeroExLeverageBundlesV1: 66_058_528n,
+      midnightAdapterBundlesV1: 67_663_664n,
+    },
     adaptiveCurveIrm: 9139027n,
     vaultV2BluePublicAllocator: 56168924n,
     metaMorphoFactory: 9316789n,
@@ -1457,7 +1496,11 @@ const _deployments = {
   },
   [ChainId.KatanaMainnet]: {
     blue: 2741069n,
-    bundles: { vaultExitBundlesV1: 39_579_123n, zeroExLeverageBundlesV1: 50_064_601n },
+    bundles: {
+      vaultExitBundlesV1: 39_579_123n,
+      zeroExLeverageBundlesV1: 50_064_601n,
+      midnightAdapterBundlesV1: 51_669_210n,
+    },
     adaptiveCurveIrm: 2741069n,
     vaultV2BluePublicAllocator: 40217302n,
     metaMorphoFactory: 2741420n,
@@ -1580,7 +1623,11 @@ const _deployments = {
   [ChainId.MonadMainnet]: {
     blue: 31907457n,
     permit2: 0n,
-    bundles: { vaultExitBundlesV1: 94_631_561n, zeroExLeverageBundlesV1: 129_254_016n },
+    bundles: {
+      vaultExitBundlesV1: 94_631_561n,
+      zeroExLeverageBundlesV1: 129_254_016n,
+      midnightAdapterBundlesV1: 134_569_347n,
+    },
     adaptiveCurveIrm: 31907457n,
     vaultV2BluePublicAllocator: 96602489n,
     metaMorphoFactory: 32320327n,
@@ -1609,7 +1656,10 @@ const _deployments = {
   [ChainId.StableMainnet]: {
     blue: 1504506n,
     permit2: 0n,
-    bundles: { vaultExitBundlesV1: 34_970_501n },
+    bundles: {
+      vaultExitBundlesV1: 34_970_501n,
+      midnightAdapterBundlesV1: 52_207_307n,
+    },
     adaptiveCurveIrm: 1504506n,
     vaultV2BluePublicAllocator: 35817019n,
     metaMorphoFactory: 1504774n,
@@ -1713,7 +1763,11 @@ const _deployments = {
   },
   [ChainId.TempoMainnet]: {
     blue: 2375189n,
-    bundles: { vaultExitBundlesV1: 34_046_873n, zeroExLeverageBundlesV1: 52_976_532n },
+    bundles: {
+      vaultExitBundlesV1: 34_046_873n,
+      zeroExLeverageBundlesV1: 52_976_532n,
+      midnightAdapterBundlesV1: 55_970_448n,
+    },
     adaptiveCurveIrm: 2375313n,
     vaultV2BluePublicAllocator: 35177253n,
     vaultV2Factory: 2375650n,
@@ -1812,7 +1866,11 @@ const _deployments = {
   [ChainId.ArcMainnet]: {
     blue: 1208685n,
     permit2: 0n,
-    bundles: { vaultExitBundlesV1: 20_322_300n, zeroExLeverageBundlesV1: 35_434_052n },
+    bundles: {
+      vaultExitBundlesV1: 20_322_300n,
+      zeroExLeverageBundlesV1: 35_434_052n,
+      midnightAdapterBundlesV1: 38_637_685n,
+    },
     adaptiveCurveIrm: 1208685n,
     vaultV2BluePublicAllocator: 20_322_353n,
     vaultV2Factory: 1208931n,
@@ -1865,7 +1923,11 @@ const _deployments = {
   [ChainId.RobinhoodMainnet]: {
     blue: 286n,
     permit2: 0n,
-    bundles: { vaultExitBundlesV1: 32_383_480n, zeroExLeverageBundlesV1: 133_776_014n },
+    bundles: {
+      vaultExitBundlesV1: 32_383_480n,
+      zeroExLeverageBundlesV1: 133_776_014n,
+      midnightAdapterBundlesV1: 147_942_348n,
+    },
     adaptiveCurveIrm: 286n,
     vaultV2BluePublicAllocator: 38318973n,
     vaultV2Factory: 288n,
@@ -1915,6 +1977,7 @@ const _deployments = {
       vaultExitBundlesV1: 1_531_763n,
       vaultBundlesV1: 1_531_762n,
       blueBundlesV1: 1_531_764n,
+      midnightAdapterBundlesV1: 2_239_957n,
     },
     vaultV2BluePublicAllocator: 1_531_761n,
     vaultV2Factory: 1_531_755n,

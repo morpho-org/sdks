@@ -5,6 +5,8 @@ import * as actions from './index.js';
 
 test('Vault V2 barrels expose only the established standalone builders', () => {
   expect(Object.keys(actions).sort()).toEqual([
+    'midnightAdapterBuy',
+    'midnightAdapterSell',
     'vaultV2Deposit',
     'vaultV2ForceRedeem',
     'vaultV2ForceWithdraw',

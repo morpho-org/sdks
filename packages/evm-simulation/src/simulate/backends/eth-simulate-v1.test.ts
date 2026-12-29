@@ -14,6 +14,7 @@ import type { ExecutionPlan } from '../plan/plan-execution.js';
 
 import {
   InvalidSimulationResponseError,
+  RpcCapabilityError,
   RpcTransportError,
   SimulationRevertedError,
   SlippageCheckUnavailableError,
@@ -800,6 +801,138 @@ describe.sequential('executePlan', () => {
       expect(error).toBeInstanceOf(RpcTransportError);
     },
   );
+
+  test.each([
+    { endpoint: 'dRPC on Monad', status: 400, code: -32601, message: 'method is not available' },
+    {
+      endpoint: 'eRPC on Monad',
+      status: 200,
+      code: -32601,
+      message: 'method ignored by upstream: method ignored by upstream configuration',
+    },
+    {
+      endpoint: 'geth without the method',
+      status: 200,
+      code: -32601,
+      message: 'the method eth_simulateV1 does not exist/is not available',
+    },
+    {
+      endpoint: 'zkSync allowlist',
+      status: 403,
+      code: -32601,
+      message: 'rpc method is not whitelisted',
+    },
+    {
+      endpoint: 'Monad before v0.17.0',
+      status: 200,
+      code: -32000,
+      message: '`"validation": false` is not supported yet',
+    },
+  ])(
+    'error: RpcCapabilityError when the endpoint cannot simulate ($endpoint)',
+    async ({ status, code, message }) => {
+      fetchMock.mockResolvedValueOnce(
+        Response.json({ jsonrpc: '2.0', id: 1, error: { code, message } }, { status }),
+      );
+      const error = await executePlan(params)
+        .then(throwRevert)
+        .catch((value: unknown) => value);
+      expect(error).toBeInstanceOf(RpcCapabilityError);
+      expect(error).not.toBeInstanceOf(SimulationRevertedError);
+      const { cause } = error as RpcCapabilityError;
+      expect(cause).toBeInstanceOf(BaseError);
+      expect((cause as BaseError).details).toBe(message);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  test('error: RpcCapabilityError for a custom transport throwing a plain -32601 error', async () => {
+    const cause = Object.assign(new Error('Method not found'), { code: -32601 });
+    const error = await callRpc('eth_simulateV1', async () => {
+      throw cause;
+    }).catch((value: unknown) => value);
+    expect(error).toBeInstanceOf(RpcCapabilityError);
+    expect((error as RpcCapabilityError).cause).toBe(cause);
+  });
+
+  test.each([
+    { name: 'code 3', code: 3, message: '`"validation": false` is not supported yet' },
+    {
+      name: 'reason quoting the Monad rejection',
+      code: -32000,
+      message: 'execution reverted: "validation": false is not supported',
+    },
+    { name: '-32601 reporting a revert', code: -32601, message: 'execution reverted' },
+    {
+      name: '-32601 reporting insufficient funds',
+      code: -32601,
+      message: 'insufficient funds for gas * price + value',
+    },
+  ])('error: a node revert stays SimulationRevertedError ($name)', async ({ code, message }) => {
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ jsonrpc: '2.0', id: 1, error: { code, message } }),
+    );
+    const error = await executePlan(params)
+      .then(throwRevert)
+      .catch((value: unknown) => value);
+    expect(error).toBeInstanceOf(SimulationRevertedError);
+  });
+
+  test.each([
+    {
+      name: 'Monad gas cap',
+      code: -32000,
+      message:
+        'Gas limit for simulation exceeded: the simulation requires minimum 1650000000 gas which exceeds the maximum allowed 1600000000',
+    },
+    { name: 'Monad sender check', code: -32000, message: 'sender not eoa' },
+    { name: 'Monad fee check', code: -32000, message: 'insufficient balance for fee' },
+    { name: 'Monad wrong chain', code: -32003, message: 'Invalid chain ID: expected 143, got 1' },
+    {
+      name: 'Monad unknown block',
+      code: -32602,
+      message:
+        'Block requested not found. Request might be querying historical state that is not available. If possible, reformulate query to point to more recent blocks',
+    },
+    {
+      name: 'Alchemy network not enabled',
+      code: -32600,
+      message: 'MONAD_MAINNET is not enabled for this app.',
+    },
+  ])('error: an ambiguous rejection stays RpcTransportError ($name)', async ({ code, message }) => {
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ jsonrpc: '2.0', id: 1, error: { code, message } }),
+    );
+    const error = await executePlan(params)
+      .then(throwRevert)
+      .catch((value: unknown) => value);
+    expect(error).toBeInstanceOf(RpcTransportError);
+    expect(error).not.toBeInstanceOf(RpcCapabilityError);
+  });
+
+  test('error: a plain-text 503 quoting the Monad rejection stays RpcTransportError', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        'Upstream unavailable; last response: `"validation": false` is not supported yet',
+        {
+          status: 503,
+        },
+      ),
+    );
+    const error = await executePlan(params)
+      .then(throwRevert)
+      .catch((value: unknown) => value);
+    expect(error).toBeInstanceOf(RpcTransportError);
+    expect(error).not.toBeInstanceOf(RpcCapabilityError);
+  });
+
+  test('behavior: -32601 on another method stays RpcTransportError', async () => {
+    const error = await callRpc('eth_getCode', async () => {
+      throw Object.assign(new Error('Method not found'), { code: -32601 });
+    }).catch((value: unknown) => value);
+    expect(error).toBeInstanceOf(RpcTransportError);
+    expect(error).not.toBeInstanceOf(RpcCapabilityError);
+  });
 
   test('error: preserves the original abort from fetch', async () => {
     const cause = Object.assign(new Error('aborted'), { name: 'AbortError' });

@@ -1,6 +1,6 @@
-import { MarketUtils } from '@morpho-org/midnight-sdk';
-import { midnightAdapterBundlesV1Abi } from '@morpho-org/morpho-sdk/unaudited';
-import { getChainAddresses, registerCustomAddresses } from '@morpho-org/morpho-ts';
+import { MarketUtils, MAX_TICK, TickLib } from '@morpho-org/midnight-sdk';
+import { midnightAdapterBundlesV1Abi } from '@morpho-org/morpho-sdk/abis';
+import { getChainAddress } from '@morpho-org/morpho-ts';
 import { marketParamsAbi, midnightMarketAbi } from '@morpho-org/morpho-ts/abis';
 import {
   type Address,
@@ -37,21 +37,14 @@ import {
   takeable,
 } from './test/midnightSdk.js';
 
-const bundle = '0x0000000000000000000000000000000000090000';
+const WAD = 10n ** 18n;
+const price = 980_000_000_000_000_000n;
+const bundle = getChainAddress(chainId, 'bundles.midnightAdapterBundlesV1');
 const adapter = '0x0000000000000000000000000000000000000002';
 const vault = '0x0000000000000000000000000000000000000003';
-registerCustomAddresses({
-  addresses: {
-    [chainId]: {
-      bundles: {
-        ...getChainAddresses(chainId).bundles!,
-        midnightAdapterBundlesV1: bundle,
-      },
-    },
-  },
-});
-
 const fill = takeable(true);
+const offerPrice = TickLib.tickToPrice(fill.offer.tick) - 5_000_000_000_000_000n;
+const fillAt = (tick: bigint) => ({ ...fill, offer: { ...fill.offer, tick } });
 const encodedMarket = MarketUtils.toStruct(market);
 const sellUnits = 'midnightAdapterBundlesV1SellWithUnitsTarget';
 const sellAssets = 'midnightAdapterBundlesV1SellWithAssetsTarget';
@@ -66,12 +59,11 @@ const intent: MidnightAdapterSellIntent = {
   market_id: MarketUtils.toId(market),
   group: fill.offer.group,
   amount: { unit: 'units', value: '10' },
-  guard: { type: 'min_assets', value: '9' },
+  guard: { type: 'min_price', value: price.toString() },
 };
 const assetsIntent: MidnightAdapterSellIntent = {
   ...intent,
   amount: { unit: 'assets', value: '10' },
-  guard: { type: 'max_units', value: '13' },
 };
 
 function call(
@@ -80,7 +72,8 @@ function call(
     adapter?: Address;
     market?: typeof encodedMarket;
     target?: bigint;
-    bound?: bigint;
+    maxUnfilled?: bigint;
+    price?: bigint;
     fills?: readonly (typeof fill)[];
     deadline?: bigint;
   } = {},
@@ -97,7 +90,8 @@ function call(
         options.adapter ?? adapter,
         options.market ?? encodedMarket,
         options.target ?? 10n,
-        options.bound ?? 9n,
+        options.maxUnfilled ?? 0n,
+        options.price ?? price,
         options.fills ?? [fill],
         options.deadline ?? deadline,
       ],
@@ -110,44 +104,61 @@ const error = (errorClass: typeof CalldataCallError, field: string) =>
 describe('vault_v2.midnight_adapter_sell', () => {
   test.each([
     [intent, call(), sellUnits],
-    [{ ...intent, maker }, call({ bound: 10n }), sellUnits],
-    [assetsIntent, call({ name: sellAssets, bound: 12n }), sellAssets],
+    [{ ...intent, maker }, call({ price: price + 1n }), sellUnits],
+    [assetsIntent, call({ name: sellAssets, price: offerPrice }), sellAssets],
     [intent, call({ fills: [] }), sellUnits],
-    [assetsIntent, call({ name: sellAssets, bound: 12n, fills: [] }), sellAssets],
+    [assetsIntent, call({ name: sellAssets, fills: [] }), sellAssets],
     [{ ...intent, amount: { unit: 'all' } }, call({ target: maxUint256, fills: [] }), sellUnits],
-    [{ ...intent, guard: { type: 'slippage', bps: 25 } }, call(), sellUnits],
+    [{ ...intent, max_unfilled: '9' }, call({ maxUnfilled: 9n }), sellUnits],
+    [{ ...intent, max_unfilled: '9' }, call({ maxUnfilled: 3n }), sellUnits],
+    [
+      { ...assetsIntent, max_unfilled: '4' },
+      call({ name: sellAssets, maxUnfilled: 4n }),
+      sellAssets,
+    ],
+    [
+      { ...intent, amount: { unit: 'all' }, max_unfilled: '40' },
+      call({ target: maxUint256, maxUnfilled: 40n }),
+      sellUnits,
+    ],
   ] as const)('accepts the requested sell %#', (...[request, calldata, name]) => {
     expect(verifyCalldata(request, [calldata])).toMatchObject([
       { functionName: name, call: calldata },
     ]);
   });
   test.each([
-    [intent, call({ bound: 0n }), 'min_assets'],
-    [intent, call({ bound: maxUint128 + 1n }), 'min_assets'],
-    [intent, call({ bound: 11n }), 'min_assets'],
-    [assetsIntent, call({ name: sellAssets, bound: maxUint256 }), 'max_units'],
-    [assetsIntent, call({ name: sellAssets, bound: 9n }), 'max_units'],
+    [intent, call({ price: 0n })],
+    [intent, call({ price: WAD + 1n })],
+    [assetsIntent, call({ name: sellAssets, price: maxUint256 })],
+  ] as const)('rejects a price floor the builder never encodes %#', (request, calldata) => {
+    expect(() => verifyCalldata(request, [calldata])).toThrow(
+      error(CalldataAmountError, 'min_price'),
+    );
+  });
+  test.each([
+    call({ price: offerPrice + 1n }),
+    call({ fills: [fill, fillAt(3_400n)] }),
+    call({ fills: [fillAt(MAX_TICK + 1n)] }),
+  ])('rejects an offer priced below the encoded floor %#', (calldata) => {
+    expect(() => verifyCalldata(intent, [calldata])).toThrow(
+      error(CalldataAmountError, 'offer_fills.tick'),
+    );
+  });
+  test.each([
+    [intent, call({ maxUnfilled: 1n })],
+    [{ ...intent, max_unfilled: '3' }, call({ maxUnfilled: 4n })],
+    [{ ...intent, max_unfilled: '10' }, call({ maxUnfilled: 10n })],
+    [{ ...assetsIntent, max_unfilled: '1e3' }, call({ name: sellAssets })],
+    [{ ...intent, max_unfilled: '-1' }, call()],
+    [{ ...intent, amount: { unit: 'all' } }, call({ target: maxUint256, maxUnfilled: 1n })],
   ] as const)(
-    'rejects a bound the builder never encodes under a slippage guard %#',
-    (...[request, calldata, field]) => {
-      expect(() =>
-        verifyCalldata({ ...request, guard: { type: 'slippage', bps: 25 } }, [calldata]),
-      ).toThrow(error(CalldataAmountError, field));
+    'rejects a shortfall beyond max_unfilled or as large as the target %#',
+    (request, calldata) => {
+      expect(() => verifyCalldata(request, [calldata])).toThrow(
+        error(CalldataAmountError, 'max_unfilled'),
+      );
     },
   );
-  test('accepts any floor up to uint128 on an all-credit sale under a slippage guard', () => {
-    const calldata = call({ target: maxUint256, bound: maxUint128, fills: [] });
-    expect(
-      verifyCalldata(
-        {
-          ...intent,
-          amount: { unit: 'all' },
-          guard: { type: 'slippage', bps: 25 },
-        },
-        [calldata],
-      ),
-    ).toMatchObject([{ functionName: sellUnits, call: calldata }]);
-  });
   test.each([
     [],
     [midnightCases.borrow_exactAssets.calls[0], call()],
@@ -253,16 +264,18 @@ describe('vault_v2.midnight_adapter_sell', () => {
     expect(() => verifyCalldata(request, [calldata])).toThrow(error(CalldataAmountError, 'amount'));
   });
   test.each([
-    [intent, call({ bound: 8n })],
-    [assetsIntent, call({ name: sellAssets, bound: 14n })],
-  ] as const)('rejects a weaker bound %#', (request, calldata) => {
+    [intent, call({ price: price - 1n })],
+    [assetsIntent, call({ name: sellAssets, price: price - 1n })],
+  ] as const)('rejects a weaker price limit %#', (request, calldata) => {
     expect(() => verifyCalldata(request, [calldata])).toThrow(
       error(CalldataAmountError, 'guard.value'),
     );
   });
   test.each([
-    [intent, 'max_units', call()],
-    [assetsIntent, 'min_assets', call({ name: sellAssets })],
+    [intent, 'slippage', call()],
+    [intent, 'max_price', call()],
+    [intent, 'min_assets', call()],
+    [assetsIntent, 'max_units', call({ name: sellAssets })],
     [intent, 'min_units', call()],
     [intent, 'max_assets', call()],
     [intent, 'min_rate', call()],
@@ -366,13 +379,13 @@ const buyIntent: MidnightAdapterBuyIntent = {
   market_id: MarketUtils.toId(market),
   group: sellFill.offer.group,
   amount: { unit: 'units', value: '10' },
-  guard: { type: 'max_assets', value: '9' },
+  guard: { type: 'max_price', value: price.toString() },
   funding: { type: 'idle' },
+  max_continuous_fee: '5',
 };
 const buyAssetsIntent: MidnightAdapterBuyIntent = {
   ...buyIntent,
   amount: { unit: 'assets', value: '9' },
-  guard: { type: 'min_units', value: '10' },
 };
 
 function buyCall(
@@ -380,13 +393,16 @@ function buyCall(
     name?: typeof buyAssets | typeof buyUnits;
     adapter?: Address;
     target?: bigint;
-    bound?: bigint;
+    maxUnfilled?: bigint;
+    price?: bigint;
     fills?: readonly (typeof sellFill)[];
-    takerCallbackData?: Hex;
+    /** One entry for every fill, or the exact array. */
+    takerCallbackData?: Hex | readonly Hex[];
     maxContinuousFee?: bigint;
     deadline?: bigint;
   } = {},
 ): CalldataCall {
+  const { fills = [sellFill], takerCallbackData = callback(zeroAddress, '0x') } = options;
   return {
     id: 'buy',
     kind: 'midnightAdapterBuy',
@@ -399,9 +415,12 @@ function buyCall(
         options.adapter ?? adapter,
         encodedMarket,
         options.target ?? 10n,
-        options.bound ?? 9n,
-        options.fills ?? [sellFill],
-        options.takerCallbackData ?? callback(zeroAddress, '0x'),
+        options.maxUnfilled ?? 0n,
+        options.price ?? price,
+        fills,
+        typeof takerCallbackData === 'string'
+          ? fills.map(() => takerCallbackData)
+          : takerCallbackData,
         options.maxContinuousFee ?? 5n,
         options.deadline ?? deadline,
       ],
@@ -461,19 +480,61 @@ describe('vault_v2.midnight_adapter_buy', () => {
       ).toThrow(error(CalldataAmountError, 'max_continuous_fee'));
     },
   );
+  test('requires max_continuous_fee', () => {
+    const { max_continuous_fee: _fee, ...request } = buyIntent;
+    // @ts-expect-error Exercise an unvalidated request.
+    expect(() => verifyCalldata(request, [buyCall({ maxContinuousFee: 0n })])).toThrow(
+      error(CalldataAmountError, 'max_continuous_fee'),
+    );
+  });
   test.each([
-    [buyIntent, buyCall({ bound: 0n }), 'max_assets'],
-    [buyIntent, buyCall({ bound: maxUint128 + 1n }), 'max_assets'],
-    [buyAssetsIntent, buyCall({ name: buyAssets, target: 9n, bound: 0n }), 'min_units'],
-    [buyAssetsIntent, buyCall({ name: buyAssets, target: 9n, bound: maxUint256 }), 'min_units'],
+    [buyIntent, buyCall({ price: 0n })],
+    [buyIntent, buyCall({ price: maxUint128 })],
+    [buyAssetsIntent, buyCall({ name: buyAssets, target: 9n, price: WAD + 1n })],
+  ] as const)('rejects a price cap the builder never encodes %#', (request, calldata) => {
+    expect(() => verifyCalldata(request, [calldata])).toThrow(
+      error(CalldataAmountError, 'max_price'),
+    );
+  });
+  test.each([
+    [buyIntent, buyCall({ maxUnfilled: 1n })],
+    [{ ...buyIntent, max_unfilled: '10' }, buyCall({ maxUnfilled: 10n })],
+    [
+      { ...buyAssetsIntent, max_unfilled: '3' },
+      buyCall({ name: buyAssets, target: 9n, maxUnfilled: 4n }),
+    ],
   ] as const)(
-    'rejects a buy bound the builder never encodes under a slippage guard %#',
-    (...[request, calldata, field]) => {
-      expect(() =>
-        verifyCalldata({ ...request, guard: { type: 'slippage', bps: 25 } }, [calldata]),
-      ).toThrow(error(CalldataAmountError, field));
+    'rejects a shortfall beyond max_unfilled or as large as the target %#',
+    (request, calldata) => {
+      expect(() => verifyCalldata(request, [calldata])).toThrow(
+        error(CalldataAmountError, 'max_unfilled'),
+      );
     },
   );
+  test('rejects a buy without offers, which carries no funding source to check', () => {
+    expect(() => verifyCalldata(buyIntent, [buyCall({ fills: [] })])).toThrow(
+      error(CalldataCallError, 'offer_fills'),
+    );
+  });
+  test.each([0, 1, 3])('rejects %i taker callbacks for two offers', (length) => {
+    const calldata = buyCall({
+      fills: [sellFill, sellFill],
+      takerCallbackData: Array.from({ length }, () => callback(zeroAddress, '0x')),
+    });
+    expect(() => verifyCalldata(buyIntent, [calldata])).toThrow(
+      error(CalldataCallError, 'taker_callback_data'),
+    );
+  });
+  test('checks the funding source of every offer', () => {
+    const idle = callback(zeroAddress, '0x');
+    const build = (second: Hex) =>
+      buyCall({ fills: [sellFill, sellFill], takerCallbackData: [idle, second] });
+    const calldata = build(idle);
+    expect(verifyCalldata(buyIntent, [calldata])).toMatchObject([{ call: calldata }]);
+    expect(() => verifyCalldata(buyIntent, [build(callback(otherAdapter, '0x'))])).toThrow(
+      error(CalldataTargetError, 'funding.adapter'),
+    );
+  });
   test.each(fundings)('accepts the requested funding %o', (funding, data) => {
     const calldata = buyCall({ takerCallbackData: data });
     expect(verifyCalldata({ ...buyIntent, funding }, [calldata])).toMatchObject([
@@ -482,10 +543,14 @@ describe('vault_v2.midnight_adapter_buy', () => {
   });
 
   test.each([
-    [buyIntent, buyCall({ bound: 8n, maxContinuousFee: maxUint256 }), buyUnits],
-    [buyAssetsIntent, buyCall({ name: buyAssets, target: 9n, bound: 11n }), buyAssets],
-    [{ ...buyIntent, maker }, buyCall({ fills: [] }), buyUnits],
-    [{ ...buyIntent, guard: { type: 'slippage', bps: 25 } }, buyCall(), buyUnits],
+    [
+      { ...buyIntent, max_continuous_fee: maxUint256.toString() },
+      buyCall({ price: price - 1n, maxContinuousFee: maxUint256 }),
+      buyUnits,
+    ],
+    [buyAssetsIntent, buyCall({ name: buyAssets, target: 9n, price: 1n }), buyAssets],
+    [{ ...buyIntent, maker }, buyCall(), buyUnits],
+    [{ ...buyIntent, max_unfilled: '9' }, buyCall({ maxUnfilled: 9n }), buyUnits],
   ] as const)('accepts the requested buy %#', (...[request, calldata, name]) => {
     expect(verifyCalldata(request, [calldata])).toMatchObject([
       { functionName: name, call: calldata },
@@ -518,17 +583,19 @@ describe('vault_v2.midnight_adapter_buy', () => {
   });
 
   test.each([
-    [buyIntent, buyCall({ bound: 10n })],
-    [buyAssetsIntent, buyCall({ name: buyAssets, target: 9n, bound: 9n })],
-  ] as const)('rejects a weaker bound %#', (request, calldata) => {
+    [buyIntent, buyCall({ price: price + 1n })],
+    [buyAssetsIntent, buyCall({ name: buyAssets, target: 9n, price: price + 1n })],
+  ] as const)('rejects a weaker price limit %#', (request, calldata) => {
     expect(() => verifyCalldata(request, [calldata])).toThrow(
       error(CalldataAmountError, 'guard.value'),
     );
   });
 
   test.each([
-    [buyIntent, 'min_units'],
-    [buyAssetsIntent, 'max_assets'],
+    [buyIntent, 'slippage'],
+    [buyIntent, 'min_price'],
+    [buyIntent, 'max_assets'],
+    [buyAssetsIntent, 'min_units'],
     [buyIntent, 'min_assets'],
     [buyIntent, 'max_units'],
   ] as const)('rejects an unsupported guard %#', (request, type) => {

@@ -1,13 +1,12 @@
 import { fc, test } from '@fast-check/vitest';
-import { MarketUtils } from '@morpho-org/midnight-sdk';
-import { MarketParams } from '@morpho-org/morpho-sdk/blue/entities';
+import { MarketUtils, TickLib } from '@morpho-org/midnight-sdk';
 import {
   type MidnightAdapterBuyFunding,
-  midnightAdapterBundlesV1Abi,
   midnightAdapterBuy,
   midnightAdapterSell,
-} from '@morpho-org/morpho-sdk/unaudited';
-import { getChainAddresses, registerCustomAddresses } from '@morpho-org/morpho-ts';
+} from '@morpho-org/morpho-sdk';
+import { midnightAdapterBundlesV1Abi } from '@morpho-org/morpho-sdk/abis';
+import { MarketParams } from '@morpho-org/morpho-sdk/blue/entities';
 import {
   decodeFunctionData,
   encodeAbiParameters,
@@ -33,22 +32,12 @@ import {
 } from './test/midnightSdk.js';
 import { sdkCall } from './test/sdkCall.js';
 
-const bundle = '0x0000000000000000000000000000000000090000';
+const WAD = 10n ** 18n;
+const price = 980_000_000_000_000_000n;
 const adapter = '0x3000000000000000000000000000000000000003';
 const vault = '0x4000000000000000000000000000000000000004';
-registerCustomAddresses({
-  addresses: {
-    [chainId]: {
-      bundles: {
-        ...getChainAddresses(chainId).bundles!,
-        midnightAdapterBundlesV1: bundle,
-      },
-    },
-  },
-});
-
 const fill = takeable(true);
-const params = { chainId, vault, adapter, market, deadline } as const;
+const params = { parentVault: vault, chainId, vault, adapter, market, deadline } as const;
 const request = {
   action: 'vault_v2.midnight_adapter_sell',
   chain_id: chainId,
@@ -60,34 +49,26 @@ const request = {
   group: fill.offer.group,
   maker,
   max_fee_bps: 0,
+  guard: { type: 'min_price', value: price.toString() },
 } as const;
 
 describe('verifyCalldata for midnightAdapterSell', () => {
   test.each([
     {
-      target: { type: 'assets', assets: 10n, maxUnits: 12n },
-      order: {
-        amount: { unit: 'assets', value: '10' },
-        guard: { type: 'max_units', value: '12' },
-      },
+      target: { type: 'assets', assets: 10n, maxUnfilledAssets: 2n, minSellerPrice: price },
+      order: { amount: { unit: 'assets', value: '10' }, max_unfilled: '2' },
       takeableOffers: [fill],
       functionName: 'midnightAdapterBundlesV1SellWithAssetsTarget',
     },
     {
-      target: { type: 'units', units: 12n, minSellerAssets: 10n },
-      order: {
-        amount: { unit: 'units', value: '12' },
-        guard: { type: 'min_assets', value: '10' },
-      },
+      target: { type: 'units', units: 12n, maxUnfilledUnits: 0n, minSellerPrice: price },
+      order: { amount: { unit: 'units', value: '12' } },
       takeableOffers: [fill],
       functionName: 'midnightAdapterBundlesV1SellWithUnitsTarget',
     },
     {
-      target: { type: 'units', units: maxUint256, minSellerAssets: 1n },
-      order: {
-        amount: { unit: 'all' },
-        guard: { type: 'min_assets', value: '1' },
-      },
+      target: { type: 'units', units: maxUint256, maxUnfilledUnits: 1n, minSellerPrice: price },
+      order: { amount: { unit: 'all' }, max_unfilled: '1' },
       takeableOffers: [],
       functionName: 'midnightAdapterBundlesV1SellWithUnitsTarget',
     },
@@ -113,12 +94,11 @@ describe('verifyCalldata for midnightAdapterSell', () => {
     const intent = {
       ...request,
       amount: { unit: 'all' },
-      guard: { type: 'min_assets', value: '1' },
     } as const;
     const call = sdkCall(
       midnightAdapterSell({
         ...params,
-        target: { type: 'units', units: maxUint256, minSellerAssets: 1n },
+        target: { type: 'units', units: maxUint256, maxUnfilledUnits: 0n, minSellerPrice: price },
         takeableOffers: [],
         metadata: { origin: 'a1b2c3d4' },
       }),
@@ -130,30 +110,29 @@ describe('verifyCalldata for midnightAdapterSell', () => {
     {
       unit: fc.constantFrom('assets' as const, 'units' as const),
       assets: fc.bigInt({ min: 2n, max: maxUint128 / 2n }),
+      shortfall: fc.bigInt({ min: 0n, max: maxUint128 }),
+      limit: fc.bigInt({
+        min: price,
+        max: TickLib.tickToPrice(fill.offer.tick) - 5_000_000_000_000_000n,
+      }),
       expiry: fc.bigInt({ min: 1n, max: deadline }),
       fillUnits: fc.bigInt({ min: 1n, max: fill.offer.maxUnits }),
     },
     { numRuns: 200 },
   )(
     'verifies the SDK call and rejects an altered target or a weaker bound',
-    ({ unit, assets, expiry, fillUnits }) => {
-      const units = assets + assets / 20n + 1n;
+    ({ unit, assets: amount, shortfall, limit, expiry, fillUnits }) => {
+      const maxUnfilled = shortfall % amount;
       const target =
         unit === 'assets'
-          ? { type: unit, assets, maxUnits: units }
-          : { type: unit, units, minSellerAssets: assets };
+          ? { type: unit, assets: amount, maxUnfilledAssets: maxUnfilled, minSellerPrice: limit }
+          : { type: unit, units: amount, maxUnfilledUnits: maxUnfilled, minSellerPrice: limit };
       const intent: MidnightAdapterSellIntent = {
         ...request,
         expires_at: Number(expiry),
-        ...(unit === 'assets'
-          ? {
-              amount: { unit, value: assets.toString() },
-              guard: { type: 'max_units', value: units.toString() },
-            }
-          : {
-              amount: { unit, value: units.toString() },
-              guard: { type: 'min_assets', value: assets.toString() },
-            }),
+        amount: { unit, value: amount.toString() },
+        guard: { type: 'min_price', value: limit.toString() },
+        max_unfilled: maxUnfilled.toString(),
       };
       const call = sdkCall(
         midnightAdapterSell({
@@ -173,22 +152,22 @@ describe('verifyCalldata for midnightAdapterSell', () => {
       ) {
         throw new Error('Expected a Midnight adapter sell');
       }
-      const [sellAdapter, sellMarket, amount, bound, fills, sellDeadline] = decoded.args;
-      const changedCall = (newAmount: bigint, newBound: bigint) => ({
+      const [sellAdapter, sellMarket, , , , fills, sellDeadline] = decoded.args;
+      const changedCall = (newAmount: bigint, newUnfilled: bigint, newPrice: bigint) => ({
         ...call,
         data: encodeFunctionData({
           abi,
           functionName: decoded.functionName,
-          args: [sellAdapter, sellMarket, newAmount, newBound, fills, sellDeadline],
+          args: [sellAdapter, sellMarket, newAmount, newUnfilled, newPrice, fills, sellDeadline],
         }),
       });
-      expect(() => verifyCalldata(intent, [changedCall(amount + 1n, bound)])).toThrow(
-        CalldataAmountError,
-      );
-      const weakerBound = unit === 'assets' ? bound + 1n : bound - 1n;
-      expect(() => verifyCalldata(intent, [changedCall(amount, weakerBound)])).toThrow(
-        CalldataAmountError,
-      );
+      for (const changed of [
+        changedCall(amount + 1n, maxUnfilled, limit),
+        changedCall(amount, maxUnfilled + 1n, limit),
+        changedCall(amount, maxUnfilled, limit - 1n),
+      ]) {
+        expect(() => verifyCalldata(intent, [changed])).toThrow(CalldataAmountError);
+      }
     },
   );
 });
@@ -243,10 +222,12 @@ describe('verifyCalldata for midnightAdapterBuy', () => {
     ...request,
     action: 'vault_v2.midnight_adapter_buy',
     group: sellFill.offer.group,
+    guard: { type: 'max_price', value: WAD.toString() },
   } as const;
   const buyParams = {
     ...params,
     takeableOffers: [sellFill],
+    continuousFee: 7n,
     maxContinuousFee: 7n,
   } as const;
 
@@ -254,6 +235,8 @@ describe('verifyCalldata for midnightAdapterBuy', () => {
     {
       unit: fc.constantFrom('assets' as const, 'units' as const),
       assets: fc.bigInt({ min: 2n, max: maxUint128 / 2n }),
+      shortfall: fc.bigInt({ min: 0n, max: maxUint128 }),
+      limit: fc.bigInt({ min: price, max: WAD - 1n }),
       fee: fc.bigInt({ min: 0n, max: maxUint256 - 1n }),
       fillUnits: fc.bigInt({ min: 1n, max: sellFill.offer.maxUnits }),
       fundingIndex: fc.nat({ max: fundings.length - 1 }),
@@ -261,32 +244,27 @@ describe('verifyCalldata for midnightAdapterBuy', () => {
     { numRuns: 200 },
   )(
     'verifies the SDK call and rejects a weaker bound or another funding source',
-    ({ unit, assets, fee, fillUnits, fundingIndex }) => {
+    ({ unit, assets: amount, shortfall, limit, fee, fillUnits, fundingIndex }) => {
       const funding = fundings[fundingIndex]!;
-      const units = assets + assets / 20n + 1n;
+      const maxUnfilled = shortfall % amount;
       const target =
         unit === 'assets'
-          ? { type: unit, assets, minUnits: units }
-          : { type: unit, units, maxBuyerAssets: assets };
+          ? { type: unit, assets: amount, maxUnfilledAssets: maxUnfilled, maxBuyerPrice: limit }
+          : { type: unit, units: amount, maxUnfilledUnits: maxUnfilled, maxBuyerPrice: limit };
       const intent: MidnightAdapterBuyIntent = {
         ...buyRequest,
         funding: funding[1],
         max_continuous_fee: fee.toString(),
-        ...(unit === 'assets'
-          ? {
-              amount: { unit, value: assets.toString() },
-              guard: { type: 'min_units', value: units.toString() },
-            }
-          : {
-              amount: { unit, value: units.toString() },
-              guard: { type: 'max_assets', value: assets.toString() },
-            }),
+        amount: { unit, value: amount.toString() },
+        guard: { type: 'max_price', value: limit.toString() },
+        max_unfilled: maxUnfilled.toString(),
       };
       const call = sdkCall(
         midnightAdapterBuy({
           ...buyParams,
           funding: funding[0],
           target,
+          continuousFee: fee,
           maxContinuousFee: fee,
           takeableOffers: [{ ...sellFill, units: fillUnits }],
         }),
@@ -301,28 +279,40 @@ describe('verifyCalldata for midnightAdapterBuy', () => {
       ) {
         throw new Error('Expected a Midnight adapter buy');
       }
-      const [buyAdapter, buyMarket, amount, bound, fills, data, , buyDeadline] = decoded.args;
-      const changedCall = (newBound: bigint, newData: Hex) => ({
+      const [buyAdapter, buyMarket, , , , fills, callbacks, , buyDeadline] = decoded.args;
+      const changedCall = (newUnfilled: bigint, newPrice: bigint, data: readonly Hex[]) => ({
         ...call,
         data: encodeFunctionData({
           abi,
           functionName: decoded.functionName,
-          args: [buyAdapter, buyMarket, amount, newBound, fills, newData, fee, buyDeadline],
+          args: [
+            buyAdapter,
+            buyMarket,
+            amount,
+            newUnfilled,
+            newPrice,
+            fills,
+            data,
+            fee,
+            buyDeadline,
+          ],
         }),
       });
-      const weakerBound = unit === 'assets' ? bound - 1n : bound + 1n;
-      expect(() => verifyCalldata(intent, [changedCall(weakerBound, data)])).toThrow(
-        CalldataAmountError,
-      );
+      for (const changed of [
+        changedCall(maxUnfilled + 1n, limit, callbacks),
+        changedCall(maxUnfilled, limit + 1n, callbacks),
+      ]) {
+        expect(() => verifyCalldata(intent, [changed])).toThrow(CalldataAmountError);
+      }
       const otherFunding = encodeAbiParameters(
         [{ type: 'address' }, { type: 'bytes' }, { type: 'address' }],
         funding[0].type === 'idle'
           ? [otherAdapter, '0x', zeroAddress]
           : [zeroAddress, '0x', zeroAddress],
       );
-      expect(() => verifyCalldata(intent, [changedCall(bound, otherFunding)])).toThrow(
-        CalldataTargetError,
-      );
+      expect(() =>
+        verifyCalldata(intent, [changedCall(maxUnfilled, limit, [otherFunding])]),
+      ).toThrow(CalldataTargetError);
     },
   );
 
@@ -332,14 +322,14 @@ describe('verifyCalldata for midnightAdapterBuy', () => {
       const intent: MidnightAdapterBuyIntent = {
         ...buyRequest,
         funding: requested,
+        max_continuous_fee: '7',
         amount: { unit: 'units', value: '12' },
-        guard: { type: 'max_assets', value: '10' },
       };
       const call = sdkCall(
         midnightAdapterBuy({
           ...buyParams,
           funding,
-          target: { type: 'units', units: 12n, maxBuyerAssets: 10n },
+          target: { type: 'units', units: 12n, maxUnfilledUnits: 0n, maxBuyerPrice: WAD },
           metadata: { origin: 'a1b2c3d4' },
         }),
       );
@@ -352,7 +342,7 @@ describe('verifyCalldata for midnightAdapterBuy', () => {
           funding.type === 'idle'
             ? { type: 'morphoVaultV1Adapter', adapter: otherAdapter }
             : { type: 'idle' },
-        target: { type: 'units', units: 12n, maxBuyerAssets: 10n },
+        target: { type: 'units', units: 12n, maxUnfilledUnits: 0n, maxBuyerPrice: WAD },
       });
       expect(() => verifyCalldata(intent, [{ ...call, data: other.data }])).toThrow(
         CalldataTargetError,

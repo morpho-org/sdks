@@ -25,7 +25,7 @@ import {
   getE2eTakeableOffers,
   postE2eSetterTree,
 } from '@morpho-org/morpho-test/midnight';
-import { ChainId, getChainAddress, Time } from '@morpho-org/morpho-ts';
+import { getChainAddress, Time } from '@morpho-org/morpho-ts';
 import {
   type Address,
   type Chain,
@@ -464,16 +464,11 @@ describeE2e(
             account: ctx.market.midnight,
           }),
         });
-        // Anvil charges Base's L1 and operator fees but omits them from the receipt.
+        // OP Stack forks charge L1 and operator fees that Anvil leaves out of the receipt. Both go
+        // to these vaults, which stay empty on other chains.
         const rollupFees = async () =>
-          chainId === ChainId.BaseMainnet
-            ? (await client.getBalance({
-                address: '0x420000000000000000000000000000000000001A',
-              })) +
-              (await client.getBalance({
-                address: '0x420000000000000000000000000000000000001b',
-              }))
-            : 0n;
+          (await client.getBalance({ address: '0x420000000000000000000000000000000000001A' })) +
+          (await client.getBalance({ address: '0x420000000000000000000000000000000000001b' }));
         const before = await balances();
         const feesBefore = await rollupFees();
         const beforePosition = await position(ctx, account.address);

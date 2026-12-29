@@ -1,0 +1,27 @@
+{
+  "operation": "Vault V2 Midnight cancel",
+  "chainId": 8453,
+  "sender": "0x000000000000000000000000000000000000A000",
+  "inputs": {
+    "chainId": 8453,
+    "account": "0x000000000000000000000000000000000000A000",
+    "adapter": "0x0000000000000000000000000000000000009000",
+    "vault": "0x0000000000000000000000000000000000008000",
+    "now": "1767000000",
+    "calldataOrigin": "0x69000000aabbccdd11223344",
+    "group": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "calls": [
+    {
+      "to": "0x0000000000000000000000000000000000009000",
+      "value": "0",
+      "data": [
+        "0xa8d2ec96",
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "00000000000000000000000000000000ffffffffffffffffffffffffffffffff",
+        "69000000aabbccdd11223344"
+      ]
+    }
+  ],
+  "typedData": []
+}

@@ -201,4 +201,18 @@ export const tokenRequirementDepositCases: readonly DepositCase<never>[] = [
     permitDomain: 'extensions',
     expected: ['approval'],
   },
+  // getBundlesTokenRequirements.test.ts: behavior: a malformed eip712Domain() result falls back to direct approval
+  {
+    name: 'malformed permit domain',
+    spending: 'permit',
+    permitDomain: 'malformed',
+    expected: ['approval'],
+  },
+  // getBundlesTokenRequirements.test.ts: behavior: USDD, whose permit is DAI's, falls back to direct approval
+  {
+    name: "permit in DAI's format",
+    spending: 'permit',
+    permitDomain: 'daiTypehash',
+    expected: ['approval'],
+  },
 ];

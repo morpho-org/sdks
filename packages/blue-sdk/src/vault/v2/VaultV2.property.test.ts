@@ -2,9 +2,11 @@ import { fc, test } from '@fast-check/vitest';
 import { describe, expect } from 'vitest';
 
 import { amount, total } from '../../__test__/arbitraries.js';
-import { vaultV2Input } from '../../__test__/fixtures.js';
+import { vaultV2AdapterInput, vaultV2Input } from '../../__test__/fixtures.js';
+import { min } from '../../__test__/morphoModel.js';
 import { MathLib } from '../../math/MathLib.js';
-import { VaultV2 } from './VaultV2.js';
+import { CapacityLimitReason } from '../../utils.js';
+import { AccrualVaultV2, VaultV2 } from './VaultV2.js';
 
 const state = fc.record({
   totalAssets: total,
@@ -141,4 +143,101 @@ describe('toAssets', () => {
 
     expect(vault.toAssets(shares)).toBe(numerator / denominator);
   });
+});
+
+const accrualVaultV2 = (
+  overrides: Partial<ConstructorParameters<typeof AccrualVaultV2>[0]>,
+  {
+    adapterMaxDeposit = MathLib.MAX_UINT_256,
+    adapterLiquidity = 0n,
+    pending = 0n,
+    assetBalance = 0n,
+  }: {
+    readonly adapterMaxDeposit?: bigint;
+    readonly adapterLiquidity?: bigint;
+    readonly pending?: bigint;
+    readonly assetBalance?: bigint;
+  },
+) => {
+  const adapter = {
+    ...vaultV2AdapterInput(),
+    realAssets: () => 0n,
+    pendingAllocationIncrease: () => pending,
+    maxDeposit: (_data: string, assets: bigint | number | string | boolean) => ({
+      value: min(BigInt(assets), adapterMaxDeposit),
+      limiter: CapacityLimitReason.balance,
+    }),
+    maxWithdraw: () => ({ value: adapterLiquidity, limiter: CapacityLimitReason.liquidity }),
+  };
+  return new AccrualVaultV2(vaultV2Input(overrides), adapter, [adapter], assetBalance, {});
+};
+
+// vault-v2/src/VaultV2.sol allocateInternal: allocation <= absoluteCap, and allocation <=
+// firstTotalAssets.mulDivDown(relativeCap, WAD) unless relativeCap == WAD, for every cap id.
+describe('AccrualVaultV2.maxDeposit', () => {
+  const caps = fc.array(
+    fc.record({
+      allocation: amount,
+      absoluteCap: amount,
+      relativeCap: fc.oneof(
+        fc.constantFrom(0n, MathLib.WAD),
+        fc.bigInt({ min: 0n, max: MathLib.WAD }),
+      ),
+    }),
+    { minLength: 1, maxLength: 3 },
+  );
+
+  test.prop([caps, amount, total, amount, amount], { numRuns: 1_000 })(
+    'behavior: is the largest deposit the adapter and every cap accept',
+    (entries, assets, totalAssets, adapterMaxDeposit, pending) => {
+      const { value } = accrualVaultV2(
+        {
+          _totalAssets: totalAssets,
+          liquidityAllocations: entries.map((entry, index) => ({
+            ...entry,
+            id: `0x${index.toString(16).padStart(64, '0')}`,
+          })),
+        },
+        { adapterMaxDeposit, pending },
+      ).maxDeposit(assets);
+      const accepts = (deposit: bigint) =>
+        deposit <= adapterMaxDeposit &&
+        entries.every(({ allocation, absoluteCap, relativeCap }) => {
+          const allocated = allocation + pending + deposit;
+          return (
+            allocated <= absoluteCap &&
+            (relativeCap === MathLib.WAD || allocated <= (totalAssets * relativeCap) / MathLib.WAD)
+          );
+        });
+
+      expect(value).toBeLessThanOrEqual(assets);
+      if (value > 0n) expect(accepts(value)).toBe(true);
+      if (value < assets) expect(accepts(value + 1n)).toBe(false);
+    },
+  );
+});
+
+describe('AccrualVaultV2.maxWithdraw', () => {
+  test.prop([amount, state, amount, amount], { numRuns: 1_000 })(
+    'behavior: is the shares rounded down, capped by idle and adapter liquidity',
+    (shares, totals, assetBalance, adapterLiquidity) => {
+      const vault = accrualVaultV2(
+        {
+          _totalAssets: totals.totalAssets,
+          totalSupply: totals.totalSupply,
+          virtualShares: totals.virtualShares,
+        },
+        { assetBalance, adapterLiquidity },
+      );
+      const { value } = vault.maxWithdraw(shares);
+
+      expect(value).toBe(
+        min(
+          (shares * (totals.totalAssets + 1n)) / (totals.totalSupply + totals.virtualShares),
+          assetBalance + adapterLiquidity,
+        ),
+      );
+      expect(vault.toShares(value, 'Up')).toBeLessThanOrEqual(shares);
+    },
+  );
 });

@@ -1,5 +1,18 @@
 # @morpho-org/morpho-ts
 
+## 4.12.0
+
+### Minor Changes
+
+- Register `MidnightAdapterBundlesV1` on Ethereum, Base, Arbitrum,
+  Optimism, Polygon, World Chain, Unichain, Katana, Monad, Stable, Tempo,
+  Robinhood Chain, Arc, and Alpen. The TypeScript registry includes the deployment
+  blocks, and the Go calldata verifier recognizes the shipped addresses.
+
+  Remove any custom registration of a different bundle address or deployment
+  block on these chains before upgrading. Registries reject values that conflict
+  with a shipped deployment.
+
 ## 4.11.0
 
 ### Minor Changes

@@ -55,6 +55,7 @@ export {
   MidnightRollMismatchError,
   MidnightTakeBoundTooLooseSimulationError,
   MissingExpectedQuoteError,
+  RpcCapabilityError,
   RpcTransportError,
   SIMULATION_ERROR_CODES,
   SimulationAssertError,

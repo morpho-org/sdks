@@ -18,10 +18,14 @@ source_package = "@morpho-org/calldata-verifier"
 owner = {
     "actionProof": "proof",
     "blue": "blue",
+    "blueRequestTerms": "blue",
     "blueSdk": "blue",
+    "calldataCorpus": "corpus",
     "leverage": "leverage",
     "leverage.swapFee": "leverage",
     "leverageRecordedRoutes": "leverage",
+    "leverageRequest": "leverage",
+    "leverageRequestTerms": "leverage",
     "midnight": "midnight",
     "midnightAdapter": "adapter",
     "midnightAdapterSdk": "adapter",
@@ -31,6 +35,8 @@ owner = {
     "midnightOffersSdk": "offers",
     "midnightRolling": "rolling",
     "midnightRollingSdk": "rolling",
+    "repayLimit": "blue",
+    "vaultLimits": "vault",
     "vaultMidnight": "allocator",
     "vaultSdk": "vault",
     "verifyCalldata": "vault",
@@ -44,6 +50,8 @@ owner = {
 # fails generation until the entry is updated: the TypeScript and Go tests named here are
 # compared by that hash and a manual review of the Go counterpart, not by replay.
 js_only = {
+    ("vaultLimits", 484): ("the exit bundle ABI ends every checked call with its deadline", "3d69e22cd696",
+        "It reads the TypeScript ABI and calls no verifier; the Go ABIs come from the same snapshot."),
     ("actionProof", 363): ("requires %s body bytes, not an array", "f6e699725e6c",
         "The Go proof fields are byte slices; JS arrays are a distinct runtime type."),
     ("actionProof", 375): ("accepts a cross-realm Uint8Array as the %s body", "140bd944e0bf",
@@ -56,17 +64,19 @@ js_only = {
         "The Go proof body is a field on a value struct, not a JavaScript getter."),
     ("actionProof", 638): ("parses the authenticated copy after the original response buffer changes", "275a3b8a29a9",
         "The JS test uses a mocked SHA call to mutate the caller's buffer mid-verification. Go clones the body before hashing and parsing; concurrent mutation is a data race."),
+    ("calldataCorpus", 21): ("every stored action has a request or is listed as having no rule", "544d638f256d",
+        "It checks that the TypeScript tests cover every stored SDK action; the Go tests replay the cases they produce."),
     ("verifyCalldata", 48): ("rejects non-string action $action without coercing it", "53424ccd5e96",
         "Go requires a string action in a typed intent; JavaScript coercion does not apply."),
     ("verifyCalldata", 63): ("rejects a symbol action on an intent without a vault", "307b2f93e13b",
         "A Go action is a string field; a JavaScript Symbol cannot be passed."),
     ("verifyCalldata", 848): ("requires the action-specific intent fields", "69f867d9d275",
         "TypeScript compile-time union and required-property assertions do not apply to Go's struct API."),
-    ("verifyCalldata", 931): ("default: production source imports morpho-sdk ABIs and only the 0x swap check from the root", "e36c59586fe9",
+    ("verifyCalldata", 916): ("default: production source imports morpho-sdk ABIs and only the 0x swap check from the root", "d211f8d8526f",
         "The JavaScript SDK import-boundary assertions do not apply to the Go module."),
-    ("verifyCalldata", 942): ("error: flags %s", "e4e46a3d9d06",
+    ("verifyCalldata", 927): ("error: flags %s", "42ea4ae52835",
         "The JavaScript SDK import-boundary assertions do not apply to the Go module."),
-    ("verifyCalldata", 962): ("behavior: allows %s", "0b50e182789d",
+    ("verifyCalldata", 946): ("behavior: allows %s", "b4cd09676155",
         "The JavaScript SDK import-boundary assertions do not apply to the Go module."),
 }
 # JS-only tests whose verifier inputs can't be serialized (a getter body, a mocked SHA call that
@@ -74,8 +84,38 @@ js_only = {
 # test still fails only the line check above.
 unserializable = [("actionProof", 623), ("actionProof", 638)]
 mapped = {
+    ("leverageRequest", 492): ('behavior: a recorded buy-token fee of 15 basis points fits a cap of 15', "2e0c159e4e3b",
+        "TestLeverageRequestBuyTokenFee"),
+    ("vaultLimits", 471): ('signature: a malformed origin tag is refused before the permit is returned', "b297e7a69201",
+        "TestOriginBeforePermit"),
+    ("repayLimit", 227): ('signature: a cap below an exact repay is refused before a permit or an authorization', "dce3aa1c99c6",
+        "TestRepayLimitBelowExactRepay"),
+    ("leverageRequest", 398): ('behavior: accepts a reported fee within the cap that the swap pays', "20ace39c08c6",
+        "TestLeverageRequestZeroExFee"),
+    ("leverageRequest", 410): ('error: refuses a fee above the cap, unreported, understated or unpaid', "f68cee567f20",
+        "TestLeverageRequestZeroExFee"),
+    ("leverageRequest", 433): ('error: refuses a signature request: the leverage bundle takes none', "992097b69bfd",
+        "TestLeverageRequestRefusesSignatures"),
+    ("leverageRequest", 474): ('error: refuses a malformed fee report', "e48e51119797",
+        "TestLeverageRequestMalformedFeeReport"),
+    ("leverageRequest", 541): ('behavior: a buy-token fee on a Delever is measured on the quoted buy amount', "0cac3d90e401",
+        "TestLeverageRequestBuyTokenFee"),
+    ("vaultLimits", 433): ('signature: an unusable vault limit is refused before its permit is returned', "017e7bf6a36f",
+        "TestVaultLimitsBeforePermit"),
+    ("repayLimit", 190): ('signature: a permit up to the cap is accepted for a repay in shares or all', "84e341636820",
+        "TestRepayLimitPermit"),
+    ("repayLimit", 198): ('signature: a permit of zero, above the cap or unlimited throws', "c4bc0894a1e4",
+        "TestRepayLimitPermit"),
+    ("repayLimit", 208): ('signature: the cap also lowers the bound of an exact repay permit', "a8d2e1a111ec",
+        "TestRepayLimitExactPermit"),
+    ("repayLimit", 284): ('signature: a capped permit keeps every other permit check', "59b488ebcfd5",
+        "TestRepayLimitKeepsPermitChecks"),
     ("midnightRollingSdk", 237): ('default: verifyActionResponse returns the ordered calls of a signed roll and its deadline', "9cb6731dc57a",
         "TestActionResponseManualRoll"),
+    ("calldataCorpus", 50): ('accepts the stored typed data of $name and rejects another spender', "059dc0b46583",
+        "TestCorpusSignatures"),
+    ("calldataCorpus", 83): ('refuses the stored typed data of $name', "cc9b4edee0c6",
+        "TestCorpusSignatures"),
     ("actionResponse", 146): ('default', "cf8ae6d00356",
         "TestActionResponseApproved"),
     ("actionResponse", 164): ('behavior: reads headers from a Fetch Headers object', "035ef1a11986",
@@ -431,7 +471,7 @@ def check_go_tests():
 
 go_parity_tests = {
     "allocator": "TestParityVaultMidnight",
-    "adapter": "TestParityMidnightAdapter", "blue": "TestParityBlue", "leverage": "TestParityBlueLeverage",
+    "adapter": "TestParityMidnightAdapter", "blue": "TestParityBlue", "corpus": "TestParityCorpus", "leverage": "TestParityBlueLeverage",
     "makers": "TestParityMidnightMakers", "midnight": "TestParityMidnight", "offers": "TestParityMidnightOffers",
     "proof": "TestParityProof", "rolling": "TestParityMidnightRolling", "vault": "TestParityVault",
 }
@@ -469,7 +509,7 @@ def parity_inventory(declarations, grouped):
         + """A declaration using `it.each` or `test.each` may expand to multiple tests. The
 parenthesized counts below are distinct verifier inputs per ported declaration.
 
-The nine `ts-parity-*.json` files were recorded by running the TypeScript suite with a
+The `ts-parity-*.json` files were recorded by running the TypeScript suite with a
 test-only wrapper around `verifyCalldata`. They preserve the inputs, decoded call
 trees and ABI arguments, or the reported error class, field and call ID. The Go
 replay normalizes ABI integers to decimal strings, hex to lowercase, and tuple

@@ -41,6 +41,19 @@ func readUint(value, field string, call CalldataCall) (*big.Int, error) {
 	return nil, amountError(field, call)
 }
 
+// readLimit reads a caller's limit. Zero and uint256-max are refused: one
+// allows nothing, the other bounds nothing.
+func readLimit(value, field string, call CalldataCall) (*big.Int, error) {
+	limit, err := readUint(value, field, call)
+	if err != nil {
+		return nil, err
+	}
+	if limit.Sign() == 0 || limit.Cmp(maxUint256) == 0 {
+		return nil, amountError(field, call)
+	}
+	return limit, nil
+}
+
 func amountError(field string, call CalldataCall) error {
 	return &CalldataAmountError{detail(field, &call, nil)}
 }
@@ -170,6 +183,32 @@ func decodeCall(call CalldataCall, contract abi.ABI, nested bool) (DecodedCallda
 		return fail(err)
 	}
 	return DecodedCalldataCall{Call: call, FunctionName: method.RawName, Args: args}, nil
+}
+
+// checkRequestTerms checks what the request fixes on the action's own call: its
+// last argument, the onchain deadline, is not after expiresAt, and the bytes
+// behind its arguments carry origin after a 4-byte timestamp.
+func checkRequestTerms(decoded DecodedCalldataCall, contract, origin string, expiresAt *uint64) error {
+	call := decoded.Call
+	if expiresAt != nil {
+		deadline := decoded.Args[len(decoded.Args)-1].(*big.Int)
+		if deadline.Cmp(new(big.Int).SetUint64(*expiresAt)) > 0 {
+			return callError("deadline", &call)
+		}
+	}
+	if origin == "" {
+		return nil
+	}
+	encoded, err := defaultSnapshot.abis[contract].Pack(decoded.FunctionName, decoded.Args...)
+	if err != nil {
+		return &CalldataDecodeError{detail("data", &call, err)}
+	}
+	// A 4-byte timestamp, the requested origin and, optionally, the API's own 4-byte origin.
+	suffix := call.Data[2+2*len(encoded):]
+	if (len(suffix) != 16 && len(suffix) != 24) || !strings.EqualFold("0x"+suffix[8:16], origin) {
+		return callError("calldata_origin", &call)
+	}
+	return nil
 }
 
 func selectMain(calls []CalldataCall, max int) (CalldataCall, error) {

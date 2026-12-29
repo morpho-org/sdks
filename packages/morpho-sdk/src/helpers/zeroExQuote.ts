@@ -836,7 +836,8 @@ function isBuyTokenFeePosition(
 // (Basic.sol:54 at 0x-settler 243fb92; `fastSpendableBalance` keeps one unit back), and at index 1 the balance is
 // the swap input plus what the Settler held before, usually the one unit it keeps of each token it trades. So the
 // fee is `floor(swapInput * pct / WAD)` then, one unit less at most when the Settler held none, and never takes more
-// than that from the swap input. Returns `floor(swapInput * pct / WAD)`, or zero without a declared fee.
+// than that from the swap input. Returns `floor(swapInput * pct / WAD)`, or zero without a declared fee, and the rate of
+// the matched 0x fee, if any.
 function assertSettlerPayouts(
   actions: readonly Hex[],
   context: {
@@ -849,10 +850,10 @@ function assertSettlerPayouts(
     readonly zeroExFee: ExpectedZeroExFee | undefined;
     readonly buyFeeNetAmount: bigint | undefined;
   },
-): bigint {
+): Pick<ValidatedZeroExSwapData, 'swapFeeAssets' | 'zeroExFeePpm'> {
   const { sellToken, buyToken, bundle, settler, swapInput, swapFee, zeroExFee } = context;
   let feePaid = false;
-  let zeroExFeePaid = false;
+  let zeroExFeePpm: bigint | undefined;
   const walk = (
     list: readonly Hex[],
     { depth, path }: { readonly depth: number; readonly path: string },
@@ -891,7 +892,7 @@ function assertSettlerPayouts(
       if (swapFee === undefined || !isAddressEqual(transfer.to, swapFee.recipient)) {
         if (
           depth === 0 &&
-          !zeroExFeePaid &&
+          zeroExFeePpm === undefined &&
           ((isSellTokenBasic &&
             (swapFee === undefined ? index === 1 : index === 2 && feePaid) &&
             pullsWholeSwapInput(list[0] as Hex, context) &&
@@ -912,7 +913,7 @@ function assertSettlerPayouts(
                 tolerance: zeroExFee.amount / ZERO_EX_BUY_FEE_TOLERANCE_DIVISOR + 1n,
               })))
         ) {
-          zeroExFeePaid = true;
+          zeroExFeePpm = transfer.ppm;
           continue;
         }
         throw new ZeroExQuoteUndeclaredPayoutError({
@@ -947,15 +948,20 @@ function assertSettlerPayouts(
     throw new ZeroExSwapFeeRecipientMissingError(swapFee.recipient);
   }
   walk(actions, { depth: 0, path: '' });
-  if (typeof zeroExFee?.amount === 'bigint' && zeroExFee.amount > 0n && !zeroExFeePaid) {
+  if (
+    typeof zeroExFee?.amount === 'bigint' &&
+    zeroExFee.amount > 0n &&
+    zeroExFeePpm === undefined
+  ) {
     // A reported fee no checked action pays would be taken somewhere this walk does not read.
     throw new ZeroExQuoteUnpaidZeroExFeeError({
       token: zeroExFee.token,
       amount: zeroExFee.amount,
     });
   }
+  const zeroExFeeRate = zeroExFeePpm === undefined ? {} : { zeroExFeePpm };
   if (swapFee === undefined) {
-    return 0n;
+    return { swapFeeAssets: 0n, ...zeroExFeeRate };
   }
   if (!feePaid) {
     throw new ZeroExQuoteSwapFeeMismatchError({
@@ -964,7 +970,7 @@ function assertSettlerPayouts(
       actual: 'none',
     });
   }
-  return getZeroExSwapFeeAssets(swapInput, swapFee.pct);
+  return { swapFeeAssets: getZeroExSwapFeeAssets(swapInput, swapFee.pct), ...zeroExFeeRate };
 }
 
 // Unvalidated quote fields go in an error message only as a string or a bigint: `String()` can throw on anything else.
@@ -1412,7 +1418,7 @@ function checkZeroExSwapData(params: {
     settler: operator,
     swapInput: amount,
     settlerMinAmountOut: minAmountOut,
-    swapFeeAssets: assertSettlerPayouts(actions, {
+    ...assertSettlerPayouts(actions, {
       sellToken: route.sellToken,
       buyToken: route.buyToken,
       bundle,

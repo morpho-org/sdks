@@ -126,6 +126,27 @@ type VaultCalldataIntent struct {
 	SlippageBPS   *int         `json:"slippage_bps,omitempty"`
 	MaxPenaltyBPS *int         `json:"max_penalty_bps,omitempty"`
 	Market        string       `json:"market,omitempty"`
+
+	// MaxSharePrice is the highest share price a deposit may accept, and
+	// MinSharePrice the lowest an exact-asset force withdrawal may accept: nonzero
+	// RAY-scaled decimal strings below uint256-max, derived from trusted vault
+	// data and never from the response. Nil leaves the encoded price unbounded.
+	// Either one on another action is refused.
+	MaxSharePrice *string `json:"max_share_price,omitempty"`
+	MinSharePrice *string `json:"min_share_price,omitempty"`
+
+	// ForceDeallocatePenalties are the vault's penalties the caller read onchain.
+	// When set, every adapter an in-kind redemption or an "all" force withdrawal
+	// exits must be listed at a rate of at most MaxPenaltyBPS, which is then required.
+	// Refused on another action.
+	ForceDeallocatePenalties []ForceDeallocatePenalty `json:"force_deallocate_penalties,omitzero"`
+}
+
+// ForceDeallocatePenalty is the WAD-scaled forceDeallocatePenalty of one vault
+// adapter, as a decimal string.
+type ForceDeallocatePenalty struct {
+	Adapter string `json:"adapter"`
+	Penalty string `json:"penalty"`
 }
 
 // CalldataIntent is the original request augmented with a chain and fee policy.
@@ -138,8 +159,23 @@ func (i VaultCalldataIntent) calldataIntent() CommonIntent { return i.CommonInte
 // UnmarshalJSON reads the exact Actions API field names.
 func (i *VaultCalldataIntent) UnmarshalJSON(data []byte) error {
 	type fields VaultCalldataIntent
-	_, err := decodeIntent(data, (*fields)(i), &i.CommonIntent)
-	return err
+	raw, err := decodeIntent(data, (*fields)(i), &i.CommonIntent)
+	if err != nil {
+		return err
+	}
+	// A null limit is an unusable one, not an omitted one.
+	for name, field := range map[string]**string{"max_share_price": &i.MaxSharePrice, "min_share_price": &i.MinSharePrice} {
+		if string(raw[name]) == "null" {
+			*field = new(string)
+		}
+	}
+	if string(raw["force_deallocate_penalties"]) == "null" {
+		i.ForceDeallocatePenalties = []ForceDeallocatePenalty{}
+	}
+	if string(raw["expires_at"]) == "null" {
+		i.ExpiresAt = new(uint64)
+	}
+	return nil
 }
 
 // VerifyOptions provides caller-owned verification configuration.
@@ -173,14 +209,16 @@ func VerifyCalldata(intent CalldataIntent, calls []CalldataCall, options ...Veri
 			}
 		}
 	}
-	return verifyCalls(intent, calls, registry)
+	return verifyCalls(intent, calls, registry, nil)
 }
 
 func isNilIntent(intent CalldataIntent) bool {
 	return intent == nil || (reflect.ValueOf(intent).Kind() == reflect.Pointer && reflect.ValueOf(intent).IsNil())
 }
 
-func verifyCalls(intent CalldataIntent, calls []CalldataCall, registry *Registry) ([]DecodedCalldataCall, error) {
+// verifyCalls checks calls against intent. estimatedSwap is the estimated_swap
+// field of the authenticated response the calls come from, or nil.
+func verifyCalls(intent CalldataIntent, calls []CalldataCall, registry *Registry, estimatedSwap any) ([]DecodedCalldataCall, error) {
 	commonIntent := intent.calldataIntent()
 	var first *CalldataCall
 	if len(calls) != 0 {
@@ -232,6 +270,10 @@ func verifyCalls(intent CalldataIntent, calls []CalldataCall, registry *Registry
 		return verifyBlueLeverage(i, calls, chain)
 	case *BlueLeverageCalldataIntent:
 		return verifyBlueLeverage(*i, calls, chain)
+	case BlueLeverageRequestIntent:
+		return verifyBlueLeverageRequest(i, calls, chain, estimatedSwap)
+	case *BlueLeverageRequestIntent:
+		return verifyBlueLeverageRequest(*i, calls, chain, estimatedSwap)
 	case MidnightMarketIntent:
 		return verifyMidnight(i, calls, chain)
 	case *MidnightMarketIntent:

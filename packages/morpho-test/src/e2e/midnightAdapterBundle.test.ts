@@ -23,6 +23,7 @@ vi.mock('@morpho-org/morpho-ts', () => ({
 }));
 
 const midnight = '0xAdedD8ab6dE832766Fedf0FaC4992E5C4D3EA18A';
+const midnightMempool = '0xdD6DCE32e21f7b020898a8258dA37355b4017993';
 const bundle = '0x1111111111111111111111111111111111111111';
 const vault = '0x2222222222222222222222222222222222222222';
 const vaultExitBundlesV1 = '0x3333333333333333333333333333333333333333';
@@ -34,7 +35,7 @@ beforeEach(() => {
 
 describe('etchMidnightAdapterBundle', () => {
   test('default', async () => {
-    getChainAddresses.mockReturnValue({ midnight });
+    getChainAddresses.mockReturnValue({ midnight, midnightMempool });
     const call = vi.fn().mockResolvedValue({ data: '0x6080' });
     const setCode = vi.fn();
     const client = {
@@ -46,9 +47,9 @@ describe('etchMidnightAdapterBundle', () => {
     await expect(etchMidnightAdapterBundle(client, bundle)).resolves.toBe(bundle);
     expect(call).toHaveBeenCalledExactlyOnceWith({
       data: encodeDeployData({
-        abi: parseAbi(['constructor(address midnight)']),
+        abi: parseAbi(['constructor(address midnight, address log)']),
         bytecode: midnightAdapterBundlesV1Bytecode,
-        args: [midnight],
+        args: [midnight, midnightMempool],
       }),
     });
     expect(setCode).toHaveBeenCalledExactlyOnceWith({
@@ -57,25 +58,31 @@ describe('etchMidnightAdapterBundle', () => {
     });
   });
 
-  test('error: MidnightAdapterBundleDeployError before any RPC call when the registry has no Midnight', async () => {
-    getChainAddresses.mockReturnValue({});
-    const call = vi.fn();
-    const setCode = vi.fn();
-    const client = {
-      chain: { id: 8453 },
-      call,
-      setCode,
-    } as unknown as AnvilTestClient;
+  test.each([
+    ['Midnight', { midnightMempool }],
+    ['mempool log contract', { midnight }],
+  ])(
+    'error: MidnightAdapterBundleDeployError before any RPC call when the registry has no %s',
+    async (_name, addresses) => {
+      getChainAddresses.mockReturnValue(addresses);
+      const call = vi.fn();
+      const setCode = vi.fn();
+      const client = {
+        chain: { id: 8453 },
+        call,
+        setCode,
+      } as unknown as AnvilTestClient;
 
-    await expect(etchMidnightAdapterBundle(client, bundle)).rejects.toThrow(
-      MidnightAdapterBundleDeployError,
-    );
-    expect(call).not.toHaveBeenCalled();
-    expect(setCode).not.toHaveBeenCalled();
-  });
+      await expect(etchMidnightAdapterBundle(client, bundle)).rejects.toThrow(
+        MidnightAdapterBundleDeployError,
+      );
+      expect(call).not.toHaveBeenCalled();
+      expect(setCode).not.toHaveBeenCalled();
+    },
+  );
 
   test('error: MidnightAdapterBundleDeployError when the constructor returns no code', async () => {
-    getChainAddresses.mockReturnValue({ midnight });
+    getChainAddresses.mockReturnValue({ midnight, midnightMempool });
     const setCode = vi.fn();
     const client = {
       chain: { id: 8453 },

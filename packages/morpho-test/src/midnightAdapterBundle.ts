@@ -1,6 +1,6 @@
 /**
  * Shared MidnightAdapterBundlesV1 fork fixtures: the pinned bytecode, its fork deploy, its registry registration and
- * its Vault V2 allocator role. Unaudited: the MidnightAdapterBundlesV1 contract has not been audited.
+ * its Vault V2 allocator role.
  */
 export {
   etchMidnightAdapterBundle,

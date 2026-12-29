@@ -1,5 +1,14 @@
 # @morpho-org/wdk-protocol-lending-morpho-evm
 
+## 4.7.5
+
+### Patch Changes
+
+- With signatures enabled, request an approval instead of rejecting with `MalformedTokenMetadataError` when the token funding an operation returns malformed metadata, such as stETH, whose `eip712Domain()` does not follow EIP-5267. This covers `getBundlesTokenRequirements`, the `getRequirements()` of vault and Blue operations, TransactionPlan preparers and the `wdk-protocol-lending-morpho-evm` requirement methods. The SDK still never requests a permit for such a token, and `fetchToken` and `encodeErc20Permit` still throw `MalformedTokenMetadataError`.
+- Updated dependencies
+  - @morpho-org/blue-sdk@8.9.1
+  - @morpho-org/morpho-sdk@10.17.0
+
 ## 4.7.4
 
 ### Patch Changes

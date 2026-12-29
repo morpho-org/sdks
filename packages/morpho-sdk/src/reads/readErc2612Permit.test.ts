@@ -14,11 +14,14 @@ import {
   type Hex,
   HttpRequestError,
   hashDomain,
+  InternalRpcError,
   isAddressEqual,
+  keccak256,
   multicall3Abi,
   numberToHex,
   parseAbi,
   type TypedData,
+  toBytes,
   toFunctionSelector,
   zeroAddress,
 } from 'viem';
@@ -32,11 +35,19 @@ interface PermitToken {
   readonly token: Address;
   readonly name: string;
   readonly separator: Hex;
+  readonly typehash?: Hex;
 }
 
 const versionAbi = parseAbi(['function version() view returns (string)']);
 const separatorSelector = toFunctionSelector('DOMAIN_SEPARATOR()');
 const versionSelector = toFunctionSelector('version()');
+const typehashSelector = toFunctionSelector('PERMIT_TYPEHASH()');
+const erc2612Typehash = keccak256(
+  toBytes('Permit(address owner,address spender,uint256 value,uint256 nonce,uint256 deadline)'),
+);
+const daiTypehash = keccak256(
+  toBytes('Permit(address holder,address spender,uint256 nonce,uint256 expiry,bool allowed)'),
+);
 
 /** A made-up mainnet token whose DOMAIN_SEPARATOR uses `version`. */
 function permitToken(version: string): PermitToken {
@@ -53,9 +64,16 @@ function permitToken(version: string): PermitToken {
   };
 }
 
-/** Serves the reads of a token without an EIP-5267 domain; `version()` is absent unless given. */
-function mockPermitToken({ chain, token, separator }: PermitToken, version?: string) {
+/**
+ * Serves the reads of a token without an EIP-5267 domain; `version()` and `PERMIT_TYPEHASH()` are
+ * absent unless given.
+ */
+function mockPermitToken(
+  { chain, token, separator, typehash = '0x' }: PermitToken,
+  version?: string,
+) {
   const handle = createMockClient(chain);
+  handle.dispatch.set(`${token.toLowerCase()}|${typehashSelector}`, typehash);
   mockRead(handle, { address: token, abi: erc2612Abi, functionName: 'nonces', result: 0n });
   mockRead(handle, {
     address: token,
@@ -70,6 +88,24 @@ function mockPermitToken({ chain, token, separator }: PermitToken, version?: str
   }
   return handle;
 }
+
+/** Makes the calls to `selector` throw `error`, as a provider would. */
+function failRead(handle: ReturnType<typeof createMockClient>, selector: Hex, error: Error) {
+  const serve = handle.request.getMockImplementation()!;
+  handle.request.mockImplementation(async (call) => {
+    const [tx] = (call.params ?? []) as readonly [{ readonly data?: Hex }?];
+    if (tx?.data === selector) {
+      throw error;
+    }
+    return serve(call);
+  });
+}
+
+/** A JSON-RPC -32603, which viem always reports as a contract revert. */
+const internalError = (
+  message: string,
+  data?: { readonly code: number; readonly message: string },
+) => Object.assign(new Error(message), { code: InternalRpcError.code, data });
 
 const readPermit = (client: Client, { chain, token, name }: PermitToken) =>
   readErc2612Permit(client, {
@@ -94,7 +130,7 @@ describe('readErc2612Permit', () => {
     });
   });
 
-  // Name, version() and DOMAIN_SEPARATOR as deployed.
+  // Name, version(), DOMAIN_SEPARATOR and PERMIT_TYPEHASH as deployed.
   test.each([
     {
       chain: unichain,
@@ -111,12 +147,38 @@ describe('readErc2612Permit', () => {
       reported: undefined,
       signed: '2',
       separator: '0xf4ec07777eadf0af05aa2944738932cd32ec6f61c77061484ccc2c05e842489d',
+      typehash: erc2612Typehash,
     },
   ] as const)(
     'behavior: $name on $chain.name, whose version() is $reported, signs version $signed',
     async ({ reported, signed, ...token }) => {
       const permit = await readPermit(mockPermitToken(token, reported).client, token);
       expect(permit?.domain?.version).toBe(signed);
+    },
+  );
+
+  // Name and DOMAIN_SEPARATOR, which uses their version() "1", as deployed.
+  test.each([
+    {
+      token: '0x4f8e5DE400DE08B164E7421B3EE387f461beCD1A',
+      name: 'Usdd Stablecoin',
+      separator: '0x120a56b9f0cc41b2058d72a860ad68c3dcc9a8073588c9ccf7a555c3acf1c21b',
+    },
+    {
+      token: '0x06AF07097C9Eeb7fD685c692751D5C66dB49c215',
+      name: 'Chai',
+      separator: '0x0b50407de9fa158c2cba01a99633329490dfd22989a150c20e8c7b4c1fb0fcc3',
+    },
+    {
+      token: '0x03ab458634910AaD20eF5f1C8ee96F1D6ac54919',
+      name: 'Rai Reflex Index',
+      separator: '0x85f5ecc29d2ac80177a7103b292e33558c9667ecfe465f47ac4b156eb023567a',
+    },
+  ] as const)(
+    "behavior: returns undefined for $name, whose PERMIT_TYPEHASH is DAI's",
+    async (deployed) => {
+      const token = { chain: mainnet, typehash: daiTypehash, ...deployed };
+      expect(await readPermit(mockPermitToken(token, '1').client, token)).toBeUndefined();
     },
   );
 
@@ -136,21 +198,50 @@ describe('readErc2612Permit', () => {
     expect(await readPermit(mockPermitToken(token).client, token)).toBeUndefined();
   });
 
-  test('error: a transport failure on version() propagates', async () => {
+  test.each([
+    ['version()', versionSelector],
+    ['PERMIT_TYPEHASH()', typehashSelector],
+  ])('error: a transport failure on %s propagates', async (_, selector) => {
     const token = permitToken('1');
     const handle = mockPermitToken(token);
-    const serve = handle.request.getMockImplementation()!;
-    handle.request.mockImplementation(async (call) => {
-      const [tx] = (call.params ?? []) as readonly [{ readonly data?: Hex }?];
-      if (tx?.data === versionSelector) {
-        throw new HttpRequestError({ status: 503, url: 'http://rpc.test' });
-      }
-      return serve(call);
-    });
+    failRead(handle, selector, new HttpRequestError({ status: 503, url: 'http://rpc.test' }));
     await expectFailClosed(readPermit(handle.client, token), 'infra');
   });
 
-  test('behavior: a batching client sends DOMAIN_SEPARATOR and version() as one eth_call', async () => {
+  // MetaMask answers -32603 to every failed call and nests the node's own error in `data`.
+  test.each([
+    ['a revert', internalError('execution reverted')],
+    ['a Hardhat revert', internalError('VM Exception while processing transaction: revert')],
+    [
+      'a revert nested by a wallet',
+      internalError('Internal JSON-RPC error.', { code: 3, message: 'execution reverted' }),
+    ],
+  ])('behavior: keeps the permit when PERMIT_TYPEHASH() fails with %s', async (_, error) => {
+    const token = permitToken('1');
+    const handle = mockPermitToken(token);
+    failRead(handle, typehashSelector, error);
+    expect((await readPermit(handle.client, token))?.domain?.version).toBe('1');
+  });
+
+  test.each([
+    ['a node failure', internalError('Internal error')],
+    [
+      'a node failure nested by a wallet',
+      internalError('Internal JSON-RPC error.', { code: -32000, message: 'header not found' }),
+    ],
+  ])('behavior: returns undefined when PERMIT_TYPEHASH() fails with %s', async (_, error) => {
+    const token = permitToken('1');
+    const handle = mockPermitToken(token);
+    failRead(handle, typehashSelector, error);
+    expect(await readPermit(handle.client, token)).toBeUndefined();
+  });
+
+  test('behavior: returns undefined when PERMIT_TYPEHASH() is not 32 bytes', async () => {
+    const token = { ...permitToken('1'), typehash: '0xdeadbeef' } as const;
+    expect(await readPermit(mockPermitToken(token).client, token)).toBeUndefined();
+  });
+
+  test('behavior: a batching client sends DOMAIN_SEPARATOR, PERMIT_TYPEHASH and version() as one eth_call', async () => {
     const token = permitToken('3');
     const handle = mockPermitToken(token, '3');
     const multicalls: Hex[][] = [];
@@ -186,7 +277,7 @@ describe('readErc2612Permit', () => {
     expect((await readPermit(client, token))?.domain?.version).toBe('3');
     expect(multicalls).toEqual([
       [toFunctionSelector('nonces(address)')],
-      [separatorSelector, versionSelector],
+      [separatorSelector, typehashSelector, versionSelector],
     ]);
   });
 });

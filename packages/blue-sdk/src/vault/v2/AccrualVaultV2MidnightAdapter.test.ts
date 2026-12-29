@@ -1,3 +1,4 @@
+import { test as fastCheckTest, fc } from '@fast-check/vitest';
 import {
   InvalidPositionAccrualStateError,
   InvalidPositionLossFactorError,
@@ -767,6 +768,38 @@ describe('AccrualVaultV2MidnightAdapter.maxWithdraw', () => {
       limiter: CapacityLimitReason.liquidity,
     });
   });
+
+  // Midnight.sol withdraw: updatePosition first, then units <= credit and units <= withdrawable.
+  fastCheckTest.prop(
+    [
+      fc.record({
+        credit: fc.bigInt({ min: 0n, max: MAX_UINT_128 }),
+        feeRaw: fc.bigInt({ min: 0n, max: MAX_UINT_128 }),
+        withdrawable: fc.bigInt({ min: 0n, max: MAX_UINT_128 }),
+        elapsed: fc.bigInt({ min: 0n, max: 200n }),
+      }),
+    ],
+    { numRuns: 1_000 },
+  )(
+    'property: never exceeds the accrued credit or the withdrawable liquidity',
+    ({ credit, feeRaw, withdrawable, elapsed }) => {
+      const pendingFee = feeRaw % (credit + 1n);
+      const adapter = withdrawAdapter({
+        credit,
+        pendingFee,
+        withdrawable,
+        lastAccrual: 100n,
+        lastUpdate: 100n + elapsed,
+      });
+      const { value } = adapter.maxWithdraw(liquidityData());
+      const accrued =
+        credit -
+        (pendingFee * MathLib.min(elapsed, MIDNIGHT_MARKET.maturity - 100n)) /
+          (MIDNIGHT_MARKET.maturity - 100n);
+
+      expect(value).toBe(MathLib.min(accrued, withdrawable));
+    },
+  );
 
   test('behavior: caps withdrawable liquidity by gross position credit', () => {
     // Midnight.withdraw debits gross credit; the pending fee shrinks pro rata.

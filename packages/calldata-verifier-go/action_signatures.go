@@ -88,6 +88,7 @@ var (
 	// marketHashPattern matches a Morpho Blue market id in any case, as the
 	// call rules lowercase the selector before comparing it.
 	marketHashPattern = regexp.MustCompile(`(?i)^0x[0-9a-f]{64}$`)
+	originPattern     = regexp.MustCompile(`(?i)^0x[0-9a-f]{8}$`)
 )
 
 type signatureContext struct {
@@ -283,8 +284,42 @@ func requireIntentRules(c signatureContext) error {
 			return err
 		}
 	}
+	if blue != nil {
+		limit, err := repayLimit(*blue, *c.call())
+		if err != nil {
+			return err
+		}
+		// The repay call encodes at least the exact amount, so a lower cap leaves no continuation.
+		if limit != nil && blue.Amount.Unit == "assets" && intentAmount(&blue.Amount, "assets").Cmp(limit) > 0 {
+			return amountError("max_repay_assets", *c.call())
+		}
+	}
 	if referral != nil && (referral.missingBPS || referral.BPS < 0 || referral.BPS > 10_000) {
 		return &CalldataFeeError{detail("referral_fee.bps", c.call(), nil)}
+	}
+	// The limits the vault call rules read, so that an unusable one is refused before its signature.
+	if origin := c.intent.calldataIntent().CalldataOrigin; origin != "" && !originPattern.MatchString(origin) {
+		return callError("calldata_origin", c.call())
+	}
+	if vault != nil {
+		if err := applicableLimits(*vault, *c.call()); err != nil {
+			return err
+		}
+		if vault.MaxSharePrice != nil {
+			if _, err := readLimit(*vault.MaxSharePrice, "max_share_price", *c.call()); err != nil {
+				return err
+			}
+		}
+		if vault.MinSharePrice != nil {
+			if _, err := readLimit(*vault.MinSharePrice, "min_share_price", *c.call()); err != nil {
+				return err
+			}
+		}
+		if action == "vault_v2.redeem_in_kind" && vault.ForceDeallocatePenalties != nil {
+			if err := usablePenalties(*vault, *c.call()); err != nil {
+				return err
+			}
+		}
 	}
 	// Every vault call rule refuses a malformed asset, even on legs that never move it.
 	if vault != nil && !validAddress(vault.Asset) {
@@ -346,9 +381,13 @@ func permitLegFor(c signatureContext) (permitLeg, error) {
 	case BlueCalldataIntent:
 		switch i.Action {
 		case "blue.supply", "blue.supply_collateral", "blue.borrow", "blue.repay":
-			// A repay in shares or all has no amount the intent bounds, and ERC-2612 token permits
-			// stay exact: its caller requests it with signature_mode none to fund it with an approval.
-			if i.Action == "blue.repay" && (i.Amount.Unit == "shares" || i.Amount.Unit == "all") {
+			// A repay in shares or all fixes no asset amount: only the caller's own cap bounds its permit.
+			limit, err := repayLimit(i, *c.call())
+			if err != nil {
+				return permitLeg{}, err
+			}
+			openRepay := i.Action == "blue.repay" && (i.Amount.Unit == "shares" || i.Amount.Unit == "all")
+			if openRepay && limit == nil {
 				return permitLeg{}, &CalldataUnsupportedError{detail("amount.unit", c.call(), nil)}
 			}
 			params, err := checkedMarketParams(i, c)
@@ -356,6 +395,13 @@ func permitLegFor(c signatureContext) (permitLeg, error) {
 				return permitLeg{}, err
 			}
 			spender := c.chain.BlueBundlesV1
+			if openRepay {
+				// Validation only: a fee rate the repay call rule refuses leaves no continuation for the permit.
+				if _, err := repayFeeRate(i, c); err != nil {
+					return permitLeg{}, err
+				}
+				return permitLeg{contract: params.LoanToken, spender: spender, min: big.NewInt(1), max: limit}, nil
+			}
 			if i.Action == "blue.borrow" {
 				amount := assetsAmount(i.CollateralAmount)
 				if amount == nil {
@@ -371,6 +417,9 @@ func permitLegFor(c signatureContext) (permitLeg, error) {
 				cap, err := repayCap(i, amount, c)
 				if err != nil {
 					return permitLeg{}, err
+				}
+				if limit != nil && limit.Cmp(cap) < 0 {
+					cap = limit
 				}
 				return permitLeg{contract: params.LoanToken, spender: spender, min: amount, max: cap}, nil
 			}

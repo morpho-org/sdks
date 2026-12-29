@@ -150,9 +150,6 @@ export interface VaultV1Actions {
    * @throws {UnsupportedChainIdError} when the chain is absent from the address registry.
    * @throws {UnknownAddressError} when VaultBundlesV1 is not registered.
    * @throws {UnknownTokenError} from `getRequirements()` when the token's `decimals()` is unusable.
-   * @throws {MalformedTokenMetadataError} when the token's `eip712Domain()` or
-   *   `bytes32` `name`/`symbol` retry returns non-empty data that does not decode, or when the
-   *   deployless query reports malformed `name()`/`symbol()`/`eip712Domain()` returndata (no fallback).
    * @throws {MissingContractCodeError} from `getRequirements()` when a fixed bundles or protocol
    *   contract has no code at its registered address.
    * @throws {viem.BaseError} from `getRequirements()` when an allowance, nonce, token metadata

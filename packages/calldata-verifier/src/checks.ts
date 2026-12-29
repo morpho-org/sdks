@@ -73,6 +73,15 @@ export function requireAmount(
   }
 }
 
+/** Reads a caller's limit. Zero and uint256-max are refused: one allows nothing, the other bounds nothing. @internal */
+export function readLimit(value: string, { field, call }: { field: string; call: CalldataCall }) {
+  const limit = uint(value, { field, call });
+  if (limit === 0n || limit === maxUint256) {
+    throw new CalldataAmountError(field, call.id);
+  }
+  return limit;
+}
+
 /** @internal */
 export function requireAccount(
   actual: Address,
@@ -166,6 +175,48 @@ export function decode<const A extends Abi>(
       throw cause;
     }
     throw new CalldataDecodeError('data', { callId: call.id, cause });
+  }
+}
+
+/**
+ * Checks what the request fixes on the action's own call: its last argument, the onchain deadline, is not after
+ * `expires_at`, and the bytes behind its arguments carry `calldata_origin` after a 4-byte timestamp.
+ *
+ * @internal
+ */
+export function requireRequestTerms(
+  call: CalldataCall,
+  {
+    intent,
+    abi,
+    decoded,
+    deadline,
+  }: {
+    intent: { readonly calldata_origin?: Hex; readonly expires_at?: number };
+    abi: Abi;
+    decoded: { readonly functionName: string; readonly args?: readonly unknown[] };
+    deadline?: bigint;
+  },
+) {
+  const { expires_at: expiresAt, calldata_origin: origin } = intent;
+  if (expiresAt !== undefined && deadline !== undefined) {
+    if (!Number.isSafeInteger(expiresAt) || expiresAt < 0) {
+      throw new CalldataCallError('expires_at', call.id);
+    }
+    if (deadline > BigInt(expiresAt)) {
+      throw new CalldataCallError('deadline', call.id);
+    }
+  }
+  if (origin === undefined) {
+    return;
+  }
+  // A 4-byte timestamp, the requested origin and, optionally, the API's own 4-byte origin.
+  const suffix = call.data.slice(encodeFunctionData({ abi, ...decoded }).length);
+  if (
+    (suffix.length !== 16 && suffix.length !== 24) ||
+    !sameHex(origin, `0x${suffix.slice(8, 16)}`)
+  ) {
+    throw new CalldataCallError('calldata_origin', call.id);
   }
 }
 

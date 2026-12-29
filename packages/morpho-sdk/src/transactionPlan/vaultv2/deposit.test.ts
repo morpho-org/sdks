@@ -476,6 +476,7 @@ test('attaches a frozen concrete token permit by ID', async () => {
     chainId: 1,
     verifyingContract: asset,
   };
+  handle.dispatch.set(`${asset.toLowerCase()}|0x30adf81f`, '0x'); // PERMIT_TYPEHASH()
   mockRead(handle, {
     address: asset,
     abi: erc2612Abi,

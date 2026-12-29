@@ -701,9 +701,6 @@ export class UnexpectedMidnightRollConfigError extends SimulationSafetyError {
  * another vault's assets.
  * Not bypassable. Extends {@link SimulationSafetyError}.
  *
- * **Unaudited:** `midnightAdapterSell` and `midnightAdapterBuy` use MidnightAdapterBundlesV1, which has not been
- * audited.
- *
  * @example
  * ```ts
  * import {
@@ -772,7 +769,7 @@ export interface RetainedAsset {
 /**
  * Thrown when net value above the dust threshold is retained by a restricted bundles contract
  * (VaultExitBundlesV1, VaultBundlesV1, BlueBundlesV1, ZeroExLeverageBundlesV1,
- * MidnightBundlesV2 or the unaudited MidnightAdapterBundlesV1 when registered), or, for a
+ * MidnightBundlesV2 or MidnightAdapterBundlesV1 when registered), or, for a
  * transaction carrying a 0x leverage swap, by AllowanceHolder or a 0x Settler, after simulation;
  * pass-through flows and net outflows are allowed. Never bypassable.
  * Extends {@link SimulationSafetyError}.
@@ -802,6 +799,31 @@ export class RpcTransportError extends SimulationInfrastructureError {
   override readonly name = 'RpcTransportError';
   readonly code = 'RPC_TRANSPORT_ERROR';
 }
+
+/**
+ * The endpoint said it can't run `eth_simulateV1` as the SDK sends it: it answered JSON-RPC
+ * -32601 (method missing, blocked or not supported), or rejected `validation: false` as Monad
+ * nodes before v0.17.0 do. Nothing was simulated, so this says nothing about the transaction.
+ * The same request keeps failing on this endpoint; use one that supports it.
+ *
+ * Extends {@link RpcTransportError} and shares its `name` and `code`, so callers that match on
+ * either still catch it; `instanceof RpcCapabilityError` tells the two apart. Any rejection the
+ * SDK can't attribute to a missing capability stays a plain `RpcTransportError`. The original
+ * viem error is preserved as `cause`.
+ * @example
+ * ```ts
+ * import { RpcCapabilityError, simulate, type SimulateParams, type SimulationClient } from "@morpho-org/evm-simulation";
+ *
+ * declare const client: SimulationClient;
+ * declare const params: SimulateParams;
+ *
+ * const report = await simulate(client, params);
+ * if (!report.ok && report.failures.some((failure) => failure instanceof RpcCapabilityError)) {
+ *   // The RPC can't simulate; the transaction was not tested. Switch endpoint, don't report a revert.
+ * }
+ * ```
+ */
+export class RpcCapabilityError extends RpcTransportError {}
 
 /** Bad input or a preview authorization preparation that emits asset transfers. Not bypassable. Extends {@link SimulationInvalidRequestError}. */
 export class SimulationValidationError extends SimulationInvalidRequestError {

@@ -294,3 +294,20 @@ describe('PositionUtils.accrueInterest', () => {
     },
   );
 });
+
+// Midnight src/Midnight.sol withdraw: units leave both position.credit and market.withdrawable.
+describe('PositionUtils.getWithdrawable', () => {
+  test.prop([creditArb, creditArb], { numRuns: 1000 })(
+    'behavior: is the largest withdrawal the credit and the market liquidity cover',
+    (credit, withdrawable) => {
+      const units = PositionUtils.getWithdrawable({
+        position: { credit },
+        market: { withdrawable },
+      });
+
+      expect(units).toBeLessThanOrEqual(credit);
+      expect(units).toBeLessThanOrEqual(withdrawable);
+      expect(units + 1n > credit || units + 1n > withdrawable).toBe(true);
+    },
+  );
+});

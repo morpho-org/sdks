@@ -23,6 +23,14 @@ export interface E2eTestContext {
 
 const chains: readonly Chain[] = Object.values(viemChains);
 
+/** Chains whose forks can't run on Anvil's default hardfork. */
+const HARDFORKS: { readonly [chainId: number]: 'Osaka' | 'Cancun' } = {
+  [ChainId.ArbitrumMainnet]: 'Osaka',
+  // Their block headers lack the excess blob gas that Anvil's default hardfork reads.
+  [ChainId.PharosMainnet]: 'Cancun',
+  [ChainId.PlumeMainnet]: 'Cancun',
+};
+
 /**
  * Runs a scenario family on every chain the address registry makes eligible, each on an Anvil
  * fork pinned by `getE2eRuns` through the Morpho eRPC; eligible chains are skipped when
@@ -46,7 +54,7 @@ export const describeE2e = (
       const test = createViemTest(chain, {
         forkUrl: run.status === 'run' ? run.forkUrl : undefined,
         forkBlockNumber,
-        hardfork: chainId === ChainId.ArbitrumMainnet ? 'Osaka' : undefined,
+        hardfork: HARDFORKS[chainId],
         // HyperEVM small blocks cap gas at 3M.
         gasLimit: 60_000_000n,
         stepsTracing: false,

@@ -284,6 +284,7 @@ describe('prepareBlueRepay', () => {
       functionName: 'eip712Domain',
       result: ['0x0f', 'USD Coin', '2', 1n, token, toHex(0n, { size: 32 }), []],
     });
+    handle.dispatch.set(`${token.toLowerCase()}|0x30adf81f`, '0x'); // PERMIT_TYPEHASH()
     mockRead(handle, {
       address: token,
       abi: erc2612Abi,

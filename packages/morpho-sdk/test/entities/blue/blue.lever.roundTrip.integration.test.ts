@@ -1618,6 +1618,61 @@ describe.sequential('MorphoBlue.lever round trip through 0x on Base and Ethereum
   );
 
   recordedTest(
+    '[DEFAULT_EXECUTION_LTV_BUFFER] a Lever far from the cap lands after a 0.99% oracle drop, and reverts with LtvExceeded once a drop puts its fill above the signed maxLtv',
+    async ({ client }) => {
+      const anvilClient = client as AnvilTestClient;
+      await etchOraclePrice(anvilClient, await readOraclePrice(anvilClient));
+      const { leverWith } = await prepareLever(anvilClient, { quoteFor: recordedLeverQuote });
+      const lever = leverWith();
+      const tx = lever.buildTx();
+      const { maxLtv, maxBorrowAssets, minCollateralToBuy } = tx.action.args;
+      // The signed bound carries the whole 1%: the cap does not lower it.
+      expect(maxLtv).toBeLessThan(getSafeLtv(marketParams.lltv));
+      const requirements = await lever.getRequirements();
+      const price = await readOraclePrice(anvilClient);
+      // The 1% is written out: signing more room than that must fail here, up to share rounding.
+      const worstFillLtv = MathLib.wDivUp(
+        maxBorrowAssets,
+        MathLib.mulDivDown(deposit + minCollateralToBuy, price, ORACLE_PRICE_SCALE),
+      );
+      expect(MathLib.abs(maxLtv - MathLib.mulDivUp(worstFillLtv, 100n, 99n))).toBeLessThan(
+        1_000_000_000n,
+      );
+      const readLtv = async () => {
+        const { position } = await readLeverState(anvilClient);
+        const value = MathLib.mulDivDown(
+          position[2],
+          await readOraclePrice(anvilClient),
+          ORACLE_PRICE_SCALE,
+        );
+        return MathLib.wDivUp(await userDebt(anvilClient), value);
+      };
+      const snapshot = await anvilClient.snapshot();
+
+      await etchOraclePrice(anvilClient, MathLib.mulDivDown(price, 9_901n, 10_000n));
+      await sendLever(anvilClient, { requirements, tx });
+      const ltv = await readLtv();
+      expect(ltv).toBeLessThanOrEqual(maxLtv);
+      const ltvWithoutMove = MathLib.mulDivDown(ltv, 9_901n, 10_000n);
+
+      await anvilClient.revert({ id: snapshot });
+      // The swap fills better than its worst case, which adds to the 1%: start from the LTV this fill reaches.
+      const refusedPrice = MathLib.mulDivDown(
+        MathLib.mulDivDown(price, ltvWithoutMove, maxLtv),
+        9_999n,
+        10_000n,
+      );
+      await expectLeverRevert(anvilClient, {
+        requirements,
+        data: tx.data,
+        errorName: 'LtvExceeded',
+        beforeRevert: () => etchOraclePrice(anvilClient, refusedPrice),
+      });
+    },
+    leverageRoundTripTimeout,
+  );
+
+  recordedTest(
     'S-9 error: a slippage above the 10% ceiling is refused by fetchZeroExQuote before any request and by the Lever builder, and nothing moves',
     async ({ client }) => {
       const anvilClient = client as AnvilTestClient;

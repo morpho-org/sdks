@@ -34,6 +34,11 @@ import {
   vaultV2Withdraw,
 } from '@morpho-org/morpho-sdk';
 import {
+  type MidnightAdapterBuyAction,
+  type MidnightAdapterSellAction,
+  midnightAdapterSell,
+} from '@morpho-org/morpho-sdk';
+import {
   MarketParams as MidnightMarketParams,
   Offer,
 } from '@morpho-org/morpho-sdk/midnight/entities';
@@ -41,12 +46,7 @@ import {
   MarketUtils as MidnightMarketUtils,
   OfferUtils,
 } from '@morpho-org/morpho-sdk/midnight/utils';
-import {
-  type MidnightAdapterBuyAction,
-  type MidnightAdapterSellAction,
-  midnightAdapterSell,
-} from '@morpho-org/morpho-sdk/unaudited';
-import { getChainAddress, getChainAddresses, registerCustomAddresses } from '@morpho-org/morpho-ts';
+import { getChainAddress } from '@morpho-org/morpho-ts';
 import {
   type Address,
   ethAddress,
@@ -108,18 +108,10 @@ const BATCH_MARKET = new MidnightMarketParams({
 
 describe('Midnight adapter sell limits', () => {
   const adapter = OTHER;
-  registerCustomAddresses({
-    addresses: {
-      [base.id]: {
-        bundles: {
-          ...getChainAddresses(base.id).bundles!,
-          midnightAdapterBundlesV1: VAULT2,
-        },
-      },
-    },
-  });
+  const price = 950_000_000_000_000_000n;
   const build = (target: Parameters<typeof midnightAdapterSell>[0]['target']) =>
     midnightAdapterSell({
+      parentVault: VAULT,
       chainId: base.id,
       vault: VAULT,
       adapter,
@@ -130,9 +122,21 @@ describe('Midnight adapter sell limits', () => {
     }).action;
 
   it.each([
-    { type: 'units', units: 11n, minSellerAssets: 10n },
-    { type: 'assets', assets: 10n, maxUnits: 11n },
-  ] as const)('derives the vault floor and adapter cap from $type', (target) => {
+    {
+      // At least ceil(0.95 * (1,000 - 40)) assets for at most 1,000 units.
+      target: { type: 'units', units: 1_000n, maxUnfilledUnits: 40n, minSellerPrice: price },
+      quote: { assetsReceived: 912n, creditRedeemed: 1_000n },
+    },
+    {
+      target: { type: 'units', units: 11n, maxUnfilledUnits: 0n, minSellerPrice: price },
+      quote: { assetsReceived: 11n, creditRedeemed: 11n },
+    },
+    {
+      // At least 1,000 - 40 assets for at most floor(1,000 / 0.95) units.
+      target: { type: 'assets', assets: 1_000n, maxUnfilledAssets: 40n, minSellerPrice: price },
+      quote: { assetsReceived: 960n, creditRedeemed: 1_052n },
+    },
+  ] as const)('derives the vault floor and adapter cap from $target', ({ target, quote }) => {
     const action = build(target);
     expect(toSimulationLimits(action, { owner: OWNER })).toEqual({
       operations: [
@@ -141,19 +145,24 @@ describe('Midnight adapter sell limits', () => {
           adapter,
           vault: VAULT,
           marketId: action.args.market,
-          quote: { assetsReceived: 10n, creditRedeemed: 11n },
+          quote,
         },
       ],
     });
   });
 
-  it('requires a concrete credit cap for an all-credit sale', () => {
+  it('requires a concrete credit cap and proceeds floor for an all-credit sale', () => {
     const action = build({
       type: 'units',
       units: maxUint256,
-      minSellerAssets: 10n,
+      maxUnfilledUnits: 0n,
+      minSellerPrice: price,
     });
-    expect(() => toSimulationLimits(action, { owner: OWNER })).toThrow(MissingExpectedQuoteError);
+    for (const partial of [undefined, { assetsReceived: 12n }, { creditRedeemed: 13n }]) {
+      expect(() => toSimulationLimits(action, { owner: OWNER, expected: partial })).toThrow(
+        MissingExpectedQuoteError,
+      );
+    }
     const expected = { assetsReceived: 12n, creditRedeemed: 13n };
     expect(
       toSimulationLimits(action, {
@@ -178,7 +187,12 @@ describe('Midnight adapter sell limits', () => {
   it.each([{ receiver: OWNER }, { onBehalf: OWNER }])(
     'rejects a caller-supplied measurement account',
     (options) => {
-      const action = build({ type: 'units', units: 11n, minSellerAssets: 10n });
+      const action = build({
+        type: 'units',
+        units: 11n,
+        maxUnfilledUnits: 0n,
+        minSellerPrice: price,
+      });
       expect(() => toSimulationLimits(action, { owner: OWNER, ...options })).toThrow(
         SimulationValidationError,
       );
@@ -186,7 +200,12 @@ describe('Midnight adapter sell limits', () => {
   );
 
   it('rejects an expected field the sell cannot quote', () => {
-    const action = build({ type: 'units', units: 11n, minSellerAssets: 10n });
+    const action = build({
+      type: 'units',
+      units: 11n,
+      maxUnfilledUnits: 0n,
+      minSellerPrice: price,
+    });
     // A wider quote type reaches the helper when the caller's types are loose.
     const expected: SlippageQuote = {
       assetsPaid: 1n,
@@ -211,20 +230,26 @@ describe('Midnight adapter sell limits', () => {
     const limitsFor = (action: TransactionAction | MidnightAdapterSellAction) =>
       toSimulationLimits(action, { owner: OWNER });
     expect(
-      limitsFor(build({ type: 'units', units: 11n, minSellerAssets: 10n })).operations,
+      limitsFor(build({ type: 'units', units: 11n, maxUnfilledUnits: 0n, minSellerPrice: price }))
+        .operations,
     ).toEqual([
       {
         type: 'midnightAdapterSell',
         adapter,
         vault: VAULT,
         marketId: MidnightMarketUtils.toId(BATCH_MARKET),
-        quote: { assetsReceived: 10n, creditRedeemed: 11n },
+        quote: { assetsReceived: 11n, creditRedeemed: 11n },
       },
     ]);
   });
 
   it('ignores undefined expected fields the sell cannot quote', () => {
-    const action = build({ type: 'units', units: 11n, minSellerAssets: 10n });
+    const action = build({
+      type: 'units',
+      units: 11n,
+      maxUnfilledUnits: 0n,
+      minSellerPrice: price,
+    });
     const expected: SlippageQuote = {
       assetsPaid: undefined,
       creditRedeemed: 13n,
@@ -236,7 +261,7 @@ describe('Midnight adapter sell limits', () => {
         adapter,
         vault: VAULT,
         marketId: action.args.market,
-        quote: { assetsReceived: 10n, creditRedeemed: 13n },
+        quote: { assetsReceived: 11n, creditRedeemed: 13n },
       },
     ]);
     expect(
@@ -252,6 +277,15 @@ describe('Midnight adapter sell limits', () => {
 });
 
 describe('Midnight adapter buy limits', () => {
+  const price = 950_000_000_000_000_000n;
+  const assetsTarget = {
+    type: 'assets',
+    assets: 1_000n,
+    maxUnfilledAssets: 40n,
+    maxBuyerPrice: price,
+  } as const;
+  // At most 1,000 assets for at least ceil((1,000 - 40) / 0.95) units.
+  const assetsQuote = { assetsPaid: 1_000n, unitsBought: 1_011n };
   const market: Hex = `0x${'11'.repeat(32)}`;
   const fundingMarket: Hex = `0x${'22'.repeat(32)}`;
   const action = (
@@ -272,9 +306,13 @@ describe('Midnight adapter buy limits', () => {
   });
 
   it.each([
-    { type: 'units', units: 11n, maxBuyerAssets: 10n },
-    { type: 'assets', assets: 10n, minUnits: 11n },
-  ] as const)('derives the payment cap and units floor from $type', (target) => {
+    {
+      // At most floor(0.95 * 1,001) assets for at least 1,001 - 40 units.
+      target: { type: 'units', units: 1_001n, maxUnfilledUnits: 40n, maxBuyerPrice: price },
+      quote: { assetsPaid: 950n, unitsBought: 961n },
+    },
+    { target: assetsTarget, quote: assetsQuote },
+  ] as const)('derives the payment cap and units floor from $target', ({ target, quote }) => {
     expect(toSimulationLimits(action(target), { owner: OWNER })).toEqual({
       operations: [
         {
@@ -282,7 +320,7 @@ describe('Midnight adapter buy limits', () => {
           adapter: OTHER,
           vault: VAULT,
           marketId: market,
-          quote: { assetsPaid: 10n, unitsBought: 11n },
+          quote,
         },
       ],
     });
@@ -304,9 +342,8 @@ describe('Midnight adapter buy limits', () => {
   ] as const)(
     'declares the funding withdrawal of $funding.type funding',
     ({ funding, fundingWithdrawal }) => {
-      const target = { type: 'assets', assets: 10n, minUnits: 11n } as const;
       expect(
-        toSimulationLimits(action(target, funding), {
+        toSimulationLimits(action(assetsTarget, funding), {
           owner: OWNER,
           slippageTolerance: 0n,
         }).operations[0],
@@ -316,7 +353,7 @@ describe('Midnight adapter buy limits', () => {
         vault: VAULT,
         marketId: market,
         fundingWithdrawal,
-        quote: { assetsPaid: 10n, unitsBought: 11n },
+        quote: assetsQuote,
         slippageTolerance: 0n,
       });
     },
@@ -326,7 +363,7 @@ describe('Midnight adapter buy limits', () => {
     'declares no funding withdrawal for $type funding',
     (funding) => {
       expect(
-        toSimulationLimits(action({ type: 'assets', assets: 10n, minUnits: 11n }, funding), {
+        toSimulationLimits(action(assetsTarget, funding), {
           owner: OWNER,
         }).operations[0],
       ).not.toHaveProperty('fundingWithdrawal');
@@ -337,7 +374,7 @@ describe('Midnight adapter buy limits', () => {
     'rejects a caller-supplied measurement account',
     (options) => {
       expect(() =>
-        toSimulationLimits(action({ type: 'assets', assets: 10n, minUnits: 11n }), {
+        toSimulationLimits(action(assetsTarget), {
           owner: OWNER,
           ...options,
         }),
@@ -354,7 +391,7 @@ describe('Midnight adapter buy limits', () => {
     };
     let thrown: unknown;
     try {
-      toSimulationLimits(action({ type: 'assets', assets: 10n, minUnits: 11n }), {
+      toSimulationLimits(action(assetsTarget), {
         owner: OWNER,
         expected,
       });

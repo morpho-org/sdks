@@ -57,6 +57,17 @@ func verifyVault(intent VaultCalldataIntent, calls []CalldataCall, chain Deploym
 	if decoded.FunctionName != method {
 		return nil, callError("function", &call)
 	}
+	if err := applicableLimits(intent, call); err != nil {
+		return nil, err
+	}
+	expiresAt := intent.ExpiresAt
+	if method == "multicall" {
+		// A redemption through the vault itself encodes no deadline.
+		expiresAt = nil
+	}
+	if err := checkRequestTerms(decoded, contract, intent.CalldataOrigin, expiresAt); err != nil {
+		return nil, err
+	}
 	if method == "multicall" {
 		return verifyVaultForceRedeem(intent, decoded)
 	}
@@ -100,6 +111,15 @@ func verifyVaultDeposit(intent VaultCalldataIntent, main DecodedCalldataCall, pr
 	}
 	if price.Sign() == 0 || price.Cmp(maxUint256) == 0 {
 		return nil, amountError("max_share_price", call)
+	}
+	if intent.MaxSharePrice != nil {
+		limit, err := readLimit(*intent.MaxSharePrice, "max_share_price", call)
+		if err != nil {
+			return nil, err
+		}
+		if price.Cmp(limit) > 0 {
+			return nil, amountError("max_share_price", call)
+		}
 	}
 	if err := checkFee(args[4].(*big.Int), args[5].(common.Address), intent.MaxFeeBPS, intent.ReferralFee, call); err != nil {
 		return nil, err
@@ -223,6 +243,80 @@ func finishVaultExit(intent VaultCalldataIntent, main DecodedCalldataCall, prefi
 	return []DecodedCalldataCall{approval, main}, nil
 }
 
+// applicableLimits refuses a limit on an action whose calls encode nothing to
+// compare it with, so it is never silently ignored.
+func applicableLimits(intent VaultCalldataIntent, call CalldataCall) error {
+	force, all := intent.Action == "vault_v2.force_withdraw", intent.Amount.Unit == "all"
+	for _, limit := range []struct {
+		field        string
+		set, applies bool
+	}{
+		{"max_share_price", intent.MaxSharePrice != nil, strings.HasSuffix(intent.Action, ".deposit")},
+		{"min_share_price", intent.MinSharePrice != nil, force && !all},
+		{"force_deallocate_penalties", intent.ForceDeallocatePenalties != nil, intent.Action == "vault_v2.redeem_in_kind" || (force && all)},
+	} {
+		if limit.set && !limit.applies {
+			return &CalldataUnsupportedError{detail(limit.field, &call, nil)}
+		}
+	}
+	return nil
+}
+
+// usablePenalties refuses a penalty list no exit can pass: without an entry
+// whose rate fits the cap.
+func usablePenalties(intent VaultCalldataIntent, call CalldataCall) error {
+	limit, err := penaltyCap(intent.MaxPenaltyBPS, call)
+	if err != nil {
+		return err
+	}
+	for _, entry := range intent.ForceDeallocatePenalties {
+		penalty, err := readUint(entry.Penalty, "force_deallocate_penalties", call)
+		if err == nil && validAddress(entry.Adapter) && penalty.Cmp(limit) <= 0 {
+			return nil
+		}
+	}
+	return &CalldataFeeError{detail("force_deallocate_penalties", &call, nil)}
+}
+
+// checkPenalty checks an exited adapter against the penalties the caller read
+// onchain; without them the rate stays unchecked.
+func checkPenalty(intent VaultCalldataIntent, adapter common.Address, call CalldataCall) error {
+	if intent.ForceDeallocatePenalties == nil {
+		return nil
+	}
+	limit, err := penaltyCap(intent.MaxPenaltyBPS, call)
+	if err != nil {
+		return err
+	}
+	listed := false
+	for _, entry := range intent.ForceDeallocatePenalties {
+		if !sameAddress(entry.Adapter, adapter.Hex()) {
+			continue
+		}
+		listed = true
+		penalty, err := readUint(entry.Penalty, "force_deallocate_penalties", call)
+		if err != nil {
+			return err
+		}
+		if penalty.Cmp(limit) > 0 {
+			return &CalldataFeeError{detail("max_penalty_bps", &call, nil)}
+		}
+	}
+	if !listed {
+		return &CalldataFeeError{detail("force_deallocate_penalties", &call, nil)}
+	}
+	return nil
+}
+
+// penaltyCap returns the WAD-scaled penalty cap; listed penalties without a
+// usable cap are refused.
+func penaltyCap(bps *int, call CalldataCall) (*big.Int, error) {
+	if bps == nil || *bps < 0 || *bps > 10_000 {
+		return nil, &CalldataFeeError{detail("max_penalty_bps", &call, nil)}
+	}
+	return new(big.Int).Mul(big.NewInt(int64(*bps)), big.NewInt(100_000_000_000_000)), nil
+}
+
 func verifyVaultExit(intent VaultCalldataIntent, main DecodedCalldataCall, prefix []CalldataCall) ([]DecodedCalldataCall, error) {
 	call, args := main.Call, main.Args
 	if main.FunctionName == "vaultExitBundlesV1ForceWithdrawVaultV2" {
@@ -232,10 +326,22 @@ func verifyVaultExit(intent VaultCalldataIntent, main DecodedCalldataCall, prefi
 		if args[3].(*big.Int).Sign() == 0 {
 			return nil, amountError("min_share_price", call)
 		}
+		if intent.MinSharePrice != nil {
+			limit, err := readLimit(*intent.MinSharePrice, "min_share_price", call)
+			if err != nil {
+				return nil, err
+			}
+			if args[3].(*big.Int).Cmp(limit) < 0 {
+				return nil, amountError("min_share_price", call)
+			}
+		}
 		if err := checkFee(args[5].(*big.Int), args[6].(common.Address), intent.MaxFeeBPS, intent.ReferralFee, call); err != nil {
 			return nil, err
 		}
 	} else {
+		if err := checkPenalty(intent, args[1].(common.Address), call); err != nil {
+			return nil, err
+		}
 		if err := checkAssets(args[3].(*big.Int), intent.Amount, call); err != nil {
 			return nil, err
 		}
@@ -303,6 +409,9 @@ func checkVaultDeallocate(intent VaultCalldataIntent, part DecodedCalldataCall, 
 	call, args := part.Call, part.Args
 	if part.FunctionName != "forceDeallocate" {
 		return callError("function", &call)
+	}
+	if err := checkPenalty(intent, args[0].(common.Address), call); err != nil {
+		return err
 	}
 	if err := recipient(args[3].(common.Address), intent.Account, "onBehalf", call); err != nil {
 		return err

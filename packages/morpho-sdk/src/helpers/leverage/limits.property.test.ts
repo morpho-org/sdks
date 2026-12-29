@@ -244,6 +244,36 @@ describe('[INV-12] Leverage maxLtv', () => {
       expect(borrowedAfter).toBeLessThanOrEqual(MathLib.wMulDown(valueAfter, result.value.maxLtv));
     },
   );
+
+  // SDK divergence: a Delever is capped at the LTV of doing nothing, not at the safe LTV, so from an LTV
+  // within the cap buffer (0.25%) of the LLTV the execution buffer signs a maxLtv at or above the LLTV.
+  test.fails.prop(
+    [
+      fc.record({
+        lltv: scenario.map(({ lltv }) => lltv),
+        ltvBps: fc.bigInt({ min: 9_976n, max: 9_999n }),
+        soldBps: fc.bigInt({ min: 1n, max: 10n }),
+      }),
+    ],
+    {
+      numRuns: 1_000,
+      examples: [[{ lltv: 860_000_000_000_000_000n, ltvBps: 9_980n, soldBps: 10n }]],
+    },
+  )('behavior: Delever signs a maxLtv below the LLTV', ({ lltv, ltvBps, soldBps }) => {
+    const collateral = 10n ** 24n;
+    const sold = (collateral * soldBps) / BPS;
+    const { maxLtv } = computeDeleverLimits({
+      quote: { mode: 'exactInput', sellAmount: sold, buyAmount: sold, minBuyAmount: sold },
+      slippage: 0n,
+      leverageData: makeLeverageData({
+        lltv,
+        price: ORACLE_PRICE_SCALE,
+        collateral,
+        debt: (MathLib.wMulDown(collateral, lltv) * ltvBps) / BPS,
+      }),
+    });
+    expect(maxLtv).toBeLessThan(lltv);
+  });
 });
 
 describe('[INV-13] Quote-only leverage bounds', () => {

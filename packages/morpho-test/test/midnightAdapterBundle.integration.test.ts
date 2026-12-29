@@ -22,7 +22,6 @@ import { describe, expect } from 'vitest';
 
 import {
   etchMidnightAdapterBundle,
-  registerMidnightAdapterBundlesV1,
   setMidnightAdapterBundleAllocator,
 } from '../src/midnightAdapterBundle.js';
 import { midnightAdapterBundlesV1SellAbi } from './midnightAdapterBundlesV1SellAbi.js';
@@ -33,12 +32,10 @@ const test = createViemTest(base, {
   redactForkUrl: true,
 });
 
-const bundle: Address = '0x0000000000000000000000000000000000090000';
+const bundle = getChainAddress(ChainId.BaseMainnet, 'bundles.midnightAdapterBundlesV1');
 const nonAllocator: Address = '0x0000000000000000000000000000000000090001';
 const usdc = getChainAddress(ChainId.BaseMainnet, 'usdc');
 const midnight = getChainAddress(ChainId.BaseMainnet, 'midnight');
-
-registerMidnightAdapterBundlesV1(ChainId.BaseMainnet, bundle);
 
 /** Creates a Midnight adapter vault, etches the bundle, makes it an allocator, and returns the bundle's sell-all call. */
 const setUpSellAll = async (client: AnvilTestClient<typeof base>) => {
@@ -79,7 +76,7 @@ const setUpSellAll = async (client: AnvilTestClient<typeof base>) => {
       address: bundle,
       abi: midnightAdapterBundlesV1SellAbi,
       functionName: 'midnightAdapterBundlesV1SellWithUnitsTarget',
-      args: [adapters[0]!.address, market, maxUint256, 0n, [], timestamp + 3_600n],
+      args: [adapters[0]!.address, market, maxUint256, 0n, 0n, [], timestamp + 3_600n],
     } as const,
   };
 };

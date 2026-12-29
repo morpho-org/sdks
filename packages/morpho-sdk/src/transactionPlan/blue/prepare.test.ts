@@ -465,6 +465,7 @@ test('only resolves an ERC-2612 permit for BlueBundlesV1 with signature support'
     chainId: mainnet.id,
     verifyingContract: usdc,
   };
+  handle.dispatch.set(`${usdc.toLowerCase()}|0x30adf81f`, '0x'); // PERMIT_TYPEHASH()
   mockRead(handle, {
     address: usdc,
     abi: erc2612Abi,

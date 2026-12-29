@@ -18,13 +18,15 @@ type adapterTestFill struct {
 }
 
 type adapterTestOrder struct {
-	intent                       MidnightAdapterIntent
-	market                       midnightMarket
-	fills                        []adapterTestFill
-	target, bound, deadline, fee *big.Int
-	callback                     []byte
-	bundle                       common.Address
-	options                      VerifyOptions
+	intent                                    MidnightAdapterIntent
+	market                                    midnightMarket
+	fills                                     []adapterTestFill
+	target, maxUnfilled, price, deadline, fee *big.Int
+	// callbacks overrides the default of one callback per fill.
+	callbacks [][]byte
+	callback  []byte
+	bundle    common.Address
+	options   VerifyOptions
 }
 
 func adapterTestPack(t *testing.T, args abi.Arguments, values ...any) []byte {
@@ -47,9 +49,10 @@ func adapterTestMarketID(t *testing.T, market midnightMarket) string {
 
 func newAdapterTestOrder(t *testing.T, buy bool) adapterTestOrder {
 	t.Helper()
+	const chainID = 999
 	address := func(n byte) common.Address { return common.Address{19: n} }
 	market := midnightMarket{
-		ChainId: big.NewInt(1), Midnight: common.HexToAddress(defaultSnapshot.Deployments[1].Midnight),
+		ChainId: big.NewInt(chainID), Midnight: common.HexToAddress(defaultSnapshot.Deployments[1].Midnight),
 		LoanToken: address(1), Maturity: big.NewInt(3600), RcfThreshold: big.NewInt(0),
 		CollateralParams: []midnightCollateral{{
 			Token: address(2), Lltv: big.NewInt(800_000_000_000_000_000), LiquidationCursor: big.NewInt(0), Oracle: address(3),
@@ -62,23 +65,29 @@ func newAdapterTestOrder(t *testing.T, buy bool) adapterTestOrder {
 	}
 	if buy {
 		offer.ReceiverIfMakerIsSeller = offer.Maker
+	} else {
+		offer.Tick = big.NewInt(6744)
 	}
 	order := adapterTestOrder{
 		intent: MidnightAdapterIntent{
-			CommonIntent: CommonIntent{ChainID: 1, Account: address(6).Hex(), Action: "vault_v2.midnight_adapter_sell"},
+			CommonIntent: CommonIntent{ChainID: chainID, Account: address(6).Hex(), Action: "vault_v2.midnight_adapter_sell"},
 			Vault:        address(7).Hex(), Adapter: address(8).Hex(), Asset: market.LoanToken.Hex(),
 			MarketID: adapterTestMarketID(t, market), Group: common.Hash(offer.Group).Hex(),
-			Amount: Amount{Unit: "units", Value: "10"}, Guard: &MidnightGuard{Type: "min_assets", Value: "8"},
+			Amount: Amount{Unit: "units", Value: "10"}, Guard: &MidnightGuard{Type: "min_price", Value: "900000000000000000"},
 		},
 		market: market, fills: []adapterTestFill{{Offer: offer, Units: big.NewInt(10)}},
-		target: big.NewInt(10), bound: big.NewInt(9), fee: big.NewInt(3), deadline: big.NewInt(400), bundle: address(9),
+		target: big.NewInt(10), maxUnfilled: big.NewInt(0), price: big.NewInt(900_000_000_000_000_000), fee: big.NewInt(3), deadline: big.NewInt(400), bundle: address(9),
 	}
 	if buy {
 		order.intent.Action = "vault_v2.midnight_adapter_buy"
-		order.intent.Guard = &MidnightGuard{Type: "max_assets", Value: "10"}
+		feeCap := "3"
+		order.intent.MaxContinuousFee = &feeCap
+		order.intent.Guard = &MidnightGuard{Type: "max_price", Value: "900000000000000000"}
 		order.setFunding(t, &MidnightAdapterFunding{Type: "idle"}, common.Address{}, nil)
 	}
-	registry, err := NewRegistry(map[uint64]Deployment{1: {MidnightAdapterBundlesV1: order.bundle.Hex()}})
+	registry, err := NewRegistry(map[uint64]Deployment{
+		chainID: {Midnight: market.Midnight.Hex(), MidnightAdapterBundlesV1: order.bundle.Hex()},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,9 +105,16 @@ func (o adapterTestOrder) call(t *testing.T, side, unit string) CalldataCall {
 	t.Helper()
 	name := "midnightAdapterBundlesV1" + side + "With" + unit + "Target"
 	method := defaultSnapshot.abis["midnightAdapterBundle"].Methods[name]
-	args := []any{common.HexToAddress(o.intent.Adapter), o.market, o.target, o.bound, o.fills}
+	args := []any{common.HexToAddress(o.intent.Adapter), o.market, o.target, o.maxUnfilled, o.price, o.fills}
 	if side == "Buy" {
-		args = append(args, o.callback, o.fee)
+		callbacks := o.callbacks
+		if callbacks == nil {
+			callbacks = make([][]byte, len(o.fills))
+			for i := range callbacks {
+				callbacks[i] = o.callback
+			}
+		}
+		args = append(args, callbacks, o.fee)
 	}
 	args = append(args, o.deadline)
 	data := adapterTestPack(t, method.Inputs, args...)
@@ -107,26 +123,25 @@ func (o adapterTestOrder) call(t *testing.T, side, unit string) CalldataCall {
 
 func TestMidnightAdapterOrders(t *testing.T) {
 	for _, tt := range []struct {
-		side, unit, intentUnit, guard, value string
-		target, bound                        *big.Int
+		side, unit, intentUnit, guard, value, maxUnfilled string
+		target, unfilled, price                           *big.Int
 	}{
-		{"Buy", "Units", "units", "max_assets", "10", big.NewInt(10), big.NewInt(9)},
-		{"Buy", "Assets", "assets", "min_units", "10", big.NewInt(10), big.NewInt(11)},
-		{"Sell", "Units", "units", "min_assets", "8", big.NewInt(10), big.NewInt(9)},
-		{"Sell", "Assets", "assets", "max_units", "12", big.NewInt(10), big.NewInt(11)},
-		{"Sell", "Units", "all", "slippage", "", maxUint256, big.NewInt(9)},
+		{"Buy", "Units", "units", "max_price", "900000000000000000", "", big.NewInt(10), big.NewInt(0), big.NewInt(900_000_000_000_000_000)},
+		{"Buy", "Assets", "assets", "max_price", "900000000000000000", "4", big.NewInt(10), big.NewInt(4), big.NewInt(1)},
+		{"Sell", "Units", "units", "min_price", "900000000000000000", "9", big.NewInt(10), big.NewInt(3), big.NewInt(995_000_000_000_000_000)},
+		{"Sell", "Assets", "assets", "min_price", "900000000000000000", "", big.NewInt(10), big.NewInt(0), big.NewInt(900_000_000_000_000_000)},
+		{"Sell", "Units", "all", "min_price", "1", "40", maxUint256, big.NewInt(40), big.NewInt(1)},
 	} {
 		t.Run(tt.side+"/"+tt.intentUnit, func(t *testing.T) {
 			o := newAdapterTestOrder(t, tt.side == "Buy")
-			o.target, o.bound = tt.target, tt.bound
+			o.target, o.maxUnfilled, o.price = tt.target, tt.unfilled, tt.price
+			if tt.maxUnfilled != "" {
+				o.intent.MaxUnfilled = &tt.maxUnfilled
+			}
 			o.intent.Amount.Unit = tt.intentUnit
 			o.intent.Guard = &MidnightGuard{Type: tt.guard, Value: tt.value}
 			maker := o.fills[0].Offer.Maker.Hex()
 			o.intent.Maker = &maker
-			if tt.side == "Buy" {
-				fee := "3"
-				o.intent.MaxContinuousFee = &fee
-			}
 			raw, err := json.Marshal(o.intent)
 			if err != nil {
 				t.Fatal(err)
@@ -170,11 +185,34 @@ func TestMidnightAdapterOrderErrors(t *testing.T) {
 		{"zero target", "amount", "amount", func(o *adapterTestOrder) { o.target = big.NewInt(0) }, nil},
 		{"all buy", "amount", "amount", func(o *adapterTestOrder) { o.target = maxUint256; o.intent.Amount.Unit = "all" }, nil},
 		{"wrong amount", "amount", "amount", func(o *adapterTestOrder) { o.intent.Amount.Value = "11" }, nil},
-		{"wrong guard", "unsupported", "guard.type", func(o *adapterTestOrder) { o.intent.Guard.Type = "min_assets" }, nil},
+		{"wrong guard", "unsupported", "guard.type", func(o *adapterTestOrder) { o.intent.Guard.Type = "min_price" }, nil},
+		{"amount guard", "unsupported", "guard.type", func(o *adapterTestOrder) { o.intent.Guard.Type = "max_assets" }, nil},
 		{"missing guard", "unsupported", "guard.type", func(o *adapterTestOrder) { o.intent.Guard = nil }, nil},
-		{"explicit guard exceeded", "amount", "guard.value", func(o *adapterTestOrder) { o.bound = big.NewInt(11) }, nil},
-		{"zero slippage bound", "amount", "max_assets", func(o *adapterTestOrder) { o.intent.Guard.Type = "slippage"; o.bound = big.NewInt(0) }, nil},
-		{"large slippage bound", "amount", "max_assets", func(o *adapterTestOrder) { o.intent.Guard.Type = "slippage"; o.bound = maxUint256 }, nil},
+		{"explicit guard exceeded", "amount", "guard.value", func(o *adapterTestOrder) { o.price = big.NewInt(900_000_000_000_000_001) }, nil},
+		{"malformed guard value", "amount", "guard.value", func(o *adapterTestOrder) { o.intent.Guard.Value = "0.9" }, nil},
+		{"zero price", "amount", "max_price", func(o *adapterTestOrder) { o.price = big.NewInt(0) }, nil},
+		{"slippage without price", "unsupported", "guard.type", func(o *adapterTestOrder) { o.intent.Guard.Type = "slippage"; o.price = maxUint128 }, nil},
+		{"unrequested shortfall", "amount", "max_unfilled", func(o *adapterTestOrder) { o.maxUnfilled = big.NewInt(1) }, nil},
+		{"shortfall above cap", "amount", "max_unfilled", func(o *adapterTestOrder) {
+			limit := "3"
+			o.intent.MaxUnfilled, o.maxUnfilled = &limit, big.NewInt(4)
+		}, nil},
+		{"shortfall of the whole target", "amount", "max_unfilled", func(o *adapterTestOrder) {
+			limit := "10"
+			o.intent.MaxUnfilled, o.maxUnfilled = &limit, big.NewInt(10)
+		}, nil},
+		{"invalid shortfall cap", "amount", "max_unfilled", func(o *adapterTestOrder) { limit := "-1"; o.intent.MaxUnfilled = &limit }, nil},
+		{"no fills", "call", "offer_fills", func(o *adapterTestOrder) { o.fills = nil }, nil},
+		{"missing callback", "call", "taker_callback_data", func(o *adapterTestOrder) { o.callbacks = [][]byte{} }, nil},
+		{"extra callback", "call", "taker_callback_data", func(o *adapterTestOrder) { o.callbacks = [][]byte{o.callback, o.callback} }, nil},
+		{"second fill funded elsewhere", "target", "funding.adapter", func(o *adapterTestOrder) {
+			o.fills = append(o.fills, o.fills[0])
+			vault, err := midnightAdapterCallbackArgs.Pack(common.Address{1}, []byte(nil), common.Address{})
+			if err != nil {
+				panic(err)
+			}
+			o.callbacks = [][]byte{o.callback, vault}
+		}, nil},
 		{"malformed group", "target", "group", func(o *adapterTestOrder) { o.intent.Group = "invalid" }, nil},
 		{"wrong group", "target", "group", func(o *adapterTestOrder) { o.fills[0].Offer.Group = common.Hash{} }, nil},
 		{"wrong fill market", "target", "market", func(o *adapterTestOrder) { o.fills[0].Offer.Market.Maturity = big.NewInt(42) }, nil},
@@ -196,6 +234,7 @@ func TestMidnightAdapterOrderErrors(t *testing.T) {
 		{"zero seller receiver", "call", "offer_fills", func(o *adapterTestOrder) { o.fills[0].Offer.ReceiverIfMakerIsSeller = common.Address{} }, nil},
 		{"zero deadline", "amount", "deadline", func(o *adapterTestOrder) { o.deadline = big.NewInt(0) }, nil},
 		{"sentinel deadline", "amount", "deadline", func(o *adapterTestOrder) { o.deadline = maxUint256 }, nil},
+		{"missing fee cap", "amount", "max_continuous_fee", func(o *adapterTestOrder) { o.intent.MaxContinuousFee = nil }, nil},
 		{"fee above cap", "amount", "max_continuous_fee", func(o *adapterTestOrder) { cap := "2"; o.intent.MaxContinuousFee = &cap }, nil},
 		{"invalid fee cap", "amount", "max_continuous_fee", func(o *adapterTestOrder) { cap := "-1"; o.intent.MaxContinuousFee = &cap }, nil},
 	} {
@@ -314,27 +353,56 @@ func TestMidnightAdapterFunding(t *testing.T) {
 }
 
 func TestMidnightAdapterSellSlippage(t *testing.T) {
-	for _, tt := range []struct {
-		unit, field string
-		bound       int64
-	}{
-		{"Units", "min_assets", 11},
-		{"Assets", "max_units", 9},
-	} {
+	for _, unit := range []string{"Units", "Assets"} {
 		o := newAdapterTestOrder(t, false)
-		if tt.unit == "Assets" {
+		if unit == "Assets" {
 			o.intent.Amount.Unit = "assets"
 		}
-		o.bound = big.NewInt(tt.bound)
 		o.intent.Guard = &MidnightGuard{Type: "slippage", BPS: 25}
-		call := o.call(t, "Sell", tt.unit)
+		call := o.call(t, "Sell", unit)
 		_, err := VerifyCalldata(o.intent, []CalldataCall{call}, o.options)
-		requireError[*CalldataAmountError](t, err, tt.field, &call.ID)
-		o.bound = big.NewInt(10)
-		o.fills = nil
-		call = o.call(t, "Sell", tt.unit)
-		if _, err := VerifyCalldata(o.intent, []CalldataCall{call}, o.options); err != nil {
-			t.Fatal(err)
+		requireError[*CalldataUnsupportedError](t, err, "guard.type", &call.ID)
+	}
+}
+
+func TestMidnightAdapterSellOfferPrice(t *testing.T) {
+
+	for _, tt := range []struct {
+		tick  int64
+		price string
+		valid bool
+	}{
+		{3400, "529852600000000000", true},
+		{3400, "529852600000000001", false},
+		{6744, "995000000000000000", true},
+		{6745, "1", false},
+	} {
+		o := newAdapterTestOrder(t, false)
+		o.intent.Guard = &MidnightGuard{Type: "min_price", Value: "1"}
+		o.price, _ = new(big.Int).SetString(tt.price, 10)
+		cheap := o.fills[0]
+		cheap.Offer.Tick = big.NewInt(tt.tick)
+		o.fills = append(o.fills, cheap)
+		call := o.call(t, "Sell", "Units")
+		_, err := VerifyCalldata(o.intent, []CalldataCall{call}, o.options)
+		if tt.valid {
+			if err != nil {
+				t.Fatal(err)
+			}
+			continue
+		}
+		requireError[*CalldataAmountError](t, err, "offer_fills.tick", &call.ID)
+	}
+}
+
+// The expected prices come from the TypeScript TickLib.tickToPrice.
+func TestMidnightTickPrice(t *testing.T) {
+	for tick, want := range map[int64]string{
+		0: "0", 2800: "54533000000000000", 3371: "498753100000000000", 3372: "500000000000000000",
+		3373: "501246900000000000", 3400: "534852600000000000", 5000: "999702500000000000", 6744: "1000000000000000000",
+	} {
+		if got := midnightTickPrice(big.NewInt(tick)).String(); got != want {
+			t.Errorf("tick %d: got %s, want %s", tick, got, want)
 		}
 	}
 }

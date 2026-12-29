@@ -5,6 +5,8 @@ export * from './entity.js';
 export * from './error.js';
 export * from './leverageError.js';
 export * from './metadata.js';
+export * from './midnightAdapter.js';
+export * from './midnightAdapterError.js';
 export * from './midnightPublicationError.js';
 export * from './sharedLiquidity.js';
 export * from './zeroEx.js';

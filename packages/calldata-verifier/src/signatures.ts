@@ -7,11 +7,12 @@ import { encodeAbiParameters, keccak256, maxUint256, zeroAddress } from 'viem';
 import type {
   ActionSignatureRequest,
   BlueMarketParams,
+  CalldataCall,
   CalldataIntent,
   SignatureTypedData,
 } from './types.js';
 
-import { isCallAddress, requireIntentVault, sameAddress } from './checks.js';
+import { isCallAddress, readLimit, requireIntentVault, sameAddress } from './checks.js';
 import {
   CalldataAmountError,
   CalldataCallError,
@@ -21,6 +22,7 @@ import {
   CalldataTargetError,
   CalldataUnsupportedError,
 } from './errors.js';
+import { requireApplicableLimits, requireUsablePenalties } from './vault.js';
 
 const WAD = 10n ** 18n;
 const MAX_UINT256 = 2n ** 256n - 1n;
@@ -241,6 +243,16 @@ function isChainMarket(selector: unknown, chainId: number): boolean {
   return parts.length === 2 && parts[0] === String(chainId) && marketHash.test(parts[1] ?? '');
 }
 
+// The caller's cap on what a repay pulls, or `undefined` when the intent sets none.
+function repayAssetsLimit(intent: CalldataIntent, id: string): bigint | undefined {
+  return intent.action === 'blue.repay' && intent.max_repay_assets !== undefined
+    ? readLimit(intent.max_repay_assets, {
+        field: 'max_repay_assets',
+        call: { id } as CalldataCall,
+      })
+    : undefined;
+}
+
 // Reads the intent fields that the action's call rule checks before any call, so that no signature
 // is returned for an action that no continuation could complete.
 function requireIntentRules({ intent, id }: Context) {
@@ -263,11 +275,43 @@ function requireIntentRules({ intent, id }: Context) {
   ) {
     readAmount(intent.collateral_amount, { units: ['assets'], id, field: 'collateral_amount' });
   }
+  const repayLimit = repayAssetsLimit(intent, id);
+  // The repay call encodes at least the exact amount, so a lower cap leaves no continuation.
+  if (
+    repayLimit !== undefined &&
+    intent.action === 'blue.repay' &&
+    intent.amount.unit === 'assets' &&
+    BigInt(intent.amount.value) > repayLimit
+  ) {
+    throw new CalldataAmountError('max_repay_assets', id);
+  }
   if ('referral_fee' in intent && intent.referral_fee !== undefined) {
     const bps: unknown = (intent.referral_fee as { readonly bps?: unknown } | null)?.bps;
     if (typeof bps !== 'number' || !Number.isInteger(bps) || bps < 0 || bps > 10_000) {
       throw new CalldataFeeError('referral_fee.bps', id);
     }
+  }
+  // The limits the vault call rules read, so that an unusable one is refused before its signature.
+  const call = { id } as CalldataCall;
+  requireApplicableLimits(intent, call);
+  const origin: unknown = intent.calldata_origin;
+  if (origin !== undefined && !(typeof origin === 'string' && /^0x[0-9a-f]{8}$/i.test(origin))) {
+    throw new CalldataCallError('calldata_origin', id);
+  }
+  if ('max_share_price' in intent && intent.max_share_price !== undefined) {
+    readLimit(intent.max_share_price, { field: 'max_share_price', call });
+  }
+  if ('min_share_price' in intent && intent.min_share_price !== undefined) {
+    readLimit(intent.min_share_price, { field: 'min_share_price', call });
+  }
+  if (
+    intent.action === 'vault_v2.redeem_in_kind' &&
+    intent.force_deallocate_penalties !== undefined
+  ) {
+    requireUsablePenalties(
+      { penalties: intent.force_deallocate_penalties, maxBps: intent.max_penalty_bps },
+      call,
+    );
   }
   // Every vault call rule refuses a malformed asset, even on legs that never move it.
   const asset = 'asset' in intent ? intent.asset : undefined;
@@ -363,16 +407,21 @@ function permitLeg(context: Context): Leg {
     case 'blue.supply_collateral':
     case 'blue.borrow':
     case 'blue.repay': {
-      // A repay in shares or `all` has no amount the intent bounds, and ERC-2612 token permits stay
-      // exact: its caller requests it with `signature_mode: 'none'` to fund it with an approval.
-      if (
+      // A repay in shares or `all` fixes no asset amount: only the caller's own cap bounds its permit.
+      const limit = repayAssetsLimit(intent, id);
+      const isOpenRepay =
         intent.action === 'blue.repay' &&
-        (intent.amount?.unit === 'shares' || intent.amount?.unit === 'all')
-      ) {
+        (intent.amount?.unit === 'shares' || intent.amount?.unit === 'all');
+      if (isOpenRepay && limit === undefined) {
         throw new CalldataUnsupportedError('amount.unit', id);
       }
       const params = marketParams(intent, id);
       const spender = bundles?.blueBundlesV1;
+      if (isOpenRepay && limit !== undefined) {
+        // Validation only: a fee rate the repay call rule refuses leaves no continuation for the permit.
+        repayFeeRate(context);
+        return { type: 'token', token: params.loan_token, spender, min: 1n, max: limit };
+      }
       if (intent.action === 'blue.borrow') {
         const amount = amountOf(intent.collateral_amount, 'assets');
         if (amount === undefined) {
@@ -385,12 +434,13 @@ function permitLeg(context: Context): Leg {
         throw new CalldataAmountError('amount', id);
       }
       if (intent.action === 'blue.repay') {
+        const cap = repayCap(context, amount);
         return {
           type: 'token',
           token: params.loan_token,
           spender,
           min: amount,
-          max: repayCap(context, amount),
+          max: limit !== undefined && limit < cap ? limit : cap,
         };
       }
       const token = intent.action === 'blue.supply' ? params.loan_token : params.collateral_token;

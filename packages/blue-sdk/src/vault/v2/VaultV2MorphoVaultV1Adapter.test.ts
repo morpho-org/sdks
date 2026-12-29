@@ -425,3 +425,30 @@ describe('AccrualVaultV2MorphoVaultV1Adapter.pendingAllocationIncrease', () => {
     expect(unallocated.pendingAllocationIncrease(EMPTY_HEX, [allocation])).toBe(1n);
   });
 });
+
+describe('AccrualVaultV2MorphoVaultV1Adapter.maxDeposit', () => {
+  test('behavior: rounds the supplied assets of a wrapped MetaMorpho up', () => {
+    const position = accrualPosition(
+      { supplyShares: 1_500_000n },
+      { totalSupplyAssets: 100n, totalSupplyShares: 99_000_000n, totalBorrowAssets: 0n },
+    );
+    const vault = new AccrualVault(vaultInput({ supplyQueue: [position.marketId] }), [
+      { config: vaultMarketConfig(position.marketId, { cap: 10n }), position },
+    ]);
+    const adapter = new AccrualVaultV2MorphoVaultV1Adapter(
+      {
+        ...vaultV2AdapterInput(),
+        type: 'VaultV2MorphoVaultV1Adapter',
+        morphoVaultV1: vault.address,
+        parentAllocation: 0n,
+      },
+      vault,
+      0n,
+    );
+
+    expect(adapter.maxDeposit(EMPTY_HEX, 100n)).toEqual({
+      value: 8n,
+      limiter: CapacityLimitReason.cap,
+    });
+  });
+});

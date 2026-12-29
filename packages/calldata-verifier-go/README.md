@@ -77,13 +77,13 @@ will succeed on-chain.
 <!-- chain-support:start -->
 | Chain IDs | Vault deposits and withdrawals | Vault native deposits | Vault bundled exits | Blue bundle actions | Midnight bundles | Midnight native collateral supply | Midnight maker offers | Midnight core calls and cancellation | Midnight funding withdrawal | Blue leverage | Vault V2 Midnight adapter | Midnight BlueFallbackRolling |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1, 10, 130, 137, 143, 480, 4663, 8453, 42161 | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | — | Yes |
+| 1, 10, 130, 137, 143, 480, 4663, 8453, 42161 | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 | 14, 25, 50, 56, 146, 239, 252, 714, 1135, 1329, 1672, 1868, 2741, 2818, 4326, 8217, 16661, 34443, 42220, 42793, 43111, 57073, 59144, 98866, 200901, 534352, 685689, 21000000, 123420001114 | — | — | — | — | — | — | — | — | Yes | — | — | — |
 | 196 | Yes | Yes | Yes | Yes | — | — | — | — | Yes | — | — | — |
-| 988, 29032 | Yes | — | Yes | Yes | Yes | — | Yes | Yes | Yes | — | — | Yes |
+| 988, 29032 | Yes | — | Yes | Yes | Yes | — | Yes | Yes | Yes | — | Yes | Yes |
 | 999 | Yes | Yes | Yes | Yes | — | — | — | — | Yes | Yes | — | — |
-| 4217, 5042 | Yes | — | Yes | Yes | Yes | — | Yes | Yes | Yes | Yes | — | Yes |
-| 747474 | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | — | — | Yes |
+| 4217, 5042 | Yes | — | Yes | Yes | Yes | — | Yes | Yes | Yes | Yes | Yes | Yes |
+| 747474 | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | — | Yes | Yes |
 <!-- chain-support:end -->
 
 Vault deposits with nonzero native value require a wrapped native token
@@ -96,7 +96,9 @@ the chain's `PriceRatifierV1` and `RateRatifierV1`, and variable-rate funded
 `midnight.make_lend` the chain's `MidnightBlueBuyCallbackFactory`, `Midnight`
 and `Blue`. A dash means a prerequisite is absent. Blue leverage requires
 both a shipped bundle and the 0x Cancun AllowanceHolder. Vault V2 Midnight
-adapter actions require an independently trusted custom bundle deployment.
+adapter actions use the shipped `MidnightAdapterBundlesV1`; a chain without one
+needs an independently trusted custom deployment. Remove a conflicting custom
+registration on a chain with a shipped address.
 Midnight BlueFallbackRolling actions require the chain's `BlueFallbackRolling`;
 a chain without one returns `CalldataChainError` on `blueFallbackRolling`.
 
@@ -116,13 +118,13 @@ For direct Vault V2 Midnight allocator calls, supply a trusted `VaultMidnightInt
 | `vault_v1.withdraw`, `vault_v2.withdraw` | `assets`, `shares`, `all` | Vault, amount mode, share approval or permit, and fee. In `all` mode a nonzero fee must go to the intended account. |
 | `vault_v2.force_withdraw` | `assets`, `all` | Exact-asset exits check the vault, amount, share-price floor shape, fee, and share approval or permit. An `all` exit checks each deallocation and the final redemption in order. |
 | `vault_v2.redeem_in_kind` | `assets` | Vault, amount, share approval or permit, and one intended Blue market (`chain_id:market_hash`) with the trusted loan asset. |
-| `vault_v2.midnight_adapter_buy` | `assets`, `units` | Vault, adapter, market, asset, fills, execution guard, funding source, deadline, and optional continuous-fee cap. |
-| `vault_v2.midnight_adapter_sell` | `assets`, `units`, `all` | Vault, adapter, market, asset, fills, execution guard, and deadline. |
+| `vault_v2.midnight_adapter_buy` | `assets`, `units` | Vault, adapter, market, asset, fills, `max_price` guard, `MaxUnfilled`, funding source per fill, deadline, and required continuous-fee cap (`MaxContinuousFee`). |
+| `vault_v2.midnight_adapter_sell` | `assets`, `units`, `all` | Vault, adapter, market, asset, fills, every offer's price after reserving 0.005 per unit against the encoded floor, `min_price` guard, `MaxUnfilled`, and deadline. |
 
-Use `MidnightAdapterIntent` for these orders. **MidnightAdapterBundlesV1 is
-unaudited.** No address is shipped; supply an independently trusted
-`MidnightAdapterBundlesV1` deployment through `NewRegistry`. Buys require the
-three-field callback data emitted by the SDK builder:
+Use `MidnightAdapterIntent` for these orders. On chains without a shipped address, add an independently trusted
+`MidnightAdapterBundlesV1` deployment through `NewRegistry`. Price guards are
+WAD-scaled average loan assets per unit. Adapter orders require `min_price` or `max_price` to bind it. Without `MaxUnfilled`, an order must fill its
+whole target. Buys require, for each fill, the three-field callback data emitted by the SDK builder:
 `abi.encode(fundingAdapter, fundingData, boundContract)`, with `boundContract`
 set to the zero address. Static checks do not establish that an adapter
 belongs to the vault or that the order can fill.
@@ -167,6 +169,16 @@ For `blue.lever`, `blue.delever`, and `blue.close`, use
 `BlueLeverageCalldataIntent` with the original market ID, limits, and deadline.
 Lever checks a fixed 100-bps cap on each reallocation leg and sums each leg's
 rounded-up charge before computing the swap input.
+
+When the amounts come from a 0x quote you have not seen, use
+`BlueLeverageRequestIntent`: the request as the Actions API takes it, plus
+`Limits` computed from your own oracle price, position and slippage tolerance,
+never from the response. The call must encode the requested amounts exactly and
+stay within every limit; a missing limit of the action is refused.
+`VerifyActionResponse` reads the 0x fee from the signed response, requires the
+swap to pay that fee and no other, and refuses an encoded rate above
+`MaxZeroExFeeBPS`. Its recipient is not checked. SDK-built calls sign one hour
+after the block they were prepared at: set `MaxDeadline` to cover it. `VerifyCalldata` accepts no 0x fee with this intent.
 
 Blue leverage works out of the box on the chains marked **Yes** above.
 Only shipped bundles may receive unlimited approvals. On other chains where
@@ -385,7 +397,9 @@ to a call. Do not sign when any error is returned.
   Nonzero value is checked against the funding budget and the deposit; if your
   policy requires payment in native currency, check the value separately.
 - As in the TypeScript verifier, a Blue ERC-20 repay by shares or for all
-  debt accepts any positive `maxRepayAssets`. Before signing, compare the
+  debt accepts any positive `maxRepayAssets` unless
+  `BlueCalldataIntent.MaxRepayAssets` caps it. Set that field from your own
+  market state, referral fee included. Without it, before signing, compare the
   decoded `Args[3]` of the verified `blueBundlesV1RepayAndWithdrawCollateral`
   call with a funding cap you chose independently. Apply this check whenever
   that call's `Value` is zero, including for requests that allowed native
@@ -396,28 +410,34 @@ A successful check does not establish execution safety, prove current position
 sizes or allowances, or read a vault's underlying token. Permit and
 authorization signatures embedded in calldata are not cryptographically
 verified. Without a proof input, the verifier does not authenticate the API
-response. The verifier does not enforce
-`slippage_bps`, `max_penalty_bps`, or request deadlines. Independently verify
-state-derived price limits, deadlines, deallocation and penalty bounds, and
-simulate before signing. Approvals can persist beyond the action.
+response. The verifier does not derive limits from
+`slippage_bps` or read penalty rates. It enforces the ones you supply: a vault
+or Blue call deadline after `ExpiresAt`, a share price worse than
+`MaxSharePrice` or `MinSharePrice`, a penalty in `ForceDeallocatePenalties`
+above `MaxPenaltyBPS`, and a vault, Blue or leverage call without the requested
+`CalldataOrigin` are all refused. `MaxSharePrice` applies to deposits, `MinSharePrice`
+to exact-asset force withdrawals and `ForceDeallocatePenalties` to in-kind
+redemptions and `all` force withdrawals: on another vault action they return
+`CalldataUnsupportedError`. An `all` force withdrawal encodes no deadline, so its
+`ExpiresAt` is not compared. Independently derive those limits from
+trusted state, bound deallocations, and simulate before signing. Approvals can persist beyond the action.
 
 - The verifier binds `Asset` where it appears in deposit approvals, native
   funding, or an encoded Blue market. The deposit bundle reads
   `vault.asset()` at execution; its deposit and permit arguments do not carry
   an asset address. For a direct check, read `vault.asset()` at a pinned block.
-- For deposits, compare decoded argument 2 (the RAY-scaled ceiling) with an
-  independently derived limit using fee-net assets and the lower of current
-  and deadline-accrued share previews, rounded down. Reject argument 6 if it
-  exceeds the deadline from your request or local policy.
-- For an exact-asset force withdrawal, compare decoded argument 3 with an
+- For deposits, set `MaxSharePrice` to a RAY-scaled ceiling derived from fee-net assets and the lower of current
+  and deadline-accrued share previews, rounded down, and `ExpiresAt` to the
+  deadline from your request or local policy.
+- For an exact-asset force withdrawal, set `MinSharePrice` to an
   independent RAY-scaled floor from the original slippage tolerance, exit
   amount, signer, and deadline using pinned vault data. Account for
   deallocation penalties and fee shares minted to the signer, which reduce net
   shares burned. The bundle skips the onchain floor check at zero net burn.
-  Reject argument 7 if it exceeds your deadline.
-- For in-kind redemption and `all` force withdrawals, compare each relevant
-  adapter's onchain `forceDeallocatePenalty(adapter)` at a pinned block with
-  `max_penalty_bps * 10^14` when a cap is supplied. A zero cap requires a zero
+  Set `ExpiresAt` to your deadline.
+- For in-kind redemption and `all` force withdrawals, read each relevant
+  adapter's onchain `forceDeallocatePenalty(adapter)` at a pinned block and
+  pass the rates as `ForceDeallocatePenalties` with a `MaxPenaltyBPS` cap. A zero cap requires a zero
   rate. The rate can change before execution and is not bounded by calldata.
   Separately bound deallocation or proceeds through simulation. In-kind
   redemption should bound idle assets or Blue supply shares received, not
@@ -442,10 +462,9 @@ signature request with the same rules
 as the TypeScript package: a `Permit` on the intent's chain for the token or
 vault the action funds, owned by the intent's account, for the registered
 bundle that pulls the funds and a nonzero intended value (an asset-mode repay
-permit may cover the referral fee capped at `max_fee_bps`, a permit for a repay
-in shares or `all` returns `CalldataUnsupportedError` (request it with
-`signature_mode` `none` and cap its funding as [Known limitations](#known-limitations)
-describes), and share permits may be unlimited but cover at least
+permit may cover the referral fee capped at `max_fee_bps`, no repay permit may
+exceed `MaxRepayAssets` when set, a permit for a repay in shares or `all`
+returns `CalldataUnsupportedError` without that cap, and share permits may be unlimited but cover at least
 the shares of an exact-shares withdrawal), or a
 Blue `Authorization` from the intent's account to BlueBundlesV1 for withdraw,
 withdraw_collateral, borrow, refinance and a repay that withdraws a positive

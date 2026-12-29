@@ -98,7 +98,8 @@ export const parseGetBundlesTokenRequirements = (
  *
  * Reads the direct allowance first for nonzero amounts. Only when it is insufficient does
  * the selected signature path try ERC-2612 nonce and metadata reads. A permit is returned only
- * when the token's DOMAIN_SEPARATOR matches the domain to be signed; otherwise use approval.
+ * when the token's DOMAIN_SEPARATOR matches the domain to be signed and its PERMIT_TYPEHASH, if it
+ * exposes one, is ERC-2612's; otherwise use approval.
  * For a token without an EIP-5267 domain, that domain uses whichever of its `version()`, `"1"` and
  * `"2"` matches.
  *
@@ -114,9 +115,9 @@ export const parseGetBundlesTokenRequirements = (
  * @param params.supportSignature - Whether ERC-2612 signatures may be requested.
  * @param params.supportDeployless - Whether ERC-2612 metadata reads may use deployless calls.
  * @param params.useSimplePermit - Defaults to true when signatures are supported. Prefer ERC-2612 when `nonces()` succeeds and the token's
- *   DOMAIN_SEPARATOR matches the signing domain. Missing, mismatched, or unsupported domains,
- *   or recognized nonce/separator reverts or undecodable results, fall back to classic approval. A malformed
- *   `eip712Domain()` result rejects with `MalformedTokenMetadataError`.
+ *   DOMAIN_SEPARATOR matches the signing domain. Missing, malformed, mismatched, or unsupported domains,
+ *   a PERMIT_TYPEHASH other than ERC-2612's, such as DAI's,
+ *   or recognized nonce/separator reverts or undecodable results, fall back to classic approval.
  * @param params.permit2Nonce - Deprecated and ignored.
  * @returns Ordered deep-frozen approval transactions and/or signable token requirements;
  *   empty when the direct allowance already covers the amount, without probing permit support.
@@ -130,16 +131,15 @@ export const parseGetBundlesTokenRequirements = (
  *   BlueBundlesV1 or VaultBundlesV1 deployment, including for a zero-amount request.
  * @throws {InputExceedsMaxError} when `amount` or `deadline` exceeds uint256.
  * @throws {UnknownTokenError} when the token's `decimals()` reverts, has no code, returns
- *   undecodable data, or is out of range.
- * @throws {MalformedTokenMetadataError} when the token's `eip712Domain()` or
- *   `bytes32` `name`/`symbol` retry returns non-empty data that does not decode, or when the
- *   deployless query reports malformed `name()`/`symbol()`/`eip712Domain()` returndata (no fallback).
+ *   undecodable data, or is out of range, unless malformed metadata leads to an approval first.
  * @throws {viem.BaseError} when a required allowance, ERC-2612 metadata, DOMAIN_SEPARATOR,
- *   or `eth_chainId` read fails. Nonce and separator probes fall back to classic approval
- *   only when the token reverts or returns undecodable data; other read failures propagate.
- *   `MissingPermitDomainNameError`, `InvalidPermitDomainChainIdError`,
- *   `InvalidPermitDomainVerifyingContractError`, and `UnsupportedPermitDomainExtensionsError`
- *   are handled internally and fall back to approval.
+ *   PERMIT_TYPEHASH, or `eth_chainId` read fails. Nonce, separator and typehash probes fall back to
+ *   classic approval only when the token reverts or returns undecodable data, or the node answers a
+ *   JSON-RPC -32603. A PERMIT_TYPEHASH that reverts or returns nothing counts as not exposed instead,
+ *   and keeps the permit. Other read failures propagate.
+ *   `MalformedTokenMetadataError`, `MissingPermitDomainNameError`,
+ *   `InvalidPermitDomainChainIdError`, `InvalidPermitDomainVerifyingContractError`, and
+ *   `UnsupportedPermitDomainExtensionsError` are handled internally and fall back to approval.
  * @example
  * ```ts
  * import { addressesRegistry } from "@morpho-org/blue-sdk";

@@ -1,5 +1,55 @@
 # @morpho-org/evm-simulation
 
+## 9.11.0
+
+### Minor Changes
+
+- **Breaking for Midnight adapter orders:** match the interface of the deployed
+  `MidnightAdapterBundlesV1`. Orders built with the previous interface revert on it.
+
+  - `midnightAdapterSell` and `midnightAdapterBuy` targets replace `minSellerAssets`, `maxUnits`,
+    `maxBuyerAssets` and `minUnits` with an average price limit (`minSellerPrice` or `maxBuyerPrice`,
+    WAD-scaled loan assets per unit) and a required accepted shortfall (`maxUnfilledUnits` or
+    `maxUnfilledAssets`; pass `0n` to fill the target or revert). A price limit more than 10% looser
+    than the supplied offers, for the full target or the smallest fill the shortfall accepts, throws `MidnightAdapterPriceLimitTooLooseError`.
+  - `midnightAdapterSell` reserves the maximum settlement fee of 0.005 per unit and refuses an offer priced below `minSellerPrice` with `MidnightAdapterOfferBelowMinPriceError`,
+    so a repayment before execution cannot hide a cheap sale in the average price.
+  - Root builders require the adapter’s `parentVault` and buys also require the effective market `continuousFee`.
+  - In `/entities`, `MorphoVaultV2MidnightAdapter` orders replace `buildTx()` with `buildCheckedTx()`, which runs `getRequirements()` and returns the
+    transaction only once it passes. `getRequirements()` refuses a sell whose `minSellerPrice` is too loose for the credit left to sell, a units target above the credit, and a buy whose `maxContinuousFee` is below the
+    market's fee or more than 10% above it.
+  - `toSimulationLimits` requires both `expected.creditRedeemed` and `expected.assetsReceived` for a
+    sell of all the credit.
+  - The `vault_v2.midnight_adapter_sell` and `vault_v2.midnight_adapter_buy` intents take `min_price`
+    and `max_price` guards instead of amount or slippage guards, and an optional `max_unfilled`. Buys must
+    set `max_continuous_fee`. Buys without offers and sells with an offer priced below the encoded floor are rejected.
+  - The contract is audited, so its symbols leave `@morpho-org/morpho-sdk/unaudited`: import the builders,
+    types and errors from `@morpho-org/morpho-sdk`, `midnightAdapterBundlesV1Abi` from `/abis` and
+    `MorphoVaultV2MidnightAdapter` from `/entities`. The deprecated entry point keeps
+    synchronous `buildTx()` and accepts builder calls without vault and fee snapshots until the next major.
+    Those calls skip the corresponding state checks. Migrate the target on both paths.
+  - `TransactionAction` includes `MidnightAdapterBuyAction` and `MidnightAdapterSellAction`.
+
+  The `morpho-test` bundle fixture runs the deployed build.
+
+- Add `RpcCapabilityError`, reported when an endpoint can't run `eth_simulateV1`: it answers JSON-RPC -32601, or rejects `validation: false` as Monad nodes before v0.17.0 do. It means the transaction was never simulated, not that it reverted. It extends `RpcTransportError` and keeps its `name`, `code` and JSON response, so existing handling still catches it; use `instanceof RpcCapabilityError` to tell the two apart. The original error stays in `cause`.
+
+### Patch Changes
+
+- Register `MidnightAdapterBundlesV1` on Ethereum, Base, Arbitrum,
+  Optimism, Polygon, World Chain, Unichain, Katana, Monad, Stable, Tempo,
+  Robinhood Chain, Arc, and Alpen. The TypeScript registry includes the deployment
+  blocks, and the Go calldata verifier recognizes the shipped addresses.
+
+  Remove any custom registration of a different bundle address or deployment
+  block on these chains before upgrading. Registries reject values that conflict
+  with a shipped deployment.
+
+- Updated dependencies
+  - @morpho-org/blue-sdk@8.9.1
+  - @morpho-org/morpho-sdk@10.17.0
+  - @morpho-org/morpho-ts@4.12.0
+
 ## 9.10.0
 
 ### Minor Changes

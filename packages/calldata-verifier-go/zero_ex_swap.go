@@ -92,6 +92,7 @@ type zeroExSwapContext struct {
 	input, netBuy                        *big.Int
 	integrator                           *LeverageSwapFee
 	quoteFee                             *zeroExApprovedFee
+	maxQuoteFeePPM                       *big.Int
 }
 
 type settlerSlippage struct {
@@ -107,7 +108,7 @@ func checkZeroExSwap(intent BlueLeverageCalldataIntent, chain Deployment, market
 	ctx := zeroExSwapContext{
 		call: call, bundle: common.HexToAddress(chain.ZeroExLeverageBundlesV1),
 		sellToken: market.CollateralToken, buyToken: market.LoanToken,
-		input: swap.input, integrator: intent.SwapFee, quoteFee: quoteFee,
+		input: swap.input, integrator: intent.SwapFee, quoteFee: quoteFee, maxQuoteFeePPM: intent.maxZeroExFeePPM,
 	}
 	exactOutput := intent.Action != "blue.delever"
 	if intent.Action == "blue.lever" {
@@ -424,6 +425,7 @@ func (ctx zeroExSwapContext) buyFeePosition(actions [][]byte, i int) (bool, erro
 type settlerPayouts struct {
 	ctx                          zeroExSwapContext
 	integratorPaid, quoteFeePaid bool
+	quoteFeePPM                  *big.Int
 }
 
 func (ctx zeroExSwapContext) checkPayouts(actions [][]byte) error {
@@ -439,6 +441,10 @@ func (ctx zeroExSwapContext) checkPayouts(actions [][]byte) error {
 	}
 	if ctx.integrator != nil && !payouts.integratorPaid {
 		return ctx.feeError("swap_fee", "approved integrator fee is not paid")
+	}
+	// The rate the calldata pays, not the one the quote estimated.
+	if ctx.maxQuoteFeePPM != nil && payouts.quoteFeePaid && payouts.quoteFeePPM.Cmp(ctx.maxQuoteFeePPM) > 0 {
+		return ctx.feeError(maxZeroExFeeField, "0x fee rate exceeds the caller's cap")
 	}
 	return nil
 }
@@ -490,7 +496,7 @@ func (p *settlerPayouts) checkTransfer(actions [][]byte, i, depth int, kind sett
 		sellPosition := (ctx.integrator == nil && i == 1) || (i == 2 && p.integratorPaid)
 		if sellBasic && sellPosition && ctx.pullsWholeInput(actions[0]) &&
 			ctx.quoteFee.matches(ctx.sellToken, ctx.input, transfer.ppm, big.NewInt(1)) {
-			p.quoteFeePaid = true
+			p.quoteFeePaid, p.quoteFeePPM = true, transfer.ppm
 			return nil
 		}
 		if tokenBasic && transfer.token == ctx.buyToken && ctx.netBuy != nil && ctx.quoteFee != nil {
@@ -503,7 +509,7 @@ func (p *settlerPayouts) checkTransfer(actions [][]byte, i, depth int, kind sett
 				tolerance := new(big.Int).Quo(ctx.quoteFee.amount, big.NewInt(100))
 				tolerance.Add(tolerance, big.NewInt(1))
 				if ctx.quoteFee.matches(ctx.buyToken, gross, transfer.ppm, tolerance) {
-					p.quoteFeePaid = true
+					p.quoteFeePaid, p.quoteFeePPM = true, transfer.ppm
 					return nil
 				}
 			}

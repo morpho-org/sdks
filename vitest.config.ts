@@ -98,7 +98,11 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'blue-sdk',
-          include: ['packages/blue-sdk/src/**/*.test.ts'],
+          include: [
+            'packages/blue-sdk/src/**/*.test.ts',
+            'packages/blue-sdk/test/regressions/**/*.test.ts',
+          ],
+          exclude: ['packages/blue-sdk/test/regressions/**/*.integration.test.ts'],
         },
       },
       {
@@ -113,7 +117,11 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'midnight-sdk',
-          include: ['packages/midnight-sdk/src/**/*.test.ts'],
+          include: [
+            'packages/midnight-sdk/src/**/*.test.ts',
+            'packages/midnight-sdk/test/regressions/**/*.test.ts',
+          ],
+          exclude: ['packages/midnight-sdk/test/regressions/**/*.integration.test.ts'],
         },
       },
       {
@@ -135,10 +143,16 @@ export default defineConfig({
             'packages/morpho-sdk/test/fixtures/**/*.test.ts',
             'packages/morpho-sdk/test/e2e/**/*.test.ts',
             'packages/morpho-sdk/test/parity/**/*.test.ts',
+            'packages/morpho-sdk/test/regressions/**/*.test.ts',
+            'packages/morpho-sdk/test/determinism/**/*.test.ts',
+            'packages/morpho-sdk/test/corpus/**/*.test.ts',
             // Unit tests for consumer examples stay beside the example.
             'packages/morpho-sdk/examples/**/*.test.ts',
           ],
-          exclude: ['packages/morpho-sdk/test/e2e/**/*.integration.test.ts'],
+          exclude: [
+            'packages/morpho-sdk/test/e2e/**/*.integration.test.ts',
+            'packages/morpho-sdk/test/regressions/**/*.integration.test.ts',
+          ],
         },
       },
       {
@@ -186,7 +200,11 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'blue-sdk-viem',
-          include: ['packages/blue-sdk-viem/src/**/*.test.ts'],
+          include: [
+            'packages/blue-sdk-viem/src/**/*.test.ts',
+            'packages/blue-sdk-viem/test/regressions/**/*.test.ts',
+          ],
+          exclude: ['packages/blue-sdk-viem/test/regressions/**/*.integration.test.ts'],
         },
       },
       {
@@ -201,7 +219,11 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'test',
-          include: ['packages/test/src/**/*.test.ts'],
+          include: [
+            'packages/test/src/**/*.test.ts',
+            'packages/test/test/regressions/**/*.test.ts',
+          ],
+          exclude: ['packages/test/test/regressions/**/*.integration.test.ts'],
           // The harness's unit tests use fake clients that cannot take snapshots, so a shell opt-in must not reach them.
           env: { MORPHO_TEST_REUSE_ANVIL: '0' },
         },
@@ -239,7 +261,13 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'wdk-protocol-lending-morpho-evm',
-          include: ['packages/wdk-protocol-lending-morpho-evm/src/**/*.test.ts'],
+          include: [
+            'packages/wdk-protocol-lending-morpho-evm/src/**/*.test.ts',
+            'packages/wdk-protocol-lending-morpho-evm/test/regressions/**/*.test.ts',
+          ],
+          exclude: [
+            'packages/wdk-protocol-lending-morpho-evm/test/regressions/**/*.integration.test.ts',
+          ],
         },
       },
       {

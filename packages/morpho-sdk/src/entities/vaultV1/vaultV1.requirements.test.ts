@@ -113,6 +113,7 @@ const mockAssetPermitMetadata = (handle: ReturnType<typeof createMockClient>) =>
   });
   handle.dispatch.set(`${IN_KIND_ASSET.toLowerCase()}|0x84b0196e`, '0x');
   handle.dispatch.set(`${IN_KIND_ASSET.toLowerCase()}|0x54fd4d50`, '0x'); // version()
+  handle.dispatch.set(`${IN_KIND_ASSET.toLowerCase()}|0x30adf81f`, '0x'); // PERMIT_TYPEHASH()
   const domain = {
     name: 'Token',
     version: '1',

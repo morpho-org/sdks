@@ -2067,6 +2067,7 @@ describe('MorphoBlue position validation', () => {
             chainId: mainnet.id,
             verifyingContract: address,
           };
+          handle.dispatch.set(`${address.toLowerCase()}|0x30adf81f`, '0x'); // PERMIT_TYPEHASH()
           mockRead(handle, {
             address,
             abi: erc2612Abi,

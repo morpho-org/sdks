@@ -10,8 +10,13 @@ import {
   MAX_UINT_128,
   maxBorrow,
   positionStateCase,
+  ORACLE_PRICE_SCALE,
   positiveLltv,
   priceArbitrary,
+  toAssetsDown,
+  toAssetsUp,
+  toSharesDown,
+  toSharesUp,
   uint128,
   VIRTUAL_SHARES,
 } from '../__test__/morphoModel.js';
@@ -761,6 +766,179 @@ describe('Market.getWithdrawableCollateral', () => {
 
       expect(lower).toBeLessThanOrEqual(higher);
       expect(higher).toBeLessThanOrEqual(defaultValue);
+    },
+  );
+});
+
+// morpho-blue src/Morpho.sol withdraw: assets burn shares rounded up and must leave borrow <= supply.
+describe('Market.getWithdrawCapacityLimit', () => {
+  test.prop([marketState, uint128], { numRuns: 1_000 })(
+    'behavior: is the largest withdrawal the position and the liquidity cover',
+    (state, sharesRaw) => {
+      const supplyShares = sharesRaw % (state.totalSupplyShares + 1n);
+      const liquidity = state.totalSupplyAssets - state.totalBorrowAssets;
+      const { value } = new Market(marketInput(state)).getWithdrawCapacityLimit({ supplyShares });
+      const burnt = (assets: bigint) =>
+        toSharesUp(assets, state.totalSupplyAssets, state.totalSupplyShares);
+
+      expect(value).toBeLessThanOrEqual(liquidity);
+      expect(burnt(value)).toBeLessThanOrEqual(supplyShares);
+      expect(value + 1n > liquidity || burnt(value + 1n) > supplyShares).toBe(true);
+    },
+  );
+});
+
+const capacityCase = fc
+  .record({ position: marketCase, supplyRaw: uint128 })
+  .map(({ position, supplyRaw }) => ({
+    ...position,
+    totalSupplyAssets:
+      position.totalBorrowAssets + (supplyRaw % (MAX_UINT_128 - position.totalBorrowAssets + 1n)),
+  }));
+type CapacityCase = typeof capacityCase extends fc.Arbitrary<infer T> ? T : never;
+const capacityMarket = (input: CapacityCase) =>
+  new Market(
+    marketInput({
+      params: marketParams({ lltv: input.lltv }),
+      totalSupplyAssets: input.totalSupplyAssets,
+      totalBorrowAssets: input.totalBorrowAssets,
+      totalBorrowShares: input.totalBorrowShares,
+      price: input.price,
+    }),
+  );
+
+// morpho-blue src/Morpho.sol borrow: assets mint shares rounded up, then _isHealthy and liquidity.
+describe('Market.getBorrowCapacityLimit', () => {
+  test.prop([capacityCase], { numRuns: 1_000 })(
+    'behavior: never exceeds the liquidity or the remaining debt capacity',
+    (input) => {
+      const { value } = capacityMarket(input).getBorrowCapacityLimit(input)!;
+      const debt = toAssetsUp(input.borrowShares, input.totalBorrowAssets, input.totalBorrowShares);
+      const capacity = maxBorrow(input.collateral, input.price, input.lltv);
+
+      expect(value).toBeGreaterThanOrEqual(0n);
+      expect(value).toBeLessThanOrEqual(input.totalSupplyAssets - input.totalBorrowAssets);
+      expect(value).toBeLessThanOrEqual(capacity > debt ? capacity - debt : 0n);
+    },
+  );
+
+  // SDK divergence: unlike getMaxBorrowableAssets, the limit ignores the unit of debt that rounding the
+  // minted shares up can add, so borrowing exactly the limit can fail Blue's health check.
+  test.fails.prop([capacityCase], {
+    numRuns: 1_000,
+    examples: [
+      [
+        {
+          totalSupplyAssets: 1_000n,
+          totalBorrowAssets: 5n,
+          totalBorrowShares: 0n,
+          price: 1n,
+          collateral: 64n * ORACLE_PRICE_SCALE,
+          lltv: 915_000_000_000_000_000n,
+          borrowShares: 0n,
+        },
+      ],
+    ],
+  })('behavior: borrowing exactly the limit keeps the position healthy', (input) => {
+    const { value } = capacityMarket(input).getBorrowCapacityLimit(input)!;
+    const shares = toSharesUp(value, input.totalBorrowAssets, input.totalBorrowShares);
+    if (value === 0n || input.totalBorrowShares + shares > MAX_UINT_128) return;
+
+    expect(
+      isHealthy(
+        input.collateral,
+        input.borrowShares + shares,
+        input.totalBorrowAssets + value,
+        input.totalBorrowShares + shares,
+        input.price,
+        input.lltv,
+      ),
+    ).toBe(true);
+  });
+});
+
+// morpho-blue src/Morpho.sol repay: assets burn shares rounded down, shares cost assets rounded up.
+describe('Market.getRepayCapacityLimit', () => {
+  test.prop([capacityCase, uint128], { numRuns: 1_000 })(
+    'behavior: is the full debt within the rounding of its shares, or the whole balance when it cannot cover it',
+    (input, balance) => {
+      const { value } = capacityMarket(input).getRepayCapacityLimit(input.borrowShares, balance);
+      const { borrowShares, totalBorrowAssets, totalBorrowShares } = input;
+
+      expect(value).toBeGreaterThanOrEqual(
+        min(toAssetsDown(borrowShares, totalBorrowAssets, totalBorrowShares), balance),
+      );
+      expect(value).toBeLessThanOrEqual(
+        min(toAssetsUp(borrowShares, totalBorrowAssets, totalBorrowShares), balance),
+      );
+    },
+  );
+
+  // SDK divergence: the debt rounded up can burn more shares than the position holds when repaid by
+  // assets, which underflows onchain. Repaying the position's shares instead works.
+  test.fails.prop([capacityCase], {
+    numRuns: 1_000,
+    examples: [
+      [
+        {
+          totalSupplyAssets: 1_000n,
+          totalBorrowAssets: 100n,
+          totalBorrowShares: 99_000_000n,
+          price: ORACLE_PRICE_SCALE,
+          collateral: 1_000n,
+          lltv: 860_000_000_000_000_000n,
+          borrowShares: 1_500_000n,
+        },
+      ],
+    ],
+  })('behavior: repaying exactly the limit by assets burns at most the position', (input) => {
+    const { value } = capacityMarket(input).getRepayCapacityLimit(input.borrowShares, MAX_UINT_128);
+
+    expect(
+      toSharesDown(value, input.totalBorrowAssets, input.totalBorrowShares),
+    ).toBeLessThanOrEqual(input.borrowShares);
+  });
+});
+
+// morpho-blue src/Morpho.sol withdrawCollateral and _isHealthy
+describe('Market.getWithdrawCollateralCapacityLimit', () => {
+  test.prop([capacityCase.filter(({ lltv }) => lltv > 0n)], { numRuns: 1_000 })(
+    'behavior: withdrawing the limit never exceeds the collateral and keeps a healthy position healthy',
+    (input) => {
+      const { value } = capacityMarket(input).getWithdrawCollateralCapacityLimit(input)!;
+      const healthy = (collateral: bigint) =>
+        isHealthy(
+          collateral,
+          input.borrowShares,
+          input.totalBorrowAssets,
+          input.totalBorrowShares,
+          input.price,
+          input.lltv,
+        );
+
+      expect(value).toBeLessThanOrEqual(input.collateral);
+      if (healthy(input.collateral)) expect(healthy(input.collateral - value)).toBe(true);
+      else expect(value).toBe(0n);
+    },
+  );
+});
+
+// morpho-blue src/libraries/SharesMathLib.sol
+describe('Market round trips', () => {
+  test.prop([marketState, amount], { numRuns: 1_000 })(
+    'behavior: converting back and forth never creates value',
+    (state, value) => {
+      const market = new Market(marketInput(state));
+
+      expect(
+        market.toSupplyAssets(market.toSupplyShares(value, 'Down'), 'Down'),
+      ).toBeLessThanOrEqual(value);
+      expect(market.toSupplyShares(market.toSupplyAssets(value, 'Down'), 'Up')).toBeLessThanOrEqual(
+        value,
+      );
+      expect(
+        market.toBorrowAssets(market.toBorrowShares(value, 'Up'), 'Up'),
+      ).toBeGreaterThanOrEqual(value);
     },
   );
 });

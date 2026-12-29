@@ -244,8 +244,19 @@ func TestParityVault(t *testing.T) {
 	runParity(t, "vault", parityIntent[VaultCalldataIntent], nil)
 }
 
+func leverageParityIntent(raw []byte) (CalldataIntent, error) {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		return nil, err
+	}
+	if _, ok := fields["limits"]; ok {
+		return parityIntent[BlueLeverageRequestIntent](raw)
+	}
+	return parityIntent[BlueLeverageCalldataIntent](raw)
+}
+
 func TestParityBlueLeverage(t *testing.T) {
-	runParity(t, "leverage", parityIntent[BlueLeverageCalldataIntent], nil)
+	runParity(t, "leverage", leverageParityIntent, nil)
 }
 
 func TestParityVaultMidnight(t *testing.T) {

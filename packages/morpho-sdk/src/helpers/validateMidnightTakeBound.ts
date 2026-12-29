@@ -80,7 +80,9 @@ type TakerFill = { readonly units: bigint; readonly price: bigint };
  * best offer.
  * @internal
  */
-const getTakerFills = (params: MidnightTakeBoundParams): TakerFill[] => {
+export const getTakerFills = (
+  params: Pick<MidnightTakeBoundParams, 'side' | 'takeableOffers' | 'settlementFee'>,
+): TakerFill[] => {
   const priced = params.takeableOffers
     .filter(({ units, offer }) => units > 0n && offer.tick >= 0n && offer.tick <= MAX_TICK)
     .map(({ units, offer }) => ({ units, price: TickLib.tickToPrice(offer.tick) }))

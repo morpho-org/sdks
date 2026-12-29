@@ -32,9 +32,7 @@ export const OPERATION_TYPES = [
   'midnightTakeLend',
   'midnightTakeBorrow',
   'midnightTakeWithdraw',
-  /** The underlying MidnightAdapterBundlesV1 contract is not audited. */
   'midnightAdapterSell',
-  /** The underlying MidnightAdapterBundlesV1 contract is not audited. */
   'midnightAdapterBuy',
   'midnightSupplyCollateralTakeBorrow',
   'midnightRepayWithdrawCollateral',
@@ -201,8 +199,7 @@ export interface MidnightBuySubject {
 
 /**
  * Repaid-credit `Withdraw` that funds a `midnightAdapterBuy`: the adapter that
- * withdraws and the Midnight market it withdraws from. The underlying
- * MidnightAdapterBundlesV1 contract is not audited.
+ * withdraws and the Midnight market it withdraws from.
  */
 export interface MidnightAdapterBuyFundingWithdrawal {
   /** The order's adapter for `midnightMarket` funding, the funding adapter for `midnightAdapter` funding. */
@@ -230,14 +227,12 @@ export type SimulationOperationSubject =
   | MidnightBuySubject
   | MidnightSellSubject
   | {
-      /** The underlying MidnightAdapterBundlesV1 contract is not audited. */
       readonly operation: 'midnightAdapterSell';
       /** MidnightAdapter whose credit the vault sells. */
       readonly adapter: Address;
       readonly marketId: Hex;
     }
   | {
-      /** The underlying MidnightAdapterBundlesV1 contract is not audited. */
       readonly operation: 'midnightAdapterBuy';
       /** MidnightAdapter that buys credit for the vault. */
       readonly adapter: Address;
@@ -806,7 +801,6 @@ type QuotedOperationLimit = SlippageLimits & {
         /**
          * Quote only `creditRedeemed` (maximum adapter credit removed) and
          * `assetsReceived` (minimum loan tokens paid to its parent vault).
-         * The underlying MidnightAdapterBundlesV1 contract is not audited.
          */
         readonly type: 'midnightAdapterSell';
         readonly adapter: Address;
@@ -827,7 +821,7 @@ type QuotedOperationLimit = SlippageLimits & {
         /**
          * Quote only `assetsPaid` (maximum `buyerAssets` the adapter's Midnight
          * takes pay) and `unitsBought` (minimum increase in the adapter's net
-         * position). The underlying MidnightAdapterBundlesV1 contract is not audited.
+         * position).
          */
         readonly type: 'midnightAdapterBuy';
         readonly adapter: Address;

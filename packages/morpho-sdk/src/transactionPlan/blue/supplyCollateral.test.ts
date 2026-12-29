@@ -89,6 +89,7 @@ async function prepareWithPermit() {
     chainId: mainnet.id,
     verifyingContract: usdc,
   };
+  handle.dispatch.set(`${usdc.toLowerCase()}|0x30adf81f`, '0x'); // PERMIT_TYPEHASH()
   mockRead(handle, {
     address: usdc,
     abi: erc2612Abi,

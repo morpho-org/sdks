@@ -7,7 +7,6 @@ import {
   type Transaction,
 } from '@morpho-org/morpho-sdk';
 import { blueAbi } from '@morpho-org/morpho-sdk/abis';
-import { ChainId } from '@morpho-org/morpho-ts';
 import {
   type Address,
   type Chain,
@@ -273,8 +272,9 @@ export const sendE2eSimulated = async (
     );
   const before = await read();
   await params.beforeSend?.();
-  const readBaseFees = async () =>
-    params.chainId === ChainId.BaseMainnet &&
+  // OP Stack forks charge L1 and operator fees that Anvil leaves out of receipts. Both go to these
+  // vaults, which stay empty on other chains.
+  const readRollupFees = async () =>
     params.tokens.some((token) => isAddressEqual(token, ethAddress))
       ? (await client.getBalance({
           address: '0x420000000000000000000000000000000000001A',
@@ -283,7 +283,7 @@ export const sendE2eSimulated = async (
           address: '0x420000000000000000000000000000000000001b',
         }))
       : undefined;
-  const baseFeesBefore = await readBaseFees();
+  const rollupFeesBefore = await readRollupFees();
   let gasFees = 0n;
   let reportedL1Fees = 0n;
   const receipts: TransactionReceipt[] = [];
@@ -312,7 +312,7 @@ export const sendE2eSimulated = async (
       reportedL1Fees += BigInt(receipt.l1Fee);
   }
   gasFees +=
-    baseFeesBefore === undefined ? reportedL1Fees : (await readBaseFees())! - baseFeesBefore;
+    rollupFeesBefore === undefined ? reportedL1Fees : (await readRollupFees())! - rollupFeesBefore;
   const after = await read();
   const mismatches = compareE2eChanges({
     ...params,

@@ -205,5 +205,10 @@ export function verifyActionResponse(input: ActionResponseInput): ActionResponse
     throw new CalldataCallError('response.calls');
   }
   const checked = Object.freeze({ ...frozen, expires_at: expiresAt });
-  return Object.freeze({ decision, calls: verifyCalls(bound, calls), data: checked, deprecation });
+  return Object.freeze({
+    decision,
+    calls: verifyCalls(bound, calls, data.estimated_swap),
+    data: checked,
+    deprecation,
+  });
 }
