@@ -58,6 +58,25 @@ const isRegistered = (chainId: number, label: AddressLabel, target: Address) => 
   }
 };
 
+/**
+ * The contract whose ABI reads `data`, with the call decoded: the one registered at `target`, else
+ * one anyone can deploy, else one registered elsewhere, whose label then doesn't match `target`.
+ */
+export function findContract(
+  data: Hex,
+  { chainId, target }: Pick<CallContext, 'chainId' | 'target'>,
+) {
+  const candidates = contracts.flatMap((contract) => {
+    const decoded = decodeFunction(contract.abi, data);
+    return decoded ? [{ ...contract, decoded }] : [];
+  });
+  return (
+    candidates.find(({ label }) => label && isRegistered(chainId, label, target)) ??
+    candidates.find(({ label }) => label === undefined) ??
+    candidates[0]
+  );
+}
+
 /** Decodes a call with the ABI of its target, or of a contract that has its function. */
 function describeCall(data: Hex, context: CallContext, reader: Reader): DescribedCall {
   const { names, chainId, target } = context;
@@ -72,14 +91,7 @@ function describeCall(data: Hex, context: CallContext, reader: Reader): Describe
     };
   }
 
-  const candidates = contracts.flatMap((contract) => {
-    const decoded = decodeFunction(contract.abi, data);
-    return decoded ? [{ ...contract, decoded }] : [];
-  });
-  const found =
-    candidates.find(({ label }) => label && isRegistered(chainId, label, target)) ??
-    candidates.find(({ label }) => label === undefined) ??
-    candidates[0];
+  const found = findContract(data, context);
   if (!found) {
     return {
       title: `an unknown function of ${to}`,
@@ -284,10 +296,10 @@ function permissionsLeft(calls: readonly Effects[], names: Names) {
           (!token || !grant.token || isAddressEqual(grant.token, token)),
       );
       if (allowance && !isUnlimited(allowance.left)) {
-        allowance.left -= amount !== undefined && amount < allowance.left ? amount : 0n;
-        allowance.exact &&= amount !== undefined;
-        if (amount !== undefined && amount >= allowance.grant.amount) {
-          allowance.left = 0n;
+        if (amount === undefined) {
+          allowance.exact = false;
+        } else {
+          allowance.left = amount < allowance.left ? allowance.left - amount : 0n;
         }
       }
     }

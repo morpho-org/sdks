@@ -1,5 +1,44 @@
 # @morpho-org/test
 
+## 2.20.0
+
+### Minor Changes
+
+- Set `MORPHO_TEST_CI_RPC=1` to select Morpho's CI pool for authenticated fork tests. The default endpoint stays the same.
+  Pass the flag in the environment supplied to `getE2eRuns` with `@morpho-org/test` 2.20 or later.
+
+### Patch Changes
+
+- `simulate` and `simulateTransactionPlan` report more malformed RPC replies as `InvalidSimulationResponseError`. Every reply that changes class already failed the simulation, and none that passed now fails.
+
+  With viem 2.58.1 and later, viem rejects an unbatched HTTP reply whose JSON body has neither `result` nor `error`. The SDK reported that rejection as `RpcTransportError`, like an outage. It is now `InvalidSimulationResponseError`.
+
+  These replies also change class, and are the full list with viem before 2.58.1:
+
+  - Block lookup answered without a `result`: `RpcTransportError` before, `InvalidSimulationResponseError` now. A `"result": null` reply, which a lagging node sends, stays `RpcTransportError`.
+  - Contract-code lookup answered without a `result`: `SimulationValidationError` before, `InvalidSimulationResponseError` now.
+  - Token, market, oracle or 0x Settler registry read answered with a body that is not JSON or is the JSON value `null`: `RpcTransportError` before, `InvalidSimulationResponseError` now. For token and market reads, a plain-text body containing "execution reverted" was `SlippageCheckUnavailableError` or `ApprovalCheckUnavailableError`.
+  - HTTP batch reply that is not an array answering every request: `RpcTransportError` before, `InvalidSimulationResponseError` now.
+  - JSON-RPC error `-32603` with the exact message "Missing response for request." and no HTTP failure status: `RpcTransportError` before, `InvalidSimulationResponseError` now. viem 2.58 makes up this error for a request that a batch reply leaves out, and the SDK cannot tell it from a provider's own. With an HTTP failure status, such as 503, it stays `RpcTransportError`.
+
+  These replies are not covered, and keep the behavior they had:
+
+  - One item without a `result` inside an HTTP batch, on a token, market, oracle or registry read, reads as empty return data on every viem version. So does an unbatched one with viem before 2.58.1. A required read still fails. A 0x Settler registry read, or the oracle read of a Delever or Close, only adds a warning, so the simulation can pass.
+  - A block with a value viem cannot format, such as a `number` that is not a quantity, gives `RpcTransportError`.
+  - A required token or market read answered with an HTTP error can fail as `SlippageCheckUnavailableError` or `ApprovalCheckUnavailableError` instead of `RpcTransportError`, for example when the error's text contains "execution reverted".
+
+  viem gives these rejections no error code, so the SDK recognises them by viem's wording. A later viem release can reword them and bring `RpcTransportError` back; the simulation still fails.
+
+  During a provider outage, an HTML error page served as `application/json` now also gives `InvalidSimulationResponseError` on token, market, oracle and registry reads, because viem drops its HTTP status. An app that lets users continue past `RpcTransportError` blocks them there until the provider recovers or the app uses another RPC. To keep `RpcTransportError`, pass the README's `fetchFn`, which drops `content-type` from non-2xx responses.
+
+  Connection errors from an app's own provider, passed through viem's `custom()` transport, can change class too. When the provider rejects with a `TypeError`, a token, market, oracle or 0x Settler registry read gave `RpcTransportError` before and gives `InvalidSimulationResponseError` now, for example for `terminated` or `The network connection was lost.`. It stays `RpcTransportError` when the message starts with `fetch failed`, `Failed to fetch`, `Load failed`, `NetworkError when attempting` or `Network request failed`. Block, code and simulation requests already gave `InvalidSimulationResponseError` for every such `TypeError`.
+
+  Other network failures, timeouts, HTTP error replies and JSON-RPC errors are reported as before, including network failures of viem's `http()` transport.
+
+  When your app requires simulation, block signing on both `RpcTransportError` and `InvalidSimulationResponseError`: with either one, the transaction was not verified.
+
+  `classifyError` in `@morpho-org/test/chaos` classifies viem 2.58's error for a body without `result` or `error` as `integrity` instead of `infra`.
+
 ## 2.19.0
 
 ### Minor Changes

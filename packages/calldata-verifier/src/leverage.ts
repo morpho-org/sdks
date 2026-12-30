@@ -22,7 +22,7 @@ import {
 } from '@morpho-org/morpho-sdk';
 import { zeroExLeverageBundlesV1Abi } from '@morpho-org/morpho-sdk/abis';
 import { type ChainAddresses, isShippedZeroExLeverageBundle } from '@morpho-org/morpho-ts';
-import { type Address, type Hex, isAddress, maxUint256, zeroAddress } from 'viem';
+import { type Address, type Hex, isAddress, zeroAddress } from 'viem';
 
 import type {
   BlueLeverageCalldataIntent,
@@ -77,6 +77,9 @@ const functions = {
   'blue.delever': 'zeroExLeverageBundlesV1Delever',
   'blue.close': 'zeroExLeverageBundlesV1Close',
 } as const satisfies Record<BlueLeverageCalldataIntent['action'], string>;
+
+// The SDK's LEVERAGE_DELEVER_MAX_LTV_MARGIN: a Delever signs at most 1 wei below the LLTV, WAD-scaled.
+const DELEVER_MAX_LTV_MARGIN = 1n;
 
 // The SDK's swap fee cap (LEVERAGE_MAX_SWAP_FEE_PCT, 10%) and step, in the parts per million the Settler charges in.
 const MAX_SWAP_FEE_PPM = 100_000;
@@ -314,7 +317,7 @@ function checkLever(
     field: 'max_borrow_assets',
     call,
   });
-  checkLtv(maxLtv, { lltv: params.lltv, call });
+  checkLtv(maxLtv, { lltv: params.lltv, limit: intent.max_ltv, call });
   // The bundle refuses reallocations without a borrow (InconsistentBorrowInput) and pays every penalty they ask.
   if (maxBorrowAssets === 0n && reallocations.length !== 0) {
     throw new CalldataCallError('reallocations', call.id);
@@ -403,10 +406,10 @@ function checkDelever(
     field: 'max_ltv',
     call,
   });
-  // The SDK signs the worst fill's LTV, capped at the LTV of doing nothing until the deadline and over 1 − ε, never
-  // the LLTV buffer, so it can exceed the LLTV for a position near or past liquidation (Blue's health check on the
-  // withdrawal bounds it); only the unlimited sentinel disables the bundle's own check.
-  if (maxLtv === maxUint256) {
+  // The SDK signs the worst fill's LTV over 1 − ε, capped at the LTV of doing nothing until the deadline and at 1 wei
+  // below the LLTV, never the LLTV buffer: a position near or past liquidation may still exit. The position is
+  // onchain state, so only the LLTV bound is checked here; it also refuses the unlimited sentinel.
+  if (maxLtv > params.lltv - DELEVER_MAX_LTV_MARGIN) {
     throw new CalldataAmountError('max_ltv', call.id);
   }
   return {
@@ -558,7 +561,7 @@ function leverageArguments(decoded: LeverageCall): LeverageArguments {
         output,
         maxBorrowAssets,
         ,
-        ,
+        maxLtv,
         ,
         penalty,
         deadline,
@@ -574,6 +577,7 @@ function leverageArguments(decoded: LeverageCall): LeverageArguments {
         collateralAssets,
         loanAssets,
         maxBorrowAssets,
+        maxLtv,
       };
     }
     case 'zeroExLeverageBundlesV1Delever': {

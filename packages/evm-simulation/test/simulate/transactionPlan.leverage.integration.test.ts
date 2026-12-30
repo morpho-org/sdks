@@ -110,14 +110,13 @@ const userPosition = (report: Passing, marketId: Hex) =>
     (delta) => delta.marketId === marketId && isAddressEqual(delta.account, USER),
   );
 
-/** Every grant the plan opened is closed again by the end of the bundle. */
-const noGrantLeftOpen = (report: Passing) =>
-  report.outcome.grants.length > 0 &&
-  report.outcome.grants.every(({ after }) => after === false || after === 0n);
+/** The plan's bundle authorization stays granted, as with the entity. */
+const bundleGrantLeftOpen = (report: Passing) =>
+  report.outcome.grants.some(({ type, after }) => type === 'morphoAuthorization' && after);
 
 describe.sequential('simulateTransactionPlan: 0x leverage plans on a Base fork', () => {
   test(
-    'Lever: passes its leverage limit, grows the position and closes the bundle grants',
+    'Lever: passes its leverage limit, grows the position and keeps the bundle authorization',
     async ({ client }) => {
       expect((await client.getCode({ address: BUNDLE }))?.length ?? 0).toBeGreaterThan(2);
       const marketParams = markets[base.id].eth_wstEth;
@@ -147,7 +146,6 @@ describe.sequential('simulateTransactionPlan: 0x leverage plans on a Base fork',
         'erc20Approval',
         'zeroExLeverageAuthorization',
         'blueLever',
-        'zeroExLeverageRevocation',
       ]);
 
       const report = passed(
@@ -164,7 +162,7 @@ describe.sequential('simulateTransactionPlan: 0x leverage plans on a Base fork',
       const position = userPosition(report, marketParams.id);
       expect(position?.collateral).toBeGreaterThan(collateralAssets);
       expect(position?.borrowShares).toBeGreaterThan(0n);
-      expect(noGrantLeftOpen(report)).toBe(true);
+      expect(bundleGrantLeftOpen(report)).toBe(true);
       // The 0x route's liquidity source sells wstETH to the bundle.
       expect(
         report.outcome.tokenDeltas.some(
@@ -225,7 +223,7 @@ describe.sequential('simulateTransactionPlan: 0x leverage plans on a Base fork',
   );
 
   test(
-    'Delever: sells collateral through 0x to repay debt, shrinks the position and closes the bundle grant',
+    'Delever: sells collateral through 0x to repay debt, shrinks the position and keeps the bundle authorization',
     async ({ client }) => {
       expect((await client.getCode({ address: BUNDLE }))?.length ?? 0).toBeGreaterThan(2);
       const marketParams = markets[base.id].usdc_eth;
@@ -278,7 +276,6 @@ describe.sequential('simulateTransactionPlan: 0x leverage plans on a Base fork',
       expect(plan.steps.map(({ action }) => action.type)).toEqual([
         'zeroExLeverageAuthorization',
         'blueDelever',
-        'zeroExLeverageRevocation',
       ]);
 
       const report = passed(
@@ -295,7 +292,7 @@ describe.sequential('simulateTransactionPlan: 0x leverage plans on a Base fork',
       const position = userPosition(report, marketParams.id);
       expect(position?.collateral).toBeLessThan(0n);
       expect(position?.borrowShares).toBeLessThan(0n);
-      expect(noGrantLeftOpen(report)).toBe(true);
+      expect(bundleGrantLeftOpen(report)).toBe(true);
 
       const smallerQuote = toQuote(
         { ...DELEVER_QUOTE, buyAmount: String(BigInt(DELEVER_QUOTE.buyAmount) / 2n) },

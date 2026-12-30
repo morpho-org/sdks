@@ -50,8 +50,11 @@ func leverageOrderFixture(action string, chainID uint64, chain Deployment, bundl
 		CommonIntent: CommonIntent{ChainID: chainID, Account: leverageAddr(5).Hex(), Action: action},
 		Market:       blueMarketID(o.market), Deadline: o.deadline.String(),
 		CollateralAssets: "300", LoanAssets: "1000", MinCollateralToBuy: o.output.String(), MaxBorrowAssets: "99000",
-		MaxCollateralToSell: o.input.String(), MinRepayAssets: o.output.String(), MaxLTV: "1",
+		MaxCollateralToSell: o.input.String(), MinRepayAssets: o.output.String(),
 		MaxCollateralIn: o.input.String(), MinLoanOut: o.output.String(),
+	}
+	if action == "blue.delever" {
+		o.intent.MaxLTV = "1"
 	}
 	return o
 }
@@ -392,4 +395,34 @@ func requireLeverageError(t *testing.T, err error, class, field string, id *stri
 		return
 	}
 	requireAdapterError(t, err, class, field, id)
+}
+
+func TestBlueDeleverMaxLTVBelowLLTV(t *testing.T) {
+	o := newLeverageTestOrder(t, "blue.delever")
+	base := o.order(t, o.swap(t, o.slippage()))
+	lltv := o.market.Lltv
+	for _, tt := range []struct {
+		name   string
+		maxLTV *big.Int
+		ok     bool
+	}{
+		{"one wei below the LLTV", new(big.Int).Sub(lltv, big.NewInt(1)), true},
+		{"at the LLTV", lltv, false},
+		{"one wei above the LLTV", new(big.Int).Add(lltv, big.NewInt(1)), false},
+		{"unlimited", maxUint256, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			// The intent requests the same value, so only the LLTV bound can refuse it.
+			o.intent.MaxLTV = tt.maxLTV.String()
+			call := o.patchOrder(t, base, map[int]any{4: tt.maxLTV})
+			_, err := VerifyCalldata(o.intent, []CalldataCall{call}, o.options)
+			if tt.ok {
+				if err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			requireLeverageError(t, err, "amount", "max_ltv", &call.ID)
+		})
+	}
 }

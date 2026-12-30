@@ -1,13 +1,16 @@
 import {
   type Address,
   BaseError,
+  createClient,
   encodeErrorResult,
   getAddress,
+  http,
   InsufficientFundsError,
   numberToHex,
   parseAbi,
   UnknownRpcError,
 } from 'viem';
+import { mainnet } from 'viem/chains';
 import { vi } from 'vitest';
 
 import type { ExecutionPlan } from '../plan/plan-execution.js';
@@ -1089,6 +1092,60 @@ describe.sequential('chaos: S3 malformed JSON-RPC body', () => {
       expect(error).not.toBeInstanceOf(RpcTransportError);
     },
   );
+
+  test.each([{}, { jsonrpc: '2.0', id: 1 }, [{ jsonrpc: '2.0', id: 1, result: [] }]])(
+    'error: InvalidSimulationResponseError for a JSON body with neither result nor error (%j)',
+    async (body) => {
+      fetchMock.mockResolvedValueOnce(Response.json(body));
+      const error = await executePlan(params)
+        .then(throwRevert)
+        .catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(InvalidSimulationResponseError);
+      expect(error).not.toBeInstanceOf(RpcTransportError);
+    },
+  );
+
+  test.each([
+    { name: 'a malformed reply', reply: async () => Response.json({}), malformed: true },
+    {
+      name: 'a batch reply that leaves the request out',
+      reply: async () => Response.json([]),
+      malformed: true,
+    },
+    {
+      name: "a provider error with viem's missing-reply wording and an HTTP status",
+      reply: async () =>
+        Response.json(
+          {
+            jsonrpc: '2.0',
+            id: 1,
+            error: { code: -32603, message: 'Missing response for request.' },
+          },
+          { status: 503 },
+        ),
+      malformed: false,
+    },
+    {
+      name: 'a network failure',
+      reply: () => Promise.reject(new TypeError('fetch failed')),
+      malformed: false,
+    },
+    {
+      name: 'an HTTP error status',
+      reply: async () => new Response('unavailable', { status: 503 }),
+      malformed: false,
+    },
+  ])('error: a batching transport classifies $name the same way', async ({ reply, malformed }) => {
+    fetchMock.mockImplementationOnce(reply);
+    const client = createClient({
+      chain: mainnet,
+      transport: http(RPC_URL, { batch: true, retryCount: 0 }),
+    });
+    const error = await executePlan({ ...params, client })
+      .then(throwRevert)
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(malformed ? InvalidSimulationResponseError : RpcTransportError);
+  });
 
   test('error: InvalidSimulationResponseError for an UnknownRpcError with any TypeError cause', async () => {
     const error = await callRpc('eth_simulateV1', () =>

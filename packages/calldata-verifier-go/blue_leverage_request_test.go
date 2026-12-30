@@ -12,14 +12,14 @@ func leverageRequest(o leverageTestOrder, action string, maxZeroExFeeBPS *int) B
 		CommonIntent: o.intent.CommonIntent, Market: o.intent.Market,
 		Limits: &LeverageLimits{
 			MaxDeadline: o.deadline.String(), MaxZeroExFeeBPS: maxZeroExFeeBPS,
-			MaxBorrowAssets: "99000", MinRepayAssets: o.output.String(), MaxLTV: "1",
+			MaxBorrowAssets: "99000", MinRepayAssets: o.output.String(),
 		},
 	}
 	if action == "blue.lever" {
 		request.CollateralToBuy = &Amount{"assets", o.output.String()}
 		request.CollateralAssets, request.LoanAssets = &Amount{"assets", "300"}, &Amount{"assets", "1000"}
 	} else {
-		request.CollateralToSell = &Amount{"assets", o.input.String()}
+		request.CollateralToSell, request.Limits.MaxLTV = &Amount{"assets", o.input.String()}, "1"
 	}
 	return request
 }

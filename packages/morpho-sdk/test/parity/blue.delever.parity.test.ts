@@ -7,7 +7,6 @@ import { expect, test, vi } from 'vitest';
 import { VaultV2BlueReallocationData } from '../../src/entities/vaultV2BlueReallocationData.js';
 import {
   ChainIdMismatchError,
-  encodeLeverageAuthorization,
   MissingContractCodeError,
   morphoViemExtension,
 } from '../../src/index.js';
@@ -71,7 +70,7 @@ test.each([
   { quote: makeDeleverExactOutputQuote(), authorized: false },
   { quote: makeDeleverExactOutputQuote(), authorized: true },
 ])(
-  'matches entity calldata and revokes only a new grant for $quote.mode (authorized: $authorized)',
+  'matches entity calldata and leaves a new grant in place for $quote.mode (authorized: $authorized)',
   async ({ quote, authorized }) => {
     const handle = createMockClient(base);
     const { user: account, bundle } = zeroExFixture;
@@ -102,9 +101,6 @@ test.each([
     expect(buildTransactions(plan)).toEqual([
       ...(await entity.getRequirements()),
       entity.buildTx(),
-      ...(authorized
-        ? []
-        : [encodeLeverageAuthorization({ chainId: base.id, isAuthorized: false })]),
     ]);
     const authorizationReads = expectReadCall(handle, {
       address: blue,

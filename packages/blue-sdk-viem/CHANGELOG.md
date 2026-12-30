@@ -1,5 +1,11 @@
 # @morpho-org/blue-sdk-viem
 
+## 7.11.0
+
+### Minor Changes
+
+- `isTransportError` recognizes an HTTP 408, 429 or 5xx response whose body is a JSON-RPC error. The SDK could take such a provider failure for a contract revert: `fetchMarket` returned a market without its `price`, `fetchToken` returned a token without its `name` or threw `UnknownTokenError`, and `getRequirements()` asked for an approval instead of a permit. These reads now reject with viem's error, as for any other provider failure, and a deployless query that fails this way is no longer retried as separate reads. This needs viem 2.57.12 or later, which reports the status of such a response.
+
 ## 7.10.1
 
 ### Patch Changes

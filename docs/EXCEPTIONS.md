@@ -7,6 +7,19 @@ in the PR that makes it obsolete. A waiver added or widened in a PR does not
 justify that PR's own change: it must already allow the exact behavior on the
 base branch and have been accepted through its own earlier PR.
 
+Entries that let a breaking type change ship without a major changeset also carry
+one `json api-exception` block per package. The API report check
+(`scripts/ci/api-report/check.ts`) reads those blocks, not the prose, from the
+base branch. `package` is the unscoped name. `exports` (names, or `"*"`),
+`entryPoints` and `tag` select what the block covers. `belowVersion` ends it
+once that version of the package is released. For a `tag` block, a test in
+`scripts/ci/api-report/exceptions.test.ts` fails when a tagged export is declared
+outside the locations its entry names. A block covers whole exports, so
+it must never reach further than the entry's scope: when the scope is narrower
+than an export, leave that part out and the check fails on it. An entry that
+allows a single change needs no block once that change is in the reports the
+check compares with, because a block would also waive later changes.
+
 Rules that define their own permanent carve-outs keep them inline, including
 root §2.6 mocked-transport unit tests, §7 critical-security minimumReleaseAge
 bypasses and tagged first-party actions in ci-release-security. Workflow-security
@@ -68,6 +81,10 @@ baselines remain in `.github/workflows/AGENTS.md`.
 - **Approved in:** PR #686, which accepted ADR-2026-11-04-transaction-plan-format.
 - **Remove when:** All scoped symbols have graduated from beta. Removing `@experimental` graduates a symbol for good; tagging an already-released stable symbol needs maintainer approval.
 
+```json api-exception
+{ "package": "morpho-sdk", "tag": "@experimental" }
+```
+
 ## Experimental TransactionPlan simulation in evm-simulation
 
 - **Waives:** The major-bump and deprecation-step requirements of root [§7 releases and versioning](../AGENTS.md#7-releases--versioning), for the beta scope defined by [ADR-2026-12-15-transaction-plan-simulation-derived-limits](./adrs/ADR-2026-12-15-transaction-plan-simulation-derived-limits.md).
@@ -75,6 +92,10 @@ baselines remain in `.github/workflows/AGENTS.md`.
 - **Why:** These entry points take a TransactionPlan, whose format is itself beta, and must follow its breaking changes. A break ships in a minor with a changeset describing it.
 - **Approved in:** The documentation-only PR that added this entry and accepted ADR-2026-12-15-transaction-plan-simulation-derived-limits, with maintainer approval from Jinsuk (GitHub @jinmel).
 - **Remove when:** All scoped symbols have graduated from beta, which they do no later than the TransactionPlan exports they take.
+
+```json api-exception
+{ "package": "evm-simulation", "tag": "@experimental" }
+```
 
 ## Midnight `cancelOffers` retyping in morpho-sdk v10
 
@@ -147,7 +168,7 @@ baselines remain in `.github/workflows/AGENTS.md`.
 - **Waives:** The [evm-simulation rule](../packages/evm-simulation/AGENTS.md) that safety checks stay fatal, the root [Fail closed review rule](../AGENTS.md#review-integrity-rules) and the strictest-behavior rule for unrecognized input in the `silent-failure-hunter` review persona and the review skills that mirror it, for the 0x Settler checks of the `evm-simulation` leverage verifier only.
 - **Scope:** Only these checks, which the `evm-simulation` leverage verifier runs on the 0x swap of a ZeroExLeverageBundlesV1 call, for a shipped or an integrator-registered bundle alike: AllowanceHolder data that does not decode as `exec`, an `operator` that is neither the 0x registry's current Settler nor its previous one during 0x's dwell, an `operator` that differs from `target`, a Settler payload that does not decode, a paused registry, and a registry call that reverts or returns data that does not decode. Each adds a `ZERO_EX_SETTLER_UNVERIFIED` warning to `report.warnings` with its `reason` (`malformedSwapData`, `notOfficial`, `operatorTargetMismatch`, `settlerUndecodable`, `paused` or `registryUnreadable`), the transaction index, and the `operator` and `target`, which are `null` when `exec` does not decode; the simulation still runs `eth_simulateV1` and its other checks. It holds only while every condition below holds:
   - The verifier applies its leverage checks only when the simulated transaction's `to` is the chain's registered ZeroExLeverageBundlesV1 address.
-  - RPC transport errors stay errors: a registry read that fails at the transport level or runs past the simulation deadline is a fatal `RpcTransportError`, never a `registryUnreadable` warning.
+  - RPC transport errors stay errors: a registry read that fails at the transport level or runs past the simulation deadline is a fatal `RpcTransportError` or `InvalidSimulationResponseError`, never a `registryUnreadable` warning.
   - `validateZeroExQuote` and the builders decode 0x calldata strictly for every bundle: a layer that does not decode refuses, and every decoded inconsistency refuses.
   - The bundle's signed input cap and output floor bound the swap onchain, and the builders still refuse a Lever more than 15% unfavorable to the market oracle.
   - Every other simulation safety check stays fatal, except the sender-outflow and owner-position findings that the [sender-outflow entry](#evm-simulation-non-blocking-sender-outflow-findings) and the [owner-position-change entry](#evm-simulation-non-blocking-owner-position-change-findings) make warnings. The Delever and Close oracle deviation warning (`LEVERAGE_EXIT_ORACLE_DEVIATION`, ADR-2026-12-10-exit-oracle-deviation-warning-in-simulation) is an advisory check added on top, never a fatal check made non-blocking.
@@ -178,6 +199,10 @@ baselines remain in `.github/workflows/AGENTS.md`.
 - **Why:** [ADR-2026-11-30-public-mirror-manifest](./adrs/ADR-2026-11-30-public-mirror-manifest.md) moves viem-dlc into this repository with its history and its own conventions. The exemption lets it move in without first being rewritten to the SDK rules; the goal is one set of rules.
 - **Approved in:** ADR-2026-11-30-public-mirror-manifest, accepted in its own PR before the import.
 - **Remove when:** viem-dlc meets root §1–§9. The exemption shrinks as the package adopts them: when it meets a rule or passes a check, narrow this entry and drop that check's exclusion of `packages/viem-dlc` in the same PR. Once the entry is gone, `packages/viem-dlc/AGENTS.md` refines the root like every other package's.
+
+```json api-exception
+{ "package": "viem-dlc", "exports": "*" }
+```
 
 ## viem-dlc public workflow release-age check
 

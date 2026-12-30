@@ -16,7 +16,7 @@ import { InvalidTransactionPlanError } from '../error.js';
 import { getVaultPermit, validateTokenPermitRequest } from '../permit.js';
 import { getPlanObject, validatePlanField, validatePlanFields } from '../validation.js';
 import {
-  type BlueMarketSnapshot,
+  type BlueSupplyMarketSnapshot,
   getBluePermissions,
   prepareBlueRequirements,
   resolveBlueIntent,
@@ -92,7 +92,7 @@ import { BUNDLES_COMMON_FIELDS, validateStoredBlueMarketParams } from './stored.
  */
 export interface BlueSupplyPlanParams extends IntentParams, ReferenceTimestampParams {
   readonly marketId: MarketId;
-  readonly marketData: BlueMarketSnapshot;
+  readonly marketData: BlueSupplyMarketSnapshot;
   /** Positive gross loan-token amount, before referral fees. */
   readonly assets: bigint;
   /** Defaults to ERC-20; native funding requires wNative and stores `nativeAssets = assets`. */

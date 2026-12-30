@@ -433,19 +433,15 @@ describe.sequential('chaos: S6 token metadata', () => {
     // stringified into HttpRequestError.details, so viem wraps it in
     // ExecutionRevertedError — but it is still a transport failure, never an
     // absent metadata read.
-    const stubRevertText503 = (selector: string) =>
+    const stub503 = (selector: string, error: unknown = 'execution reverted') =>
       stubJsonRpc((body) => {
         if (body.method === 'eth_chainId') return rpcResult(body.id, '0x1');
         const [tx] = (body.params ?? []) as [{ to?: Address; data?: string }];
         if (tx?.data?.slice(0, 10).toLowerCase() === selector)
-          return new Response(
-            JSON.stringify({
-              jsonrpc: '2.0',
-              id: body.id,
-              error: 'execution reverted',
-            }),
-            { status: 503, headers: { 'content-type': 'application/json' } },
-          );
+          return new Response(JSON.stringify({ jsonrpc: '2.0', id: body.id, error }), {
+            status: 503,
+            headers: { 'content-type': 'application/json' },
+          });
         switch (tx?.data?.slice(0, 10).toLowerCase()) {
           case DECIMALS_SELECTOR:
             return rpcResult(body.id, encodeReadResult(erc20Abi, 'decimals', 18));
@@ -472,16 +468,39 @@ describe.sequential('chaos: S6 token metadata', () => {
     };
 
     test('error: HTTP 503 body saying execution reverted on name propagates as infra', async () => {
-      stubRevertText503(NAME_SELECTOR);
+      stub503(NAME_SELECTOR);
 
       await expect503Rejection(fetchToken(TOKEN, httpClient(), { deployless: false }));
     });
 
     test('error: HTTP 503 body saying execution reverted on decimals propagates as infra', async () => {
-      stubRevertText503(DECIMALS_SELECTOR);
+      stub503(DECIMALS_SELECTOR);
 
       await expect503Rejection(fetchToken(TOKEN, httpClient(), { deployless: false }));
     });
+
+    // viem keeps the code of a valid JSON-RPC error whatever the HTTP status, and wraps these two
+    // as contract reverts, which would pass for a method the token lacks.
+    test.each(
+      [
+        { read: 'decimals', selector: DECIMALS_SELECTOR },
+        { read: 'name', selector: NAME_SELECTOR },
+        { read: 'eip712Domain', selector: EIP712_DOMAIN_SELECTOR },
+      ].flatMap((read) => [
+        { ...read, code: -32603, message: 'Internal error' },
+        { ...read, code: 3, message: 'execution reverted' },
+      ]),
+    )(
+      'error: HTTP 503 with JSON-RPC error $code on $read propagates',
+      async ({ selector, code, message }) => {
+        stub503(selector, { code, message });
+
+        const error = await fetchToken(TOKEN, httpClient(), { deployless: false }).catch(
+          (failure: unknown) => failure,
+        );
+        expect(isTransportError(error)).toBe(true);
+      },
+    );
 
     test.each([
       ['name', '0x06fdde03'],

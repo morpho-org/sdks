@@ -72,6 +72,14 @@ func decodeIntent(data []byte, dst any, common *CommonIntent) (map[string]json.R
 	if err := json.Unmarshal(filtered, dst); err != nil {
 		return nil, err
 	}
+	common.unsupportedLimit = ""
+	for _, name := range limitFields {
+		_, set := raw[name]
+		if _, carried := exact[name]; set && !carried {
+			common.unsupportedLimit = name
+			break
+		}
+	}
 	vault, hasVault := raw["vault"]
 	var address string
 	common.invalidVault = hasVault && (json.Unmarshal(vault, &address) != nil || !nonzeroAddress(address))

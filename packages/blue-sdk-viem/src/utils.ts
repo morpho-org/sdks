@@ -161,6 +161,10 @@ export const catchRevertOnly =
  * Checks whether a viem `BaseError` cause chain contains an RPC transport failure.
  * Causes behind a non-viem `Error` wrapper are not inspected.
  *
+ * An HTTP 408, 429 or 5xx response is a transport failure whatever its body says, even a JSON-RPC
+ * error that viem wraps as a contract revert. Before 2.57.12, viem doesn't expose the status of such
+ * a response, so that error still counts as a revert.
+ *
  * @param error - Error thrown by an RPC request.
  * @returns Whether the error represents a timeout, rate limit, socket failure, or retryable HTTP response.
  * @example
@@ -182,11 +186,10 @@ export const isTransportError = (error: unknown): boolean => {
         cause instanceof LimitExceededRpcError ||
         cause instanceof SocketClosedError ||
         cause instanceof WebSocketRequestError ||
-        (cause instanceof HttpRequestError &&
-          (cause.status === undefined ||
-            cause.status === 408 ||
-            cause.status === 429 ||
-            cause.status >= 500)),
+        (cause instanceof HttpRequestError && cause.status === undefined) ||
+        ((cause instanceof HttpRequestError || cause instanceof RpcRequestError) &&
+          cause.status !== undefined &&
+          (cause.status === 408 || cause.status === 429 || cause.status >= 500)),
     ) !== null
   );
 };

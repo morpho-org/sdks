@@ -109,5 +109,6 @@ tests on the same fixtures; the capture and the Go tests run without network
 access. See [CONTRIBUTING.md](../CONTRIBUTING.md#the-parity-check). The public
 release workflow won't tag a Go version from a commit where the replay fails.
 The replay covers every captured case, the proof family and every shared
-vector. For malformed inputs that Go rejects during JSON decoding, it checks
-the separately recorded TypeScript error.
+vector: it reads every `ts-parity-*.json` file here and fails when the cases per
+test differ from [ts-parity.md](ts-parity.md). For malformed inputs that Go
+rejects during JSON decoding, it checks the separately recorded TypeScript error.

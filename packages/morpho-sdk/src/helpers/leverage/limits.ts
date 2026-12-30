@@ -27,6 +27,7 @@ import {
 import {
   LEVERAGE_CLOSE_INTEREST_BUFFER_FACTOR,
   LEVERAGE_DEADLINE_WINDOW,
+  LEVERAGE_DELEVER_MAX_LTV_MARGIN,
   LEVERAGE_MAX_EXECUTION_LOSS,
   LEVERAGE_MAX_ORACLE_DEVIATION,
 } from '../constant.js';
@@ -672,13 +673,16 @@ export const computeLeverLimits = (params: LeverLimitsParams): LeverLimits => {
  *   and costliest moment the contract can run; Blue checks health on that state before any surplus is repaid.
  *   Refuses when the worst fill fails Blue's health check or exceeds the cap, so a Delever never ends above the LTV
  *   of doing nothing at any oracle price: both scale with the price alike.
- * - `maxLtv` is `getExecutionMaxLtv` of the worst fill's LTV under that cap: the Delever passes the bundle's
+ * - `maxLtv` is `getExecutionMaxLtv` of the worst fill's LTV under that cap, and at most
+ *   `LLTV − LEVERAGE_DELEVER_MAX_LTV_MARGIN` (1 wei below the LLTV): the Delever passes the bundle's
  *   `maxLtv` check as long as the oracle drops by at most `DEFAULT_EXECUTION_LTV_BUFFER` (1%) while the worst fill
  *   stays under about 99.25% of the cap; above that the headroom shrinks to `DEFAULT_EXECUTION_CAP_BUFFER` (0.25%) at
- *   the cap. A worst fill just below the LLTV can still fail Blue's health check after a smaller drop. The bundle
+ *   the cap, and to nothing as the worst fill nears the LLTV, where Blue's health check would refuse the drop anyway.
+ *   The LLTV bound never refuses a Delever here: a worst fill whose LTV rounds up to exactly the LLTV still builds,
+ *   signs `LLTV − 1`, and reverts in the bundle when its final LTV, rounded up, is exactly the LLTV. The bundle
  *   enforces only that bound onchain: if the debt at inclusion exceeds the projection (for example, the owner borrows
- *   more first), a Delever can end up to `DEFAULT_EXECUTION_CAP_BUFFER` above the LTV of doing nothing. Blue's health
- *   check still applies.
+ *   more first), a Delever can end up to `DEFAULT_EXECUTION_CAP_BUFFER` above the LTV of doing nothing, and still
+ *   below the LLTV.
  *
  * @param params - Delever inputs.
  * @param params.quote - Quote amounts: exact input selling `sellAmount` of collateral, or exact output buying
@@ -813,10 +817,14 @@ export const computeDeleverLimits = (params: DeleverLimitsParams): DeleverLimits
   return {
     maxCollateralToSell,
     minRepayAssets,
-    maxLtv: getExecutionMaxLtv({
-      ltv: ltvOf(borrowed, valueDown(collateral, price)),
-      cap: doNothingLtv,
-    }),
+    // The LTV of doing nothing can exceed the LLTV, and the execution headroom can too: the signed value never does.
+    maxLtv: MathLib.min(
+      getExecutionMaxLtv({
+        ltv: ltvOf(borrowed, valueDown(collateral, price)),
+        cap: doNothingLtv,
+      }),
+      market.params.lltv - LEVERAGE_DELEVER_MAX_LTV_MARGIN,
+    ),
     deadline,
     oracleDeviation: computeLeverageOracleDeviation({
       operation: 'delever',

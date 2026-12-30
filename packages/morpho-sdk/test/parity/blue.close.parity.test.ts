@@ -61,26 +61,14 @@ test('rejects a wrong-chain RPC with deployed targets before reading permissions
 });
 
 test.each([false, true])(
-  'matches entity calldata and revokes only a new grant (authorized: %s)',
+  'matches entity calldata and leaves a new grant in place (authorized: %s)',
   async (authorized) => {
     const { client, entity, params } = setup(authorized);
     const close = entity.close({ ...params, userAddress: params.account });
     const plan = await prepareBlueClose(client, params);
-    const transactions = buildTransactions(plan);
-    expect(authorized ? transactions : transactions.slice(0, -1)).toEqual([
-      ...(await close.getRequirements()),
-      close.buildTx(),
-    ]);
-    if (!authorized) {
-      expect(transactions.at(-1)?.action).toMatchObject({
-        type: 'blueAuthorization',
-        args: { authorized: close.buildTx().to, isAuthorized: false },
-      });
-    }
+    expect(buildTransactions(plan)).toEqual([...(await close.getRequirements()), close.buildTx()]);
     expect(plan.steps.map((step) => step.action.type)).toEqual(
-      authorized
-        ? ['blueClose']
-        : ['zeroExLeverageAuthorization', 'blueClose', 'zeroExLeverageRevocation'],
+      authorized ? ['blueClose'] : ['zeroExLeverageAuthorization', 'blueClose'],
     );
   },
 );

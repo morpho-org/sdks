@@ -1,5 +1,5 @@
 import { Token } from '@morpho-org/blue-sdk';
-import { erc2612Abi, getPermitTypedData } from '@morpho-org/blue-sdk-viem';
+import { erc2612Abi, getPermitTypedData, isTransportError } from '@morpho-org/blue-sdk-viem';
 import { expectFailClosed } from '@morpho-org/test/chaos';
 import { createMockClient, mockRead } from '@morpho-org/test/mock';
 import {
@@ -14,6 +14,7 @@ import {
   type Hex,
   HttpRequestError,
   hashDomain,
+  http,
   InternalRpcError,
   isAddressEqual,
   keccak256,
@@ -280,4 +281,28 @@ describe('readErc2612Permit', () => {
       [separatorSelector, typehashSelector, versionSelector],
     ]);
   });
+
+  // viem keeps the JSON-RPC error of a failed HTTP response and wraps -32603 as a contract revert.
+  test.each(['nonces(address)', 'DOMAIN_SEPARATOR()', 'PERMIT_TYPEHASH()', 'version()'])(
+    'error: HTTP 503 with a JSON-RPC error on %s propagates',
+    async (signature) => {
+      const token = permitToken('1');
+      const handle = mockPermitToken(token);
+      const client = createClient({
+        chain: mainnet,
+        transport: http('http://rpc.test', {
+          retryCount: 0,
+          fetchFn: async (_url, init) => {
+            const { id, method, params } = JSON.parse(String(init?.body));
+            const failed = params[0].data.startsWith(toFunctionSelector(signature));
+            const answer = failed
+              ? { error: { code: -32603, message: 'Internal error' } }
+              : { result: await handle.client.request({ method, params }) };
+            return Response.json({ jsonrpc: '2.0', id, ...answer }, { status: failed ? 503 : 200 });
+          },
+        }),
+      });
+      await expect(readPermit(client, token)).rejects.toSatisfy(isTransportError);
+    },
+  );
 });

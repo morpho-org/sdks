@@ -13,7 +13,7 @@ import {
   OPTIMISM_FORK_BLOCK,
   TEMPO_FORK_BLOCK,
 } from '@morpho-org/test';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import {
   E2E_FORK_BLOCKS,
@@ -320,6 +320,21 @@ describe('getE2eMatrix', () => {
 });
 
 describe('getE2eRuns', () => {
+  test.sequential('behavior: selects the host from the injected environment only', () => {
+    vi.stubEnv('MORPHO_TEST_CI_RPC', '0');
+    try {
+      const [run] = getE2eRuns({
+        scenario: midnightScenario,
+        env: { ERPC_SECRET: 'key', E2E_CHAINS: '8453', MORPHO_TEST_CI_RPC: '1' },
+      });
+      expect(run?.status === 'run' && run.forkUrl).toBe(
+        'https://ci-rpc.morpho.dev/cache/evm/8453?secret=key',
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   test('behavior: forks every eligible chain through eRPC when ERPC_SECRET is set', () => {
     const runs = getE2eRuns({
       scenario: midnightScenario,
@@ -332,7 +347,7 @@ describe('getE2eRuns', () => {
       eligibleChainIds(midnightScenario).map((chainId) => [
         chainId,
         'run',
-        getErpcForkUrl(chainId, 'ci-key'),
+        getErpcForkUrl(chainId, 'ci-key', {}),
       ]),
     );
   });
@@ -422,12 +437,12 @@ describe('getE2eRuns', () => {
     expect(getE2eRuns({ scenario: midnightScenario, env })).toStrictEqual([
       expect.objectContaining({
         status: 'run',
-        forkUrl: getErpcForkUrl(ChainId.EthMainnet, 'key'),
+        forkUrl: getErpcForkUrl(ChainId.EthMainnet, 'key', {}),
         target: expect.objectContaining({ chainId: ChainId.EthMainnet }),
       }),
       expect.objectContaining({
         status: 'run',
-        forkUrl: getErpcForkUrl(ChainId.BaseMainnet, 'key'),
+        forkUrl: getErpcForkUrl(ChainId.BaseMainnet, 'key', {}),
         target: expect.objectContaining({ chainId: ChainId.BaseMainnet }),
       }),
     ]);
@@ -497,7 +512,7 @@ describe('getE2eRuns', () => {
     ).toStrictEqual([
       expect.objectContaining({
         status: 'run',
-        forkUrl: getErpcForkUrl(999_999, 'key'),
+        forkUrl: getErpcForkUrl(999_999, 'key', {}),
         target: expect.objectContaining({
           chainId: 999_999,
           forkBlockNumber: 100n,

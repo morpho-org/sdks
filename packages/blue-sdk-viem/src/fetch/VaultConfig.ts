@@ -33,7 +33,7 @@ import { fetchToken } from './Token.js';
  *   `bytes32` `name`/`symbol` retry returns non-empty data that does not decode, or when the
  *   deployless query reports malformed `name()`/`symbol()`/`eip712Domain()` returndata (no fallback).
  * @throws {viem.BaseError} when an RPC transport failure occurs; its cause chain contains a
- * viem.HttpRequestError, viem.TimeoutError, viem.LimitExceededRpcError, viem.SocketClosedError, or viem.WebSocketRequestError (detect with
+ * viem.HttpRequestError, viem.RpcRequestError, viem.TimeoutError, viem.LimitExceededRpcError, viem.SocketClosedError, or viem.WebSocketRequestError (detect with
  * isTransportError).
  * @example
  * ```ts

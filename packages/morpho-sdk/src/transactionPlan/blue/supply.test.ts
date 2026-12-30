@@ -37,6 +37,11 @@ test.each([0n, maxUint256])('funding allowance %s', async (allowance) => {
     result: allowance,
   });
   const plan = await prepareBlueSupply(handle.client, params);
+  const minimal = await prepareBlueSupply(handle.client, {
+    ...params,
+    marketData: { chainId: 1, market: { id: params.marketId, params: CbbtcUsdcBlue } },
+  });
+  expect(minimal).toEqual(plan);
   expect(plan.signatureRequests).toEqual([]);
   expect(plan.steps.map((step) => step.action.type)).toEqual(
     allowance === 0n ? ['erc20Approval', 'blueSupply'] : ['blueSupply'],

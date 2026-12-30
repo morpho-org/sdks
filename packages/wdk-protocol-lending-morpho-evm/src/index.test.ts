@@ -6,6 +6,7 @@ import {
 import {
   ChainIdMismatchError as SdkChainIdMismatchError,
   InputExceedsMaxError as SdkInputExceedsMaxError,
+  InsufficientBlueLiquidityError as SdkInsufficientBlueLiquidityError,
   InsufficientDeadSharesError as SdkInsufficientDeadSharesError,
   InvalidBigIntInputError as SdkInvalidBigIntInputError,
   MissingContractCodeError as SdkMissingContractCodeError,
@@ -31,6 +32,7 @@ import {
   BlueBundlesV1DeadlineExceedsWindowError,
   ChainIdMismatchError,
   InputExceedsMaxError,
+  InsufficientBlueLiquidityError,
   InsufficientDeadSharesError,
   InvalidBigIntInputError,
   InvalidTransactionHashError,
@@ -55,6 +57,10 @@ test('re-exports ChainIdMismatchError by identity', () => {
 
 test('re-exports InvalidBigIntInputError by identity', () => {
   expect(InvalidBigIntInputError).toBe(SdkInvalidBigIntInputError);
+});
+
+test('re-exports InsufficientBlueLiquidityError by identity', () => {
+  expect(InsufficientBlueLiquidityError).toBe(SdkInsufficientBlueLiquidityError);
 });
 
 test('re-exports the dead-deposit errors by identity', () => {

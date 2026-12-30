@@ -1,6 +1,6 @@
 import type { AnvilTestClient } from '@morpho-org/test';
 
-import { MarketParams, MathLib, ORACLE_PRICE_SCALE } from '@morpho-org/blue-sdk';
+import { MarketParams, MarketUtils, MathLib, ORACLE_PRICE_SCALE } from '@morpho-org/blue-sdk';
 import { blueAbi } from '@morpho-org/blue-sdk-viem';
 import { markets } from '@morpho-org/morpho-test';
 import { getChainAddresses, isShippedZeroExLeverageBundle } from '@morpho-org/morpho-ts';
@@ -20,6 +20,7 @@ import {
   maxUint256,
   parseAbi,
   parseUnits,
+  zeroAddress,
 } from 'viem';
 import { base, mainnet } from 'viem/chains';
 import { assert, beforeAll, describe, expect, vi } from 'vitest';
@@ -307,7 +308,7 @@ const deleverRoundTrip = async (
       now: leverageData.block.timestamp,
     });
     txs = buildTransactions(parseTransactionPlan(serializeTransactionPlan(plan)));
-    expect(txs.slice(0, -1)).toEqual([...requirements, tx]);
+    expect(txs).toEqual([...requirements, tx]);
   }
   const balancesBefore = await readBundleBalances(client, params);
   const userBalancesBefore = await readAccountBalances(client, { params });
@@ -332,7 +333,7 @@ const deleverRoundTrip = async (
         functionName: 'isAuthorized',
         args: [user, tx.to],
       }),
-    ).toBe(false);
+    ).toBe(true);
   }
 
   const after = await readPosition(client, { params });
@@ -1245,6 +1246,253 @@ describe.sequential('MorphoBlue.delever round trip through 0x on Base and Ethere
     },
     leverageRoundTripTimeout,
   );
+
+  describe('a Delever near liquidation signs a maxLtv below the LLTV, on the registry bundle', () => {
+    const { lltv } = marketParams;
+    /** 99.8% of the LLTV: 85.828% on this 86% LLTV market. */
+    const nearLltv = (lltv * 998n) / 1000n;
+    const valueOf = (collateralAssets: bigint, price: bigint) =>
+      MathLib.mulDivDown(collateralAssets, price, ORACLE_PRICE_SCALE);
+    const signedArgs = (data: Hex) =>
+      decodeFunctionData({ abi: zeroExLeverageBundlesV1Abi, data }).args as readonly [
+        MarketParams,
+        bigint,
+        bigint,
+        Hex,
+        bigint,
+        bigint,
+      ];
+
+    recordedTest(
+      '[INV-12] behavior: selling 0.1% of the collateral from 85.83% LTV signs LLTV − 1, where the former rule signed above the LLTV, and executes',
+      async ({ client }) => {
+        const anvilClient = client as AnvilTestClient;
+        const { leverageData, quote, delever } = await buildDelever(anvilClient, {
+          quoteFor: recordedDeleverQuote,
+          debtFor: (price) => MathLib.wMulDown(valueOf(collateral, price), nearLltv),
+        });
+        expect(quote.sellAmount * 1000n).toBe(collateral);
+        const ltvBefore = leverageData.position.ltv;
+        assert(ltvBefore != null);
+        expect(ltvBefore).toBeGreaterThan(getSafeLtv(lltv));
+        expect(ltvBefore).toBeLessThan(lltv);
+        const tx = delever.buildTx();
+        // The former rule's ceiling, the LTV of doing nothing over 1 − 0.25%, is above the LLTV here (about 86.04%).
+        expect(
+          MathLib.mulDivUp(ltvBefore, MathLib.WAD, MathLib.WAD - DEFAULT_EXECUTION_CAP_BUFFER),
+        ).toBeGreaterThan(lltv);
+        expect(signedArgs(tx.data)[4]).toBe(lltv - 1n);
+        expect(tx.action.args.maxLtv).toBe(lltv - 1n);
+
+        await sendInNextBlockAs(anvilClient, {
+          from: user,
+          txs: [...(await delever.getRequirements()), tx],
+        });
+
+        const after = await readPosition(anvilClient);
+        expect(after.collateral).toBe(collateral - quote.sellAmount);
+        const ltvAfter = MathLib.wDivUp(
+          leverageData.market.toBorrowAssets(after.borrowShares),
+          valueOf(after.collateral, leverageData.market.price as bigint),
+        );
+        expect(ltvAfter).toBeLessThan(ltvBefore);
+        expect(ltvAfter).toBeLessThan(lltv - 1n);
+      },
+      leverageRoundTripTimeout,
+    );
+
+    /**
+     * The one final state the LLTV bound refuses and Blue accepts: a debt exactly at Blue's limit, `B = V × LLTV`
+     * with `V` the collateral value left, which takes a fill exactly at the signed floor (Blue checks health before
+     * any surplus is repaid). Built on a zero-rate copy of the market, so the debt does not move between blocks:
+     * the SDK builds the Delever at the market's oracle price from 85.83% LTV, with the recorded quote's floor
+     * raised to what the swap delivers at the fork block, and `oracleAt` then pins the oracle at the price that
+     * values the collateral left at a chosen number of loan units around `V`.
+     */
+    const buildAtBlueLimit = async (client: AnvilTestClient) => {
+      const params = await setUpLltvMarket(client, {
+        marketParams: new MarketParams({ ...marketParams, irm: zeroAddress }),
+        lltv,
+        liquidity: parseUnits('10000', 6),
+      });
+      const debtFor = (price: bigint) => MathLib.wMulDown(valueOf(collateral, price), nearLltv);
+      const quoteWith = (response: typeof deleverRoute.response) => (deadline: bigint) =>
+        fetchZeroExQuote({
+          chainId: base.id,
+          kind: 'delever',
+          marketParams: params,
+          userAddress: user,
+          amount: deleverRoute.amount,
+          slippage,
+          deadline,
+          apiKey: 'recorded',
+          unsafeSkipSignatureVerification: true, // the fixture response is unsigned
+          fetch: recordedZeroExFetch(response),
+        });
+
+      // What the recorded swap delivers at the fork block, read from a run that is then undone.
+      const snapshot = await client.snapshot();
+      const dryRun = await buildDelever(client, {
+        quoteFor: quoteWith(deleverRoute.response),
+        debtFor,
+        params,
+      });
+      await sendInNextBlockAs(client, {
+        from: user,
+        txs: [...(await dryRun.delever.getRequirements()), dryRun.delever.buildTx()],
+      });
+      const delivered = await repaidInLatestBlock(client, { params });
+      await client.revert({ id: snapshot });
+      const { minBuyAmount } = deleverRoute.response;
+      assert(minBuyAmount !== undefined);
+      const recordedFloor = BigInt(minBuyAmount);
+      expect(delivered).toBeGreaterThan(recordedFloor);
+
+      // The same quote with its floor at the delivered amount, in the response and in the Settler's slippage check.
+      const word = (value: bigint) => value.toString(16).padStart(64, '0');
+      const { data } = deleverRoute.response.transaction;
+      expect(data.split(word(recordedFloor))).toHaveLength(2);
+      const exactFloorResponse = {
+        ...deleverRoute.response,
+        minBuyAmount: delivered.toString(),
+        transaction: {
+          ...deleverRoute.response.transaction,
+          data: data.replace(word(recordedFloor), word(delivered)) as Hex,
+        },
+      };
+
+      // A debt left that is a whole number of loan units at exactly the LLTV: a multiple of 43 at 86%.
+      let debtLeft = 0n;
+      const { delever } = await buildDelever(client, {
+        quoteFor: quoteWith(exactFloorResponse),
+        debtFor: (price) => {
+          const borrowed = debtFor(price);
+          debtLeft = borrowed - delivered - ((borrowed - delivered) % 43n);
+          return debtLeft + delivered;
+        },
+        params,
+      });
+      const collateralLeft = collateral - deleverRoute.amount;
+      const valueAtLimit = (debtLeft * 50n) / 43n;
+      expect(MathLib.wMulDown(valueAtLimit, lltv)).toBe(debtLeft);
+      expect(MathLib.wDivUp(debtLeft, valueAtLimit)).toBe(lltv);
+      const tx = delever.buildTx();
+      const args = signedArgs(tx.data);
+      expect(args[2]).toBe(delivered);
+      expect(args[4]).toBe(lltv - 1n);
+      return {
+        params,
+        tx,
+        args,
+        requirements: await delever.getRequirements(),
+        debtLeft,
+        collateralLeft,
+        valueAtLimit,
+        /** Pins the oracle at the lowest price that values the collateral left at `value` loan units. */
+        oracleAt: async (value: bigint) => {
+          const price = MathLib.mulDivUp(value, ORACLE_PRICE_SCALE, collateralLeft);
+          expect(valueOf(collateralLeft, price)).toBe(value);
+          await client.setCode({
+            address: params.oracle,
+            bytecode: constantPriceOracleCode(price),
+          });
+        },
+        withMaxLtv: (maxLtv: bigint) =>
+          encodeFunctionData({
+            abi: zeroExLeverageBundlesV1Abi,
+            functionName: 'zeroExLeverageBundlesV1Delever',
+            args: [args[0], args[1], args[2], args[3], maxLtv, args[5]] as never,
+          }),
+      };
+    };
+
+    const readDebt = async (client: AnvilTestClient, params: MarketParams) => {
+      const [, , totalBorrowAssets, totalBorrowShares] = await client.readContract({
+        address: getChainAddresses(client.chain.id).blue,
+        abi: blueAbi,
+        functionName: 'market',
+        args: [params.id],
+      });
+      const { borrowShares, collateral: collateralAssets } = await readPosition(client, { params });
+      return {
+        collateral: collateralAssets,
+        debt: MarketUtils.toBorrowAssets(
+          borrowShares,
+          { totalBorrowAssets, totalBorrowShares },
+          'Up',
+        ),
+      };
+    };
+
+    recordedTest(
+      "[INV-12] error: a fill at the signed floor that ends exactly at the LLTV, which Blue's health check accepts, reverts with LtvExceeded at the signed LLTV − 1",
+      async ({ client }) => {
+        const anvilClient = client as AnvilTestClient;
+        const built = await buildAtBlueLimit(anvilClient);
+        await expectDeleverRevert(anvilClient, {
+          requirements: built.requirements,
+          data: built.tx.data,
+          errorName: 'LtvExceeded',
+          params: built.params,
+          beforeRevert: () => built.oracleAt(built.valueAtLimit),
+        });
+      },
+      leverageRoundTripTimeout,
+    );
+
+    recordedTest(
+      "behavior: the same fill ending exactly at the LLTV executes when maxLtv is the LLTV, the bundle's check then being Blue's own",
+      async ({ client }) => {
+        const anvilClient = client as AnvilTestClient;
+        const built = await buildAtBlueLimit(anvilClient);
+        await built.oracleAt(built.valueAtLimit);
+        await sendInNextBlockAs(anvilClient, {
+          from: user,
+          txs: [...built.requirements, { to: built.tx.to, data: built.withMaxLtv(lltv) }],
+        });
+        expect(await readDebt(anvilClient, built.params)).toEqual({
+          collateral: built.collateralLeft,
+          debt: built.debtLeft,
+        });
+      },
+      leverageRoundTripTimeout,
+    );
+
+    recordedTest(
+      'behavior: the same Delever, signed at LLTV − 1, executes when the collateral left is worth one loan unit more',
+      async ({ client }) => {
+        const anvilClient = client as AnvilTestClient;
+        const built = await buildAtBlueLimit(anvilClient);
+        await built.oracleAt(built.valueAtLimit + 1n);
+        await sendInNextBlockAs(anvilClient, {
+          from: user,
+          txs: [...built.requirements, built.tx],
+        });
+        const after = await readDebt(anvilClient, built.params);
+        expect(after).toEqual({ collateral: built.collateralLeft, debt: built.debtLeft });
+        // One loan unit of value above Blue's limit: the LTV is below the LLTV after rounding up.
+        expect(MathLib.wDivUp(after.debt, built.valueAtLimit + 1n)).toBeLessThan(lltv);
+      },
+      leverageRoundTripTimeout,
+    );
+
+    recordedTest(
+      "error: one loan unit of value less and Blue's own health check refuses the fill, even with maxLtv at the LLTV",
+      async ({ client }) => {
+        const anvilClient = client as AnvilTestClient;
+        const built = await buildAtBlueLimit(anvilClient);
+        await expectDeleverRevert(anvilClient, {
+          requirements: built.requirements,
+          data: built.withMaxLtv(lltv),
+          errorName: 'Error',
+          errorArgs: (args) => expect(args).toEqual(['insufficient collateral']),
+          params: built.params,
+          beforeRevert: () => built.oracleAt(built.valueAtLimit - 1n),
+        });
+      },
+      leverageRoundTripTimeout,
+    );
+  });
 
   liveTest.skipIf(liveBaseForkBlock == null)(
     'delevers with a live 0x quote against ZeroExLeverageBundlesV1 deployed at its taker',

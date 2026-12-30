@@ -133,7 +133,7 @@ const MALFORMED_SELECTOR_FIELDS: Record<string, TokenMetadataField> = {
  *   `name`/`symbol` retry returns non-empty data that does not decode, or when the deployless
  *   query reports malformed `name()`/`symbol()`/`eip712Domain()` returndata (no fallback).
  * @throws {viem.BaseError} when a direct read exhausts its gas limit or an RPC transport failure occurs; a transport failure's cause chain contains a
- * viem.HttpRequestError, viem.TimeoutError, viem.LimitExceededRpcError, viem.SocketClosedError, or viem.WebSocketRequestError (detect with
+ * viem.HttpRequestError, viem.RpcRequestError, viem.TimeoutError, viem.LimitExceededRpcError, viem.SocketClosedError, or viem.WebSocketRequestError (detect with
  * isTransportError).
  * @example
  * ```ts

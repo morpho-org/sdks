@@ -4,7 +4,11 @@ import {
   MarketUtils,
   ZERO_EX_ALLOWANCE_HOLDER_ADDRESS,
 } from '@morpho-org/blue-sdk';
-import { getExecutionMaxLtv, getSafeLtv } from '@morpho-org/morpho-sdk';
+import {
+  getExecutionMaxLtv,
+  getSafeLtv,
+  LEVERAGE_DELEVER_MAX_LTV_MARGIN,
+} from '@morpho-org/morpho-sdk';
 import {
   blueAbi,
   zeroExAllowanceHolderAbi,
@@ -20,7 +24,6 @@ import {
   getAbiItem,
   type Hex,
   isAddressEqual,
-  maxUint256,
   pad,
   slice,
   toEventSelector,
@@ -176,25 +179,26 @@ function signedAmounts(
 /**
  * Why a call's signed `maxLtv` leaves the position unprotected, when it does. A Lever may sign at most the highest
  * value the SDK builder signs: `getSafeLtv(lltv)` divided by `1 − DEFAULT_EXECUTION_CAP_BUFFER`, rounded up. A Delever
- * may not sign `type(uint256).max`, which turns the bundle's LTV check off; any other value passes, because the SDK
- * caps it at the position's LTV accrued to the deadline, which is at or above the LLTV for a position at or past it,
- * and Blue's health check bounds the withdrawal anyway.
+ * may sign at most `LLTV − LEVERAGE_DELEVER_MAX_LTV_MARGIN` (1 wei below the LLTV), the highest value its builder
+ * signs, which also refuses `type(uint256).max`; the SDK caps it lower, at the position's LTV accrued to the deadline,
+ * for a position below the LLTV, but that depends on onchain state this check does not read.
  */
 function unsafeMaxLtv(type: LeverageOperationType, args: SignedArguments): string | undefined {
   if (type === 'blueLeverageClose') {
     return undefined;
   }
   const maxLtv = args.maxLtv as bigint;
+  const { lltv } = args.marketParams;
   if (type === 'blueLever') {
-    const { lltv } = args.marketParams;
     const safeLtv = getSafeLtv(lltv);
     const cap = getExecutionMaxLtv({ ltv: safeLtv, cap: safeLtv });
     return maxLtv > cap
       ? `its signed maxLtv "${maxLtv}" is above "${cap}", the safe LTV of the LLTV "${lltv}" over the execution buffer.`
       : undefined;
   }
-  return maxLtv === maxUint256
-    ? `its signed maxLtv is type(uint256).max, which turns the bundle's LTV check off.`
+  const cap = lltv - LEVERAGE_DELEVER_MAX_LTV_MARGIN;
+  return maxLtv > cap
+    ? `its signed maxLtv "${maxLtv}" is above "${cap}", the highest value below the LLTV "${lltv}".`
     : undefined;
 }
 

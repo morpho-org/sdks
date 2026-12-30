@@ -48,7 +48,7 @@ import {
  * @throws {UnresolvedBlockNumberError} when a Midnight adapter's direct-read path
  *   (`deployless: false` or fallback) resolves a pending block.
  * @throws {viem.BaseError} when an RPC transport failure occurs; its cause chain contains a
- * viem.HttpRequestError, viem.TimeoutError, viem.LimitExceededRpcError, viem.SocketClosedError, or viem.WebSocketRequestError (detect with
+ * viem.HttpRequestError, viem.RpcRequestError, viem.TimeoutError, viem.LimitExceededRpcError, viem.SocketClosedError, or viem.WebSocketRequestError (detect with
  * isTransportError).
  * @example
  * ```ts
@@ -168,7 +168,7 @@ export async function fetchVaultV2Adapter(
  * @throws {UnresolvedBlockNumberError} when a Midnight adapter's direct-read path
  *   (`deployless: false` or fallback) resolves a pending block.
  * @throws {viem.BaseError} when an RPC transport failure occurs; its cause chain contains a
- * viem.HttpRequestError, viem.TimeoutError, viem.LimitExceededRpcError, viem.SocketClosedError, or viem.WebSocketRequestError (detect with
+ * viem.HttpRequestError, viem.RpcRequestError, viem.TimeoutError, viem.LimitExceededRpcError, viem.SocketClosedError, or viem.WebSocketRequestError (detect with
  * isTransportError).
  * @example
  * ```ts

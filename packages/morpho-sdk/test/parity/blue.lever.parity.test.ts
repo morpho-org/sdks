@@ -7,6 +7,7 @@ import { base, mainnet } from 'viem/chains';
 import { expect, test } from 'vitest';
 
 import { VaultV2BlueReallocationData } from '../../src/entities/vaultV2BlueReallocationData.js';
+import { capTokenApproval } from '../../src/helpers/tokenApproval.js';
 import {
   buildTransactions,
   ChainIdMismatchError,
@@ -43,7 +44,7 @@ test.each([
   { allowance: maxUint256, authorized: true, borrows: true, approvals: 0 },
   { allowance: 0n, authorized: false, borrows: false, approvals: 2 },
 ])(
-  'matches entity calldata with $approvals exact approvals and borrows=$borrows',
+  'matches the entity with $approvals approvals and borrows=$borrows',
   async ({ allowance, authorized, borrows, approvals }) => {
     const params = makeLeverPlanInput();
     if (!borrows) params.loanAssets = params.quote.maxSellAmount;
@@ -61,42 +62,20 @@ test.each([
     const market = handle.client.extend(morphoViemExtension()).morpho.blue(marketParams, chainId);
     const entity = market.lever({ ...params, userAddress: account });
     const plan = await prepareBlueLever(handle.client, params);
-    const transactions = buildTransactions(plan);
-    const entityTx = entity.buildTx();
-    const { collateralAssets, loanAssets } = entityTx.action.args;
-    const entityApprovals = (await entity.getRequirements()).flatMap(({ action }) =>
-      action.type === 'erc20Approval' ? [action.args.amount] : [],
-    );
-    expect(entityApprovals).toEqual(approvals ? [maxUint256, maxUint256] : []);
-    expect(
-      transactions.flatMap(({ action }) =>
-        action.type === 'erc20Approval' ? [action.args.amount] : [],
-      ),
-    ).toEqual(approvals ? [collateralAssets, loanAssets] : []);
-    expect(transactions.find(({ action }) => action.type === 'blueLever')).toEqual(entityTx);
-    expect(
-      transactions.flatMap(({ action }) =>
-        action.type === 'blueAuthorization' ? [action.args] : [],
-      ),
-    ).toEqual(
-      borrows && !authorized
-        ? [
-            { authorized: entityTx.to, isAuthorized: true },
-            { authorized: entityTx.to, isAuthorized: false },
-          ]
-        : [],
-    );
+    expect(buildTransactions(plan)).toEqual([
+      ...(await entity.getRequirements()),
+      entity.buildTx(),
+    ]);
     expect(getPendingSignatureRequests(plan)).toEqual([]);
     expect(plan.steps.map(({ action }) => action.type)).toEqual([
       ...Array.from({ length: approvals }, () => 'erc20Approval'),
       ...(borrows && !authorized ? ['zeroExLeverageAuthorization'] : []),
       'blueLever',
-      ...(borrows && !authorized ? ['zeroExLeverageRevocation'] : []),
     ]);
   },
 );
 
-test('restores adjacent zero and exact approvals for a short nonzero USDT allowance', async () => {
+test('restores adjacent zero and capped maximum approvals for a short nonzero USDT allowance', async () => {
   const chainId = mainnet.id;
   const { usdt, usdc } = addressesRegistry[chainId];
   const bundle = getChainAddress(chainId, 'bundles.zeroExLeverageBundlesV1');
@@ -164,7 +143,11 @@ test('restores adjacent zero and exact approvals for a short nonzero USDT allowa
     })),
   ).toEqual([
     { to: usdt, functionName: 'approve', args: [bundle, 0n] },
-    { to: usdt, functionName: 'approve', args: [bundle, params.collateralAssets] },
+    {
+      to: usdt,
+      functionName: 'approve',
+      args: [bundle, capTokenApproval({ token: usdt, chainId, amount: maxUint256 })],
+    },
   ]);
 });
 

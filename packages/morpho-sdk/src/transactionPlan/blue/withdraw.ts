@@ -20,6 +20,7 @@ import { getBlueBundlesV1PenaltyAssets } from '../../actions/blue/common.js';
 import { blueWithdraw } from '../../actions/blue/withdraw.js';
 import { validateClientChainId } from '../../actions/requirements/validateClientChainId.js';
 import {
+  validateBlueLiquidity,
   validateVaultV2BlueReallocations,
   validateWithdrawAmount,
   validateWithdrawShares,
@@ -194,6 +195,12 @@ function resolveCapturedWithdraw(
     withdrawAssets: inputs.withdrawAssets,
     marketId: captured.marketId,
   });
+  // Reject a withdrawal the market cannot pay, counting the reallocated liquidity.
+  validateBlueLiquidity({
+    market: snapshot.position.market,
+    assets: max,
+    reallocations: inputs.reallocations,
+  });
   return {
     intent,
     action: { type: 'blueWithdraw', inputs },
@@ -212,7 +219,7 @@ function resolveCapturedWithdraw(
  * @param params.marketData.chainId - Chain on which the market snapshot was fetched; must equal `chainId`.
  * @param params.marketData.market - Caller-fetched `Market` snapshot used to fix the market tuple; never stored in the plan.
  * @param params.positionData.chainId - Position snapshot's chain; must match `chainId`.
- * @param params.positionData.position - Caller-fetched `AccrualPosition` belonging to `account` and `marketId`; validates the withdrawal against supplied assets or shares and quotes share-mode penalty coverage.
+ * @param params.positionData.position - Caller-fetched `AccrualPosition` belonging to `account` and `marketId`; validates the withdrawal against supplied assets or shares and its market's liquidity, and quotes share-mode penalty coverage.
  * @param params.assets - Exact positive gross loan assets withdrawn in base units; exclusive with `shares`.
  * @param params.shares - Exact positive supply shares burned; exclusive with `assets`, with no full-close sentinel or minimum-proceeds guarantee.
  * @param params.reallocations - Optional ordered Vault V2 BluePublicAllocator inputs; defaults to an empty list. Penalties reduce withdrawal proceeds.
@@ -262,6 +269,7 @@ function resolveCapturedWithdraw(
  * @throws {MissingAccrualPositionError} when the required position snapshot is missing.
  * @throws {WithdrawExceedsSupplyError} when `assets` exceeds the position's supplied assets.
  * @throws {WithdrawSharesExceedSupplyError} when `shares` exceeds the position's supply shares.
+ * @throws {InsufficientBlueLiquidityError} when the withdrawn assets (the snapshot's downward-rounded quote in shares mode) exceed the position snapshot market's liquidity plus the reallocated assets. An old snapshot can refuse an amount the market could now pay, or accept one it no longer can, which Blue then reverts. Liquidity added by an earlier call of the same batch counts only if the snapshot includes it.
  * @throws {MissingContractCodeError} when registered BlueBundlesV1 or Blue has no deployed code.
  * @throws {viem.BaseError} when a chain, bytecode, authorization or nonce RPC read fails, or ABI encoding rejects malformed input.
  * @throws {TransactionPlanSignatureMismatchError} when the authorization requirement does not match the prepared account, chain, nonce or deadline.

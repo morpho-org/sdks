@@ -310,9 +310,13 @@ const leverRoundTrip = async (
     cleanup: transactions.slice(operationIndex + 1),
   });
   if (!options.useEntity) {
-    expect(await isAuthorized()).toBe(authorizedBefore);
+    // Like the entity, a plan leaves a grant and its approvals in place for the shipped bundle; it
+    // approves a registered bundle exactly and revokes its grant.
+    const shipped = isShippedZeroExLeverageBundle(client.chain.id, tx.to);
+    const granted = transactions.some(({ action }) => action.type === 'blueAuthorization');
+    expect(await isAuthorized()).toBe(authorizedBefore || (granted && shipped));
     for (const approval of transactions) {
-      if (approval.action.type !== 'erc20Approval') continue;
+      if (shipped || approval.action.type !== 'erc20Approval') continue;
       expect(
         await client.readContract({
           address: approval.to,
@@ -1290,7 +1294,7 @@ describe.sequential('MorphoBlue.lever round trip through 0x on Base and Ethereum
           ({ to, action }) => isAddressEqual(to, wNative) && action.type === 'erc20Approval',
         )?.action,
       ).toMatchObject({
-        args: { amount: loanAssets },
+        args: { amount: maxUint256 },
       });
       await sendInNextBlockAs(anvilClient, {
         from: user,
@@ -1303,7 +1307,7 @@ describe.sequential('MorphoBlue.lever round trip through 0x on Base and Ethereum
           functionName: 'allowance',
           args: [user, bundle],
         }),
-      ).toBe(0n);
+      ).toBe(maxUint256);
 
       const after = await readLeverState(anvilClient);
       // The bundle pulled loanAssets: nativeAmount it wrapped from ETH, and only the rest from the WETH the user held.

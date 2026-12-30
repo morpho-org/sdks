@@ -4,61 +4,50 @@ Generated from [`blue-lever.json`](../calldata/blue-lever.json) by `bun run call
 
 It says what the stored calls ask for, not what happens onchain: the state behind them is mocked. An amount that depends on onchain state is given as a limit or as unknown. Permissions given before the action don't show.
 
-The account `0x000000000000000000000000000000000000a11c` sends 7 call(s) and signs 0 message(s) on chain 8453.
+The account `0x000000000000000000000000000000000000a11c` sends 4 call(s) and signs 0 message(s) on chain 8453.
 
 ## Permissions given or taken back
 
-- Call 1 (entity method only): `zeroExLeverageBundlesV1` may take **UNLIMITED** `0xcbB7…33Bf`.
-- Call 2 (entity method only): `zeroExLeverageBundlesV1` may take **UNLIMITED** `usdc`.
-- Call 3 (plan only): `zeroExLeverageBundlesV1` may take exactly 10,000,000 base units of `0xcbB7…33Bf`.
-- Call 4 (plan only): `zeroExLeverageBundlesV1` may take exactly 5,000,000 base units of `usdc`.
-- Call 5: `zeroExLeverageBundlesV1` **MAY ACT** on every Morpho Blue position of the account.
-- Call 7 (plan only): `zeroExLeverageBundlesV1` may no longer act on every Morpho Blue position of the account.
+- Call 1: `zeroExLeverageBundlesV1` may take **UNLIMITED** `0xcbB7…33Bf`.
+- Call 2: `zeroExLeverageBundlesV1` may take **UNLIMITED** `usdc`.
+- Call 3: `zeroExLeverageBundlesV1` **MAY ACT** on every Morpho Blue position of the account.
 
 ## Permissions left open after the action
 
-- After the entity method's calls
-  - `zeroExLeverageBundlesV1` may still take **UNLIMITED** `0xcbB7…33Bf`.
-  - `zeroExLeverageBundlesV1` may still take **UNLIMITED** `usdc`.
-  - `zeroExLeverageBundlesV1` **MAY ACT** on every Morpho Blue position of the account.
-- After the plan's calls: none
+- `zeroExLeverageBundlesV1` may still take **UNLIMITED** `0xcbB7…33Bf`.
+- `zeroExLeverageBundlesV1` may still take **UNLIMITED** `usdc`.
+- `zeroExLeverageBundlesV1` **MAY ACT** on every Morpho Blue position of the account.
 
 ## Tokens
 
-- Call 6: The account pays exactly 10,000,000 base units of `0xcbB7…33Bf`.
-- Call 6: The account pays exactly 5,000,000 base units of `usdc`.
-- Call 6: 0x swap: `0x0000…5E77` may take at most 1,005,000,000 base units of `usdc` from the bundle, and must send at least 1,000,000 base units of `0xcbB7…33Bf` to `zeroExLeverageBundlesV1`.
-- Call 6: 0x swap: `0x0000…5E77` then sends 100% of the `usdc` it holds to `zeroExLeverageBundlesV1`.
+- Call 4: The account pays exactly 10,000,000 base units of `0xcbB7…33Bf`.
+- Call 4: The account pays exactly 5,000,000 base units of `usdc`.
+- Call 4: 0x swap: `0x0000…5E77` may take at most 1,005,000,000 base units of `usdc` from the bundle, and must send at least 1,000,000 base units of `0xcbB7…33Bf` to `zeroExLeverageBundlesV1`.
+- Call 4: 0x swap: `0x0000…5E77` then sends 100% of the `usdc` it holds to `zeroExLeverageBundlesV1`.
 
 ## Positions
 
-- Call 6: Collateral on Blue market 1: plus at least 11,000,000 base units of `0xcbB7…33Bf`.
-- Call 6: Debt on Blue market 1: plus at most 1,000,000,000 base units of `usdc`; what the swap doesn't spend repays it.
+- Call 4: Collateral on Blue market 1: plus at least 11,000,000 base units of `0xcbB7…33Bf`.
+- Call 4: Debt on Blue market 1: plus at most 1,000,000,000 base units of `usdc`; what the swap doesn't spend repays it.
 
 ## Limits
 
-- Call 6: The swap must spend at most 1,005,000,000 base units of `usdc` and buy at least 1,000,000 base units of `0xcbB7…33Bf`.
-- Call 6: The LTV on Blue market 1 must end at or below 9.1827364554637283%.
-- Call 6: The bundle call reverts after 2027-01-15 09:00:00 UTC (1800003600).
+- Call 4: The swap must spend at most 1,005,000,000 base units of `usdc` and buy at least 1,000,000 base units of `0xcbB7…33Bf`.
+- Call 4: The LTV on Blue market 1 must end at or below 9.1827364554637283%.
+- Call 4: The bundle call reverts after 2027-01-15 09:00:00 UTC (1800003600).
 
 ## Every argument
 
-- Call 1 (entity method only): `approve` on `0xcbB7…33Bf`
+- Call 1: `approve` on `0xcbB7…33Bf`
   - spender: `zeroExLeverageBundlesV1`
   - amount: maxUint256
-- Call 2 (entity method only): `approve` on `usdc`
+- Call 2: `approve` on `usdc`
   - spender: `zeroExLeverageBundlesV1`
   - amount: maxUint256
-- Call 3 (plan only): `approve` on `0xcbB7…33Bf`
-  - spender: `zeroExLeverageBundlesV1`
-  - amount: 10,000,000
-- Call 4 (plan only): `approve` on `usdc`
-  - spender: `zeroExLeverageBundlesV1`
-  - amount: 5,000,000
-- Call 5: `setAuthorization` on `blue`
+- Call 3: `setAuthorization` on `blue`
   - authorized: `zeroExLeverageBundlesV1`
   - newIsAuthorized: yes
-- Call 6: `zeroExLeverageBundlesV1Lever` on `zeroExLeverageBundlesV1`
+- Call 4: `zeroExLeverageBundlesV1Lever` on `zeroExLeverageBundlesV1`
   - marketParams: Blue market 1
   - collateralAssets: 10,000,000
   - loanAssets: 5,000,000
@@ -99,9 +88,6 @@ The account `0x000000000000000000000000000000000000a11c` sends 7 call(s) and sig
   - deadline: 2027-01-15 09:00:00 UTC (1800003600)
   - wrappedNative: the zero address
   - Bytes after the end, which nothing onchain reads: `0x6b49d200cafe`
-- Call 7 (plan only): `setAuthorization` on `blue`
-  - authorized: `zeroExLeverageBundlesV1`
-  - newIsAuthorized: no
 
 ## Markets
 

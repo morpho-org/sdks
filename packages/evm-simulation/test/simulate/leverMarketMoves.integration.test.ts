@@ -416,7 +416,6 @@ describe.sequential('simulate: a real 0x Lever quote after price impact', () => 
         'erc20Approval',
         'blueAuthorization',
         'blueLever',
-        'blueAuthorization',
       ]);
       const report = await simulate(
         simulationClientFor(client.transport.url, base, SIMULATION_TIMEOUT_MS),
@@ -443,7 +442,7 @@ describe.sequential('simulate: a real 0x Lever quote after price impact', () => 
                             functionName: 'isAuthorized',
                             data: returnData,
                           }),
-                        ).toBe(false);
+                        ).toBe(true);
                         return undefined;
                       },
                     },

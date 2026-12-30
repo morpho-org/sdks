@@ -1,5 +1,17 @@
 # @morpho-org/morpho-test
 
+## 4.7.0
+
+### Minor Changes
+
+- Set `MORPHO_TEST_CI_RPC=1` to select Morpho's CI pool for authenticated fork tests. The default endpoint stays the same.
+  Pass the flag in the environment supplied to `getE2eRuns` with `@morpho-org/test` 2.20 or later.
+
+### Patch Changes
+
+- Updated dependencies
+  - @morpho-org/test@2.20.0
+
 ## 4.6.0
 
 ### Minor Changes

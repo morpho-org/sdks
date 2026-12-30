@@ -5,6 +5,7 @@ import type { ParsedTransaction } from '../request/parse-request.js';
 
 import { RpcTransportError, SimulationValidationError } from '../../errors.js';
 import { rpc } from './eth-simulate-v1.js';
+import { rejectMissingResult } from './malformed-reply.js';
 
 /**
  * Stage between block pinning and `eth_simulateV1`: every distinct transaction
@@ -34,9 +35,7 @@ import { rpc } from './eth-simulate-v1.js';
  *   `fieldErrors` names each offending `transactions[i].to`.
  * @throws {RpcTransportError} when an `eth_getCode` read fails.
  * @throws {InvalidSimulationResponseError} when an `eth_getCode` reply has a
- *   2xx status and a body that is not JSON or is the JSON value `null`. Other
- *   JSON bodies without an RPC result are treated as no code, so a calldata
- *   target fails with `SimulationValidationError`.
+ *   2xx status and a body that is not JSON or has no RPC `result`.
  * @internal
  */
 export async function assertTransactionTargetsHaveCode(params: {
@@ -47,7 +46,8 @@ export async function assertTransactionTargetsHaveCode(params: {
   readonly stateOverrides?: SimulationStateOverrides;
   readonly signal?: AbortSignal;
 }): Promise<void> {
-  const { client, transactions, chainId, blockHash, stateOverrides } = params;
+  const { transactions, chainId, blockHash, stateOverrides } = params;
+  const client = rejectMissingResult(params.client, 'eth_getCode');
   const readCode = (address: Address) =>
     rpc('eth_getCode', () => {
       params.signal?.throwIfAborted();

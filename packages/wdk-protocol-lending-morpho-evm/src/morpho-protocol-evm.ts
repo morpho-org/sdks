@@ -1757,6 +1757,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
    * @throws {ChainIdMismatchError} when the wallet client is connected to another chain.
    * @throws {NonPositiveInputError} when the amount or a reallocation amount is not positive.
    * @throws {BorrowExceedsSafeLtvError} when the resulting position exceeds buffered LLTV.
+   * @throws {InsufficientBlueLiquidityError} when the amount exceeds the market's liquidity plus the reallocated assets.
    * @throws {BlueBundlesV1DeadlineExceedsWindowError} when `options.requirementSignature` carries a deadline beyond the bounded execution window.
    * @throws {MaximumFeeExceededError} when the wallet's transactionMaxFee is set and execution, L1 data, and operator fees on Optimism or Base exceed it.
    * @throws {InvalidTransactionMaxFeeError} when the EOA wallet's transaction fee configuration is invalid.
@@ -1829,6 +1830,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
    * @throws {InputExceedsMaxError} when maxPenalty exceeds WAD or a reallocation penalty exceeds maxPenalty.
    * @throws {ChainIdMismatchError} when the wallet client is connected to another chain.
    * @throws {BorrowExceedsSafeLtvError} when the resulting position exceeds buffered LLTV.
+   * @throws {InsufficientBlueLiquidityError} when the amount exceeds the market's liquidity plus the reallocated assets.
    * @throws {UnknownAddressError} when BlueBundlesV1 is not registered on the target chain.
    * @throws {MissingContractCodeError} when a fixed bundles or protocol contract has no code
    *   at its registered address.
@@ -1892,6 +1894,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
    * @throws {InputExceedsMaxError} when maxPenalty exceeds WAD or a reallocation penalty exceeds maxPenalty.
    * @throws {ChainIdMismatchError} when the wallet client is connected to another chain.
    * @throws {BorrowExceedsSafeLtvError} when the resulting position exceeds buffered LLTV.
+   * @throws {InsufficientBlueLiquidityError} when the amount exceeds the market's liquidity plus the reallocated assets.
    * @throws {BlueBundlesV1DeadlineExceedsWindowError} when `options.requirementSignature` carries a deadline beyond the bounded execution window.
    * @throws {InvalidAmountTypeError} when an amount is not a number or bigint.
    * @throws {UnsafeAmountError} when a numeric amount is not a safe integer.

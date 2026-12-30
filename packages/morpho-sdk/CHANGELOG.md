@@ -1,5 +1,54 @@
 # @morpho-org/morpho-sdk
 
+## 10.18.0
+
+### Minor Changes
+
+- Refuse a Morpho Blue withdrawal or borrow the market cannot pay before anything is signed, with `InsufficientBlueLiquidityError`. It used to build a transaction that reverted onchain with `insufficient liquidity`.
+
+  - `client.morpho.blue(...)`: `withdraw` (by assets or by shares), `borrow` and `supplyCollateralBorrow`.
+  - TransactionPlan: `prepareBlueWithdraw`, `prepareBlueBorrow`, `prepareBlueSupplyCollateralBorrow`, and `planTransactionPlanIntent` for the same three intents.
+  - `wdk-protocol-lending-morpho-evm`: `borrow`, `quoteBorrow` and `getBorrowRequirements`. The package now exports the error class.
+  - `evm-simulation`: `toTransactionPlanIntentLimits(intent)` and `toSimulationLimits({ intent })` throw `SimulationValidationError` for such an intent, and `simulateTransactionPlan` reports it in `failures` before any RPC request, with `InsufficientBlueLiquidityError` as the `cause`. This includes a plan that an older `morpho-sdk` prepared.
+
+  The limit is the liquidity of the market in the position snapshot you pass, plus the assets of the reallocations in the same request. An amount equal to the limit is accepted, and one base unit more is refused. A withdrawal by shares is checked on the assets those shares are worth in the snapshot, rounded down. The calldata of accepted requests is unchanged.
+
+  The check reads only that snapshot:
+
+  - An old snapshot can be wrong both ways: the SDK can refuse an amount the market could now pay, or accept one it no longer can. After a refusal, fetch the position again and rebuild. Blue still enforces liquidity when the transaction executes.
+  - Liquidity that an earlier call of the same batch adds, such as a supply or a repayment, isn't seen. If your app does this, pass a snapshot that already includes it, but not the reallocations you pass with the request, which the SDK adds itself.
+
+- Prepare standalone Blue supply and collateral supply plans with cached market parameters using the new `BlueSupplyMarketSnapshot` type. Full market snapshots still work as inputs.
+
+  In the beta `BlueSupplyPlanParams` and `BlueSupplyCollateralPlanParams` types, `marketData.market` now exposes only `id` and `params`. If you read market totals through either type, keep the full snapshot separately and read totals from it.
+
+- A Blue Delever now signs a `maxLtv` at most 1 wei below the market's LLTV. `computeDeleverLimits`, `MorphoBlue.delever` and `prepareBlueDelever` sign the lower of the previous value and `LLTV − LEVERAGE_DELEVER_MAX_LTV_MARGIN`, a new exported constant (1 wei, WAD-scaled). Before, a position within 0.25% of the LLTV, or past it, signed a value at or above the LLTV: at 85.828% on an 86% LLTV market, 86.0431%. The Delevers that build are unchanged, and a position at or past the LLTV can still reduce risk. At an identical oracle price in the bundle's check and in Morpho Blue's, only a Delever whose final LTV, rounded up, is exactly the LLTV, which Morpho Blue accepts, now reverts in the bundle with `LtvExceeded`; if the price the bundle reads at the end is lower, it also refuses a final LTV at or above the LLTV at that read.
+
+  `simulate()` in `@morpho-org/evm-simulation` now fails a `blueDelever` whose signed `maxLtv` is at or above the LLTV with `LeverageOperationMismatchError` (`reason: "unsafeMaxLtv"`), and `@morpho-org/calldata-verifier` and the Go verifier refuse a `blue.delever` whose `maxLtv` is at or above the LLTV with their `max_ltv` amount error. They previously refused only `type(uint256).max`, so they now refuse a near-liquidation Delever built by an earlier `@morpho-org/morpho-sdk`, a stored plan included: build it again with this version, and upgrade a service that rebuilds a transaction to compare it together with the one that builds it. Transactions already signed are not affected onchain.
+
+  The bound adds no margin over Morpho Blue's health check, and does not protect a position from a price drop after execution or from a lagging oracle.
+
+- `isTransportError` recognizes an HTTP 408, 429 or 5xx response whose body is a JSON-RPC error. The SDK could take such a provider failure for a contract revert: `fetchMarket` returned a market without its `price`, `fetchToken` returned a token without its `name` or threw `UnknownTokenError`, and `getRequirements()` asked for an approval instead of a permit. These reads now reject with viem's error, as for any other provider failure, and a deployless query that fails this way is no longer retried as separate reads. This needs viem 2.57.12 or later, which reports the status of such a response.
+- Add the routing counter. `routing`, a top-level field of the package manifest and a constant exported from the package root, starts at 1 and rises by one each time a change to the package alters where an existing action sends a transaction: the contract or function it calls or signs for, its calls and signatures or their order, or the address of a contract it names, or removes the action. A release that carries several such changes raises it by as many. Read it with `npm view @morpho-org/morpho-sdk@<version> routing`; a changelog entry that starts with `Routing` says what changed. An equal counter between two versions means that no routing change was found, for the `@morpho-org` dependency versions each release was built with and within one release channel: the README says how to read it.
+- Blue Lever, Delever and Close TransactionPlans now request the same prerequisites as the Blue entity for the ZeroExLeverageBundlesV1 shipped in the SDK registry. Lever approvals are unlimited, capped per token by `MAX_TOKEN_APPROVALS`, with a zero reset first for approve-once tokens. A missing bundle authorization is granted before the action and left in place, so the action is the last step. For a bundle registered with `registerCustomAddresses`, plans keep exact approvals and still revoke the grant after the action. Plans stored by earlier versions still restore and build.
+
+  `simulateTransactionPlan` accepts a leverage plan that grants the shipped bundle without revoking it, still accepts a stored plan that revokes it, and still requires the revoke after a grant to a registered bundle.
+
+### Patch Changes
+
+- Plan Vault V2 reallocations that never take more from a source market than the vault holds there at the snapshot. When `options.timestamp` was later than the snapshot, `getVaultV2BlueReallocations` and `computeVaultV2BlueReallocations` counted interest the vault had not earned yet, so a plan that emptied the vault's position reverted with `Panic(0x11)` if it was included before that time. `getPublicReallocationLiquidity`, `getAvailableLiquidityToUtilization`, `findVaultV2BlueReallocationOutsideCaps` and `findVaultV2BlueReallocationFittingAssets` apply the same limit.
+
+  Plans made at the snapshot's `timestamp` keep the same amounts. Two cases that could land before change.
+
+  First, a plan made for a later time that empties a vault's position, and is included at or after that time, now moves slightly less. It takes the rest from other markets or vaults within your `maxPenalty`, or throws `InsufficientSharedLiquidityError` when the operation needs the missing interest.
+
+  Second, a `VaultV2BlueReallocationData` you build yourself without `timestamp` counts as read at the latest market or vault update it contains. Planning it at the time of the block you read it at can then also move slightly less, or throw `InsufficientSharedLiquidityError`, although the vault already holds that interest. To avoid this, set the snapshot's `timestamp` to that block's timestamp. Snapshots from `getVaultV2BlueReallocationData` already have it.
+
+  Pass the snapshot block's timestamp as `options.timestamp`, or leave it out, and fetch a new snapshot shortly before submitting. Don't plan again from the `data` returned by a plan made for a later time: it is the simulated state at that time, so the limit doesn't apply to interest counted there. The limit is computed on the snapshot and doesn't guarantee that the transaction lands: rounding, another borrow or reallocation, or a loss can still change the result, so simulate the transaction before signing.
+
+- Updated dependencies
+  - @morpho-org/blue-sdk-viem@7.11.0
+
 ## 10.17.0
 
 ### Minor Changes

@@ -36,9 +36,11 @@ export type BlueLeverPlanParams = Pick<
 
 /**
  * Prepares a ZeroEx leverage increase with the same allocator plan and funding as the Blue entity.
- * Insufficient allowances get exact approvals for the full token pulls, including wrapped
- * native. When borrowing requires a new Morpho authorization, the plan grants it before
- * the Lever and revokes it afterward. Existing authorization is left unchanged.
+ * Insufficient allowances get the same approvals as the Blue entity for the full token pulls,
+ * including wrapped native: the maximum allowed by `MAX_TOKEN_APPROVALS` for the shipped bundle,
+ * the exact pull for an integrator-registered one. When borrowing requires a new Morpho authorization, the plan grants it before
+ * the Lever. Like the Blue entity, it leaves a grant to the shipped bundle in place; it revokes
+ * a grant to an integrator-registered bundle afterward. Existing authorization is left unchanged.
  * @param client - Viem client on the requested chain.
  * @param params - Market, account, quote, leverage snapshot, funding, and plan options.
  * @param params.marketParams - Target Blue market.

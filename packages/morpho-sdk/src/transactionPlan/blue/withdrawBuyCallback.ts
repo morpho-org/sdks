@@ -15,14 +15,13 @@ import { parseBlueWithdrawBuyCallback } from '../../actions/blue/withdrawBuyCall
 import { blueWithdrawBuyCallback } from '../../actions/blue/withdrawBuyCallback.js';
 import { validateClientChainId } from '../../actions/requirements/validateClientChainId.js';
 import { validateChainId } from '../../helpers/index.js';
-import { validateMarketParamsId } from '../../helpers/validate.js';
+import { validateBlueLiquidity, validateMarketParamsId } from '../../helpers/validate.js';
 import {
   AccrualPositionUserMismatchError,
   BlueBuyCallbackOwnerMismatchError,
   BlueBuyCallbackUnauthorizedError,
   type BlueWithdrawBuyCallbackAction,
   EmptyBlueSupplyPositionError,
-  InsufficientBlueLiquidityError,
   MarketIdMismatchError,
   MissingAccrualPositionError,
   MissingContractCodeError,
@@ -277,10 +276,8 @@ export function resolveBlueWithdrawBuyCallbackPlan(
     throw new EmptyBlueSupplyPositionError({ market, user: callbackAddress });
   }
   const assets = position.supplyAssets;
-  const liquidity = position.market.liquidity;
-  if (assets > liquidity) {
-    throw new InsufficientBlueLiquidityError({ market, assets, liquidity });
-  }
+  // Reject a withdrawal the market cannot pay.
+  validateBlueLiquidity({ market: position.market, assets });
   const { loanToken, collateralToken, oracle, irm, lltv } = marketData.market.params;
   // Validate shares, the market tuple and the Blue registration before any RPC read.
   parseBlueWithdrawBuyCallback({

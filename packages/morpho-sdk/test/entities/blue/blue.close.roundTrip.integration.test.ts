@@ -934,7 +934,7 @@ describe.sequential('MorphoBlue.close round trip through 0x on Base and Ethereum
         now: leverageData.block.timestamp,
       });
       const transactions = buildTransactions(parseTransactionPlan(serializeTransactionPlan(plan)));
-      expect(transactions.slice(0, -1)).toEqual([...(await close.getRequirements()), tx]);
+      expect(transactions).toEqual([...(await close.getRequirements()), tx]);
       assert(settler != null);
       const tokens = [params.collateralToken, params.loanToken];
       const balances = (account: Address) => readBalances(fork, { account, params });
@@ -954,7 +954,7 @@ describe.sequential('MorphoBlue.close round trip through 0x on Base and Ethereum
           functionName: 'isAuthorized',
           args: [user, ethereumBundle],
         }),
-      ).toBe(false);
+      ).toBe(true);
       expect(
         await fork.readContract({
           address: blue,

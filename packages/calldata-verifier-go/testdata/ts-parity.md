@@ -3,8 +3,8 @@
 Reference: the `@morpho-org/calldata-verifier` source and tests in this repository,
 at the commit that contains this file.
 
-All **607 declarations** are accounted for: **120 mapped** to Go
-tests, **473 ported** as **3606 distinct verifier inputs**, and **14 JS-only**.
+All **637 declarations** are accounted for: **122 mapped** to Go
+tests, **500 ported** as **4313 distinct verifier inputs**, and **15 JS-only**.
 A declaration using `it.each` or `test.each` may expand to multiple tests. The
 parenthesized counts below are distinct verifier inputs per ported declaration.
 
@@ -127,6 +127,20 @@ See [regeneration instructions](parity-generation.md) after a TypeScript change.
 | `blue.test.ts:1177` | does not allow a repay-only call to withdraw collateral | Ported: `TestParityBlue/blue.test.ts:1177` (1) |
 | `blueRequestTerms.test.ts:25` | behavior: %s may end at expires_at, never later | Ported: `TestParityBlue/blueRequestTerms.test.ts:25` (32) |
 | `blueRequestTerms.test.ts:36` | behavior: %s carries the requested origin tag | Ported: `TestParityBlue/blueRequestTerms.test.ts:36` (80) |
+| `blueReviewedLimits.test.ts:189` | default: %s signs at most the limit | Ported: `TestParityBlue/blueReviewedLimits.test.ts:189` (12) |
+| `blueReviewedLimits.test.ts:197` | error: %s refuses an unusable limit | Ported: `TestParityBlue/blueReviewedLimits.test.ts:197` (28) |
+| `blueReviewedLimits.test.ts:205` | behavior: a zero limit accepts only a call that signs zero | Ported: `TestParityBlue/blueReviewedLimits.test.ts:205` (2) |
+| `blueReviewedLimits.test.ts:225` | behavior: a limit above the LLTV cap does not loosen it | Ported: `TestParityBlue/blueReviewedLimits.test.ts:225` (1) |
+| `blueReviewedLimits.test.ts:249` | default: %s moves at most the limit in total | Ported: `TestParityBlue/blueReviewedLimits.test.ts:249` (9) |
+| `blueReviewedLimits.test.ts:257` | behavior: %s with a zero limit accepts no reallocation | Ported: `TestParityBlue/blueReviewedLimits.test.ts:257` (6) |
+| `blueReviewedLimits.test.ts:265` | error: %s refuses an unusable limit | Ported: `TestParityBlue/blueReviewedLimits.test.ts:265` (21) |
+| `blueReviewedLimits.test.ts:284` | default: %s bounds the unit the call encodes | Ported: `TestParityBlue/blueReviewedLimits.test.ts:284` (8) |
+| `blueReviewedLimits.test.ts:293` | error: without %s, a floor in the other unit refuses the call | Ported: `TestParityBlue/blueReviewedLimits.test.ts:293` (2) |
+| `blueReviewedLimits.test.ts:300` | error: %s refuses an unusable limit | Ported: `TestParityBlue/blueReviewedLimits.test.ts:300` (32) |
+| `blueReviewedLimits.test.ts:322` | default: %s approves at most the limit | Ported: `TestParityBlue/blueReviewedLimits.test.ts:322` (30) |
+| `blueReviewedLimits.test.ts:337` | error: %s refuses an unusable limit | Ported: `TestParityBlue/blueReviewedLimits.test.ts:337` (40) |
+| `blueReviewedLimits.test.ts:346` | error: %s is refused on an action that cannot enforce it (%#) | Ported: `TestParityBlue/blueReviewedLimits.test.ts:346` (16) |
+| `blueReviewedLimits.test.ts:372` | signature: an unusable Blue limit is refused before an authorization is returned | Mapped: `TestBlueReviewedLimitsBeforeAuthorization` |
 | `blueSdk.test.ts:64` | requires the Base bundle for a Base Blue supply | Ported: `TestParityBlue/blueSdk.test.ts:64` (2) |
 | `blueSdk.test.ts:86` | verifies an ERC-2612 permit encoded by the Blue supply builder | Ported: `TestParityBlue/blueSdk.test.ts:86` (1) |
 | `blueSdk.test.ts:128` | verifies an SDK-built Blue withdraw in all mode and rejects $pair | Ported: `TestParityBlue/blueSdk.test.ts:128` (3) |
@@ -136,7 +150,7 @@ See [regeneration instructions](parity-generation.md) after a TypeScript change.
 | `blueSdk.test.ts:361` | verifies SDK-built $intent.action and rejects modified parameters | Ported: `TestParityBlue/blueSdk.test.ts:361` (57) |
 | `blueSdk.test.ts:402` | accepts a signed maxLtv up to the safe LTV over the execution buffer and rejects one above it | Ported: `TestParityBlue/blueSdk.test.ts:402` (4) |
 | `calldataCorpus.test.ts:21` | every stored action has a request or is listed as having no rule | JS-only: It checks that the TypeScript tests cover every stored SDK action; the Go tests replay the cases they produce. |
-| `calldataCorpus.test.ts:26` | accepts the stored calls of $name and rejects another target | Ported: `TestParityCorpus/calldataCorpus.test.ts:26` (124) |
+| `calldataCorpus.test.ts:26` | accepts the stored calls of $name and rejects another target | Ported: `TestParityCorpus/calldataCorpus.test.ts:26` (118) |
 | `calldataCorpus.test.ts:35` | refuses the stored calls of $name | Ported: `TestParityCorpus/calldataCorpus.test.ts:35` (6) |
 | `calldataCorpus.test.ts:50` | accepts the stored typed data of $name and rejects another spender | Mapped: `TestCorpusSignatures` |
 | `calldataCorpus.test.ts:83` | refuses the stored typed data of $name | Mapped: `TestCorpusSignatures` |
@@ -168,63 +182,65 @@ See [regeneration instructions](parity-generation.md) after a TypeScript change.
 | `leverage.swapFee.test.ts:334` | [INV-14] behavior: verifies a matching 0x fee (integrator fee: %s) | Ported: `TestParityBlueLeverage/leverage.swapFee.test.ts:334` (10) |
 | `leverage.swapFee.test.ts:363` | error: refuses a malformed intent field %s | Ported: `TestParityBlueLeverage/leverage.swapFee.test.ts:363` (3) |
 | `leverage.swapFee.test.ts:373` | [INV-14] verifies a Delever buy-token fee against the independently approved quote | Ported: `TestParityBlueLeverage/leverage.swapFee.test.ts:373` (7) |
-| `leverage.test.ts:198` | accepts the Lever plan and its approvals, and rejects a lower borrow cap | Ported: `TestParityBlueLeverage/leverage.test.ts:198` (3) |
-| `leverage.test.ts:221` | default: accepts the SDK-built Lever with its approvals and authorization | Ported: `TestParityBlueLeverage/leverage.test.ts:221` (1) |
-| `leverage.test.ts:240` | error: CalldataAmountError on an approval of %s above the pull to a custom-registered bundle | Mapped: `TestBlueLeveragePrerequisites` (the TypeScript test mocks a shipped bundle as custom) |
-| `leverage.test.ts:265` | behavior: accepts one approval covering both pulls | Ported: `TestParityBlueLeverage/leverage.test.ts:265` (1) |
-| `leverage.test.ts:271` | error: CalldataAmountError on an approval of %s, one pull only | Ported: `TestParityBlueLeverage/leverage.test.ts:271` (2) |
-| `leverage.test.ts:281` | behavior: the shipped bundle may receive an unlimited approval, as the SDK requests | Ported: `TestParityBlueLeverage/leverage.test.ts:281` (1) |
-| `leverage.test.ts:292` | behavior: the Lever selector is 0xa4cb68e2 | Mapped: `TestBlueLeverageActions` |
-| `leverage.test.ts:296` | requires exact pulls for the shipped bundle when Lever ends in a revoke | Ported: `TestParityBlueLeverage/leverage.test.ts:296` (2) |
-| `leverage.test.ts:312` | behavior: accepts a Lever that wraps native ETH into the chain's wNative | Ported: `TestParityBlueLeverage/leverage.test.ts:312` (1) |
-| `leverage.test.ts:322` | behavior: accepts a paid reallocation whose penalty the swap cap absorbs | Ported: `TestParityBlueLeverage/leverage.test.ts:322` (1) |
-| `leverage.test.ts:331` | behavior: a Lever without a borrow takes no authorization | Ported: `TestParityBlueLeverage/leverage.test.ts:331` (2) |
-| `leverage.test.ts:344` | error: CalldataAmountError when $field is tampered | Ported: `TestParityBlueLeverage/leverage.test.ts:344` (6) |
-| `leverage.test.ts:357` | error: CalldataAmountError on a maxUint256 maxLtv | Ported: `TestParityBlueLeverage/leverage.test.ts:357` (1) |
-| `leverage.test.ts:363` | behavior: accepts the SDK-built Lever's worst-fill maxLtv well below the cap | Ported: `TestParityBlueLeverage/leverage.test.ts:363` (1) |
-| `leverage.test.ts:372` | behavior: accepts a maxLtv at the cap, getSafeLtv(LLTV) over (1 − ε_cap) rounded up, and refuses one above | Ported: `TestParityBlueLeverage/leverage.test.ts:372` (2) |
-| `leverage.test.ts:382` | error: CalldataAmountError when the intent's $field is $value | Ported: `TestParityBlueLeverage/leverage.test.ts:382` (3) |
-| `leverage.test.ts:395` | error: CalldataTargetError when the market is another one | Ported: `TestParityBlueLeverage/leverage.test.ts:395` (1) |
-| `leverage.test.ts:401` | error: CalldataTargetError when the call is not to the registered bundle | Ported: `TestParityBlueLeverage/leverage.test.ts:401` (2) |
-| `leverage.test.ts:410` | error: CalldataCallError when the call runs another entry point | Ported: `TestParityBlueLeverage/leverage.test.ts:410` (2) |
-| `leverage.test.ts:428` | error: CalldataDecodeError when the calldata does not decode | Ported: `TestParityBlueLeverage/leverage.test.ts:428` (1) |
-| `leverage.test.ts:434` | error: CalldataCallError on a reallocation without a borrow | Ported: `TestParityBlueLeverage/leverage.test.ts:434` (1) |
-| `leverage.test.ts:445` | error: CalldataCallError on an idle allocation split across two entries to the same vault and adapter | Ported: `TestParityBlueLeverage/leverage.test.ts:445` (2) |
-| `leverage.test.ts:458` | error: CalldataFeeError on a reallocation penalty above 1% | Ported: `TestParityBlueLeverage/leverage.test.ts:458` (1) |
-| `leverage.test.ts:468` | error: CalldataAmountError when reallocations move more than the borrow | Ported: `TestParityBlueLeverage/leverage.test.ts:468` (1) |
-| `leverage.test.ts:477` | error: CalldataAmountError when penaltyAssets is not the reallocations' penalty | Ported: `TestParityBlueLeverage/leverage.test.ts:477` (2) |
-| `leverage.test.ts:490` | error: CalldataAmountError on native value without native funding | Ported: `TestParityBlueLeverage/leverage.test.ts:490` (2) |
-| `leverage.test.ts:506` | error: CalldataAmountError when the native value exceeds the wNative pull | Ported: `TestParityBlueLeverage/leverage.test.ts:506` (1) |
-| `leverage.test.ts:519` | behavior: native value may fund a wNative loan-token pull | Ported: `TestParityBlueLeverage/leverage.test.ts:519` (2) |
-| `leverage.test.ts:564` | error: CalldataTargetError on a wrappedNative that is not the chain's wNative, or not zero without value | Ported: `TestParityBlueLeverage/leverage.test.ts:564` (2) |
-| `leverage.test.ts:573` | error: CalldataCallError when more calls than a Lever needs are supplied | Ported: `TestParityBlueLeverage/leverage.test.ts:573` (1) |
-| `leverage.test.ts:582` | error: refuses a swap with an $name | Ported: `TestParityBlueLeverage/leverage.test.ts:582` (9) |
-| `leverage.test.ts:643` | behavior: refused swaps keep the morpho-sdk error as their cause | Ported: `TestParityBlueLeverage/leverage.test.ts:643` (1) |
-| `leverage.test.ts:655` | error: CalldataTargetError when the chain has a bundle but no AllowanceHolder | Ported: `TestParityBlueLeverage/leverage.test.ts:655` (1) |
-| `leverage.test.ts:676` | error: refuses a Lever with a $name | Ported: `TestParityBlueLeverage/leverage.test.ts:676` (12) |
-| `leverage.test.ts:766` | error: CalldataCallError when Morpho is called with anything but setAuthorization | Ported: `TestParityBlueLeverage/leverage.test.ts:766` (1) |
-| `leverage.test.ts:804` | accepts a Delever TransactionPlan with its authorization and rejects a changed cap | Ported: `TestParityBlueLeverage/leverage.test.ts:804` (5) |
-| `leverage.test.ts:835` | default: accepts the SDK-built Delever with its authorization | Ported: `TestParityBlueLeverage/leverage.test.ts:835` (1) |
-| `leverage.test.ts:843` | error: CalldataAmountError when $field is tampered | Ported: `TestParityBlueLeverage/leverage.test.ts:843` (4) |
-| `leverage.test.ts:854` | error: CalldataAmountError on a maxUint256 maxLtv even when the intent requests it | Ported: `TestParityBlueLeverage/leverage.test.ts:854` (1) |
-| `leverage.test.ts:862` | behavior: accepts an SDK-built Delever of a position past the LLTV whose signed maxLtv reaches the LLTV | Ported: `TestParityBlueLeverage/leverage.test.ts:862` (1) |
-| `leverage.test.ts:877` | error: CalldataAmountError when the intent's %s is zero | Ported: `TestParityBlueLeverage/leverage.test.ts:877` (2) |
-| `leverage.test.ts:886` | error: CalldataAmountError on native value | Ported: `TestParityBlueLeverage/leverage.test.ts:886` (1) |
-| `leverage.test.ts:892` | error: CalldataCallError on an approval, since a Delever pulls nothing | Ported: `TestParityBlueLeverage/leverage.test.ts:892` (1) |
-| `leverage.test.ts:898` | error: CalldataAmountError when the Settler floor is below minRepayAssets | Ported: `TestParityBlueLeverage/leverage.test.ts:898` (1) |
-| `leverage.test.ts:931` | default: accepts the SDK-built exact-output Delever with its authorization | Ported: `TestParityBlueLeverage/leverage.test.ts:931` (1) |
-| `leverage.test.ts:949` | error: CalldataAmountError when the intent's $field differs from the signed bound | Ported: `TestParityBlueLeverage/leverage.test.ts:949` (3) |
-| `leverage.test.ts:962` | error: CalldataAmountError when the signed $field is tampered | Ported: `TestParityBlueLeverage/leverage.test.ts:962` (2) |
-| `leverage.test.ts:974` | error: CalldataAmountError when the signed maxCollateralToSell exceeds the encoded AllowanceHolder pull | Ported: `TestParityBlueLeverage/leverage.test.ts:974` (1) |
-| `leverage.test.ts:982` | error: CalldataAmountError when the encoded AllowanceHolder pull exceeds the signed maxCollateralToSell | Ported: `TestParityBlueLeverage/leverage.test.ts:982` (1) |
-| `leverage.test.ts:992` | error: CalldataAmountError when the Settler buys less than the signed minRepayAssets | Ported: `TestParityBlueLeverage/leverage.test.ts:992` (1) |
-| `leverage.test.ts:1004` | accepts a Close TransactionPlan with its authorization and rejects a changed cap | Ported: `TestParityBlueLeverage/leverage.test.ts:1004` (2) |
-| `leverage.test.ts:1022` | default: accepts the SDK-built Close with its authorization | Ported: `TestParityBlueLeverage/leverage.test.ts:1022` (1) |
-| `leverage.test.ts:1026` | error: CalldataAmountError when $field is tampered | Ported: `TestParityBlueLeverage/leverage.test.ts:1026` (3) |
-| `leverage.test.ts:1036` | error: [LeverageCloseWithoutDebtError] CalldataAmountError on a Close without debt, whose floor is zero | Ported: `TestParityBlueLeverage/leverage.test.ts:1036` (1) |
-| `leverage.test.ts:1051` | error: CalldataAmountError on a zero collateral cap | Ported: `TestParityBlueLeverage/leverage.test.ts:1051` (1) |
-| `leverage.test.ts:1057` | error: CalldataTargetError when the swap sells the loan token | Ported: `TestParityBlueLeverage/leverage.test.ts:1057` (1) |
-| `leverage.test.ts:1069` | error: CalldataAmountError on native value | Ported: `TestParityBlueLeverage/leverage.test.ts:1069` (1) |
+| `leverage.test.ts:198` | accepts the Lever plan, which ends with the Lever, and rejects a lower borrow cap | Ported: `TestParityBlueLeverage/leverage.test.ts:198` (2) |
+| `leverage.test.ts:217` | default: accepts the SDK-built Lever with its approvals and authorization | Ported: `TestParityBlueLeverage/leverage.test.ts:217` (1) |
+| `leverage.test.ts:236` | error: CalldataAmountError on an approval of %s above the pull to a custom-registered bundle | Mapped: `TestBlueLeveragePrerequisites` (the TypeScript test mocks a shipped bundle as custom) |
+| `leverage.test.ts:261` | behavior: accepts one approval covering both pulls | Ported: `TestParityBlueLeverage/leverage.test.ts:261` (1) |
+| `leverage.test.ts:267` | error: CalldataAmountError on an approval of %s, one pull only | Ported: `TestParityBlueLeverage/leverage.test.ts:267` (2) |
+| `leverage.test.ts:277` | behavior: the shipped bundle may receive an unlimited approval, as the SDK requests | Ported: `TestParityBlueLeverage/leverage.test.ts:277` (1) |
+| `leverage.test.ts:288` | behavior: the Lever selector is 0xa4cb68e2 | Mapped: `TestBlueLeverageActions` |
+| `leverage.test.ts:292` | requires exact pulls for the shipped bundle when Lever ends in a revoke | Ported: `TestParityBlueLeverage/leverage.test.ts:292` (2) |
+| `leverage.test.ts:308` | behavior: accepts a Lever that wraps native ETH into the chain's wNative | Ported: `TestParityBlueLeverage/leverage.test.ts:308` (1) |
+| `leverage.test.ts:318` | behavior: accepts a paid reallocation whose penalty the swap cap absorbs | Ported: `TestParityBlueLeverage/leverage.test.ts:318` (1) |
+| `leverage.test.ts:327` | behavior: a Lever without a borrow takes no authorization | Ported: `TestParityBlueLeverage/leverage.test.ts:327` (2) |
+| `leverage.test.ts:340` | error: CalldataAmountError when $field is tampered | Ported: `TestParityBlueLeverage/leverage.test.ts:340` (6) |
+| `leverage.test.ts:353` | error: CalldataAmountError on a maxUint256 maxLtv | Ported: `TestParityBlueLeverage/leverage.test.ts:353` (1) |
+| `leverage.test.ts:359` | behavior: accepts the SDK-built Lever's worst-fill maxLtv well below the cap | Ported: `TestParityBlueLeverage/leverage.test.ts:359` (1) |
+| `leverage.test.ts:368` | behavior: accepts a maxLtv at the cap, getSafeLtv(LLTV) over (1 − ε_cap) rounded up, and refuses one above | Ported: `TestParityBlueLeverage/leverage.test.ts:368` (2) |
+| `leverage.test.ts:378` | error: CalldataAmountError when the intent's $field is $value | Ported: `TestParityBlueLeverage/leverage.test.ts:378` (3) |
+| `leverage.test.ts:391` | error: CalldataTargetError when the market is another one | Ported: `TestParityBlueLeverage/leverage.test.ts:391` (1) |
+| `leverage.test.ts:397` | error: CalldataTargetError when the call is not to the registered bundle | Ported: `TestParityBlueLeverage/leverage.test.ts:397` (2) |
+| `leverage.test.ts:406` | error: CalldataCallError when the call runs another entry point | Ported: `TestParityBlueLeverage/leverage.test.ts:406` (2) |
+| `leverage.test.ts:424` | error: CalldataDecodeError when the calldata does not decode | Ported: `TestParityBlueLeverage/leverage.test.ts:424` (1) |
+| `leverage.test.ts:430` | error: CalldataCallError on a reallocation without a borrow | Ported: `TestParityBlueLeverage/leverage.test.ts:430` (1) |
+| `leverage.test.ts:441` | error: CalldataCallError on an idle allocation split across two entries to the same vault and adapter | Ported: `TestParityBlueLeverage/leverage.test.ts:441` (2) |
+| `leverage.test.ts:454` | error: CalldataFeeError on a reallocation penalty above 1% | Ported: `TestParityBlueLeverage/leverage.test.ts:454` (1) |
+| `leverage.test.ts:464` | error: CalldataAmountError when reallocations move more than the borrow | Ported: `TestParityBlueLeverage/leverage.test.ts:464` (1) |
+| `leverage.test.ts:473` | error: CalldataAmountError when penaltyAssets is not the reallocations' penalty | Ported: `TestParityBlueLeverage/leverage.test.ts:473` (2) |
+| `leverage.test.ts:486` | error: CalldataAmountError on native value without native funding | Ported: `TestParityBlueLeverage/leverage.test.ts:486` (2) |
+| `leverage.test.ts:502` | error: CalldataAmountError when the native value exceeds the wNative pull | Ported: `TestParityBlueLeverage/leverage.test.ts:502` (1) |
+| `leverage.test.ts:515` | behavior: native value may fund a wNative loan-token pull | Ported: `TestParityBlueLeverage/leverage.test.ts:515` (2) |
+| `leverage.test.ts:560` | error: CalldataTargetError on a wrappedNative that is not the chain's wNative, or not zero without value | Ported: `TestParityBlueLeverage/leverage.test.ts:560` (2) |
+| `leverage.test.ts:569` | error: CalldataCallError when more calls than a Lever needs are supplied | Ported: `TestParityBlueLeverage/leverage.test.ts:569` (1) |
+| `leverage.test.ts:578` | error: refuses a swap with an $name | Ported: `TestParityBlueLeverage/leverage.test.ts:578` (9) |
+| `leverage.test.ts:639` | behavior: refused swaps keep the morpho-sdk error as their cause | Ported: `TestParityBlueLeverage/leverage.test.ts:639` (1) |
+| `leverage.test.ts:651` | error: CalldataTargetError when the chain has a bundle but no AllowanceHolder | Ported: `TestParityBlueLeverage/leverage.test.ts:651` (1) |
+| `leverage.test.ts:672` | error: refuses a Lever with a $name | Ported: `TestParityBlueLeverage/leverage.test.ts:672` (12) |
+| `leverage.test.ts:762` | error: CalldataCallError when Morpho is called with anything but setAuthorization | Ported: `TestParityBlueLeverage/leverage.test.ts:762` (1) |
+| `leverage.test.ts:800` | accepts a Delever TransactionPlan with its authorization and rejects a changed cap | Ported: `TestParityBlueLeverage/leverage.test.ts:800` (5) |
+| `leverage.test.ts:830` | default: accepts the SDK-built Delever with its authorization | Ported: `TestParityBlueLeverage/leverage.test.ts:830` (1) |
+| `leverage.test.ts:838` | error: CalldataAmountError when $field is tampered | Ported: `TestParityBlueLeverage/leverage.test.ts:838` (4) |
+| `leverage.test.ts:849` | error: CalldataAmountError on a maxUint256 maxLtv even when the intent requests it | Ported: `TestParityBlueLeverage/leverage.test.ts:849` (1) |
+| `leverage.test.ts:857` | behavior: accepts an SDK-built Delever of a position past the LLTV, whose signed maxLtv is 1 wei below the LLTV | Ported: `TestParityBlueLeverage/leverage.test.ts:857` (1) |
+| `leverage.test.ts:871` | error: CalldataAmountError on a maxLtv $name even when the intent requests it | Ported: `TestParityBlueLeverage/leverage.test.ts:871` (3) |
+| `leverage.test.ts:886` | behavior: accepts a maxLtv 1 wei below the LLTV, the highest value a Delever may sign | Ported: `TestParityBlueLeverage/leverage.test.ts:886` (1) |
+| `leverage.test.ts:895` | error: CalldataAmountError when the intent's %s is zero | Ported: `TestParityBlueLeverage/leverage.test.ts:895` (2) |
+| `leverage.test.ts:904` | error: CalldataAmountError on native value | Ported: `TestParityBlueLeverage/leverage.test.ts:904` (1) |
+| `leverage.test.ts:910` | error: CalldataCallError on an approval, since a Delever pulls nothing | Ported: `TestParityBlueLeverage/leverage.test.ts:910` (1) |
+| `leverage.test.ts:916` | error: CalldataAmountError when the Settler floor is below minRepayAssets | Ported: `TestParityBlueLeverage/leverage.test.ts:916` (1) |
+| `leverage.test.ts:949` | default: accepts the SDK-built exact-output Delever with its authorization | Ported: `TestParityBlueLeverage/leverage.test.ts:949` (1) |
+| `leverage.test.ts:967` | error: CalldataAmountError when the intent's $field differs from the signed bound | Ported: `TestParityBlueLeverage/leverage.test.ts:967` (3) |
+| `leverage.test.ts:980` | error: CalldataAmountError when the signed $field is tampered | Ported: `TestParityBlueLeverage/leverage.test.ts:980` (2) |
+| `leverage.test.ts:992` | error: CalldataAmountError when the signed maxCollateralToSell exceeds the encoded AllowanceHolder pull | Ported: `TestParityBlueLeverage/leverage.test.ts:992` (1) |
+| `leverage.test.ts:1000` | error: CalldataAmountError when the encoded AllowanceHolder pull exceeds the signed maxCollateralToSell | Ported: `TestParityBlueLeverage/leverage.test.ts:1000` (1) |
+| `leverage.test.ts:1010` | error: CalldataAmountError when the Settler buys less than the signed minRepayAssets | Ported: `TestParityBlueLeverage/leverage.test.ts:1010` (1) |
+| `leverage.test.ts:1022` | accepts a Close TransactionPlan with its authorization and rejects a changed cap | Ported: `TestParityBlueLeverage/leverage.test.ts:1022` (2) |
+| `leverage.test.ts:1039` | default: accepts the SDK-built Close with its authorization | Ported: `TestParityBlueLeverage/leverage.test.ts:1039` (1) |
+| `leverage.test.ts:1043` | error: CalldataAmountError when $field is tampered | Ported: `TestParityBlueLeverage/leverage.test.ts:1043` (3) |
+| `leverage.test.ts:1053` | error: [LeverageCloseWithoutDebtError] CalldataAmountError on a Close without debt, whose floor is zero | Ported: `TestParityBlueLeverage/leverage.test.ts:1053` (1) |
+| `leverage.test.ts:1068` | error: CalldataAmountError on a zero collateral cap | Ported: `TestParityBlueLeverage/leverage.test.ts:1068` (1) |
+| `leverage.test.ts:1074` | error: CalldataTargetError when the swap sells the loan token | Ported: `TestParityBlueLeverage/leverage.test.ts:1074` (1) |
+| `leverage.test.ts:1086` | error: CalldataAmountError on native value | Ported: `TestParityBlueLeverage/leverage.test.ts:1086` (1) |
 | `leverageRecordedRoutes.test.ts:367` | default: accepts an SDK-built Lever over the recorded WETH to wstETH route | Ported: `TestParityBlueLeverage/leverageRecordedRoutes.test.ts:367` (1) |
 | `leverageRecordedRoutes.test.ts:371` | behavior: accepts the same Lever funding its WETH pull with native ETH | Ported: `TestParityBlueLeverage/leverageRecordedRoutes.test.ts:371` (1) |
 | `leverageRecordedRoutes.test.ts:385` | default: accepts an SDK-built Delever over the recorded WETH to USDC route | Ported: `TestParityBlueLeverage/leverageRecordedRoutes.test.ts:385` (1) |
@@ -248,7 +264,11 @@ See [regeneration instructions](parity-generation.md) after a TypeScript change.
 | `leverageRequest.test.ts:474` | error: refuses a malformed fee report | Mapped: `TestLeverageRequestMalformedFeeReport` |
 | `leverageRequest.test.ts:492` | behavior: a recorded buy-token fee of 15 basis points fits a cap of 15 | Mapped: `TestLeverageRequestBuyTokenFee` |
 | `leverageRequest.test.ts:541` | behavior: a buy-token fee on a Delever is measured on the quoted buy amount | Mapped: `TestLeverageRequestBuyTokenFee` |
+| `leverageRequestLimits.test.ts:43` | behavior: max_ltv caps what a Lever %s may sign | Ported: `TestParityBlueLeverage/leverageRequestLimits.test.ts:43` (16) |
+| `leverageRequestLimits.test.ts:64` | error: a Close request refuses max_ltv under its limits | Ported: `TestParityBlueLeverage/leverageRequestLimits.test.ts:64` (3) |
 | `leverageRequestTerms.test.ts:9` | behavior: a Close carries the requested origin tag | Ported: `TestParityBlueLeverage/leverageRequestTerms.test.ts:9` (4) |
+| `limitApplicability.test.ts:34` | the stored requests cover leverage and Midnight | JS-only: It checks which stored actions the next test uses; the Go tests replay the cases that test produces. |
+| `limitApplicability.test.ts:40` | error: $intent.action refuses every limit it cannot enforce | Ported: `TestParityCorpus/limitApplicability.test.ts:40` (390) |
 | `midnight.sellerReceiver.test.ts:11` | %s | Mapped: `TestMidnightFillSellerReceiver` |
 | `midnight.test.ts:36` | rejects all mode and unknown units on collateral supplies | Ported: `TestParityMidnight/midnight.test.ts:36` (2) |
 | `midnight.test.ts:51` | verifies %s and rejects another market | Mapped: `TestMidnightMarketVectors` |
@@ -361,6 +381,8 @@ See [regeneration instructions](parity-generation.md) after a TypeScript change.
 | `midnightAdapterSdk.test.ts:109` | verifies the SDK call and rejects an altered target or a weaker bound | Ported: `TestParityMidnightAdapter/midnightAdapterSdk.test.ts:109` (800) |
 | `midnightAdapterSdk.test.ts:234` | verifies the SDK call and rejects a weaker bound or another funding source | Ported: `TestParityMidnightAdapter/midnightAdapterSdk.test.ts:234` (800) |
 | `midnightAdapterSdk.test.ts:319` | verifies a buy funded by %o and rejects another funding source | Ported: `TestParityMidnightAdapter/midnightAdapterSdk.test.ts:319` (10) |
+| `midnightFeeLimit.test.ts:58` | default: %s accepts a fee up to the limit | Ported: `TestParityCorpus/midnightFeeLimit.test.ts:58` (9) |
+| `midnightFeeLimit.test.ts:64` | error: %s refuses a higher fee or an unusable limit | Ported: `TestParityCorpus/midnightFeeLimit.test.ts:64` (21) |
 | `midnightMakers.test.ts:337` | default: accepts the Actions API %s fixture | Ported: `TestParityMidnightMakers/midnightMakers.test.ts:337` (6) |
 | `midnightMakers.test.ts:347` | behavior: accepts an SDK-built $action $type publication | Ported: `TestParityMidnightMakers/midnightMakers.test.ts:347` (8) |
 | `midnightMakers.test.ts:356` | behavior: accepts collateral supplied with native funding on make_borrow | Ported: `TestParityMidnightMakers/midnightMakers.test.ts:356` (1) |
@@ -573,6 +595,14 @@ See [regeneration instructions](parity-generation.md) after a TypeScript change.
 | `vaultMidnight.test.ts:32` | deallocates adapter credit only to the parent vault for the resolved units | Ported: `TestParityVaultMidnight/vaultMidnight.test.ts:32` (11) |
 | `vaultMidnight.test.ts:86` | cancels exactly one group through the adapter | Ported: `TestParityVaultMidnight/vaultMidnight.test.ts:86` (9) |
 | `vaultMidnight.test.ts:106` | checks adapter rate publication with isSubRatifier=%s | Ported: `TestParityVaultMidnight/vaultMidnight.test.ts:106` (31) |
+| `vaultReviewedLimits.test.ts:121` | default: a %s deposit approves at most the limit | Ported: `TestParityVault/vaultReviewedLimits.test.ts:121` (12) |
+| `vaultReviewedLimits.test.ts:134` | error: refuses an unusable limit | Ported: `TestParityVault/vaultReviewedLimits.test.ts:134` (7) |
+| `vaultReviewedLimits.test.ts:154` | default: a %s redeems at least the limit | Ported: `TestParityVault/vaultReviewedLimits.test.ts:154` (9) |
+| `vaultReviewedLimits.test.ts:162` | error: a %s refuses an unusable limit | Ported: `TestParityVault/vaultReviewedLimits.test.ts:162` (21) |
+| `vaultReviewedLimits.test.ts:172` | default | Ported: `TestParityVault/vaultReviewedLimits.test.ts:172` (1) |
+| `vaultReviewedLimits.test.ts:176` | error: refuses an exit through another adapter or a malformed limit | Ported: `TestParityVault/vaultReviewedLimits.test.ts:176` (5) |
+| `vaultReviewedLimits.test.ts:185` | error: %s is refused on an action that cannot enforce it (%#) | Ported: `TestParityVault/vaultReviewedLimits.test.ts:185` (9) |
+| `vaultReviewedLimits.test.ts:205` | signature: an unusable reviewed limit is refused before its permit is returned | Mapped: `TestVaultReviewedLimitsBeforePermit` |
 | `vaultSdk.test.ts:80` | binds %s approvals to the requested asset | Ported: `TestParityVault/vaultSdk.test.ts:80` (12) |
 | `vaultSdk.test.ts:171` | verifies a vault deposit with an SDK-encoded ERC-2612 permit | Ported: `TestParityVault/vaultSdk.test.ts:171` (1) |
 | `vaultSdk.test.ts:189` | checks that a %s vault redemption's permit or approval covers the encoded shares | Ported: `TestParityVault/vaultSdk.test.ts:189` (12) |

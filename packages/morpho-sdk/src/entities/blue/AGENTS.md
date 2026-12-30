@@ -92,6 +92,16 @@ params or separately validated fragments. ABI bounds and zero-derived-debt fundi
 eager and can precede failures available only from later clock, RPC, requirement checks, or fresh
 signatures supplied to `buildTx()`. Expiry and RPC facts remain checks at their own boundaries.
 
+## Market liquidity
+
+`withdraw` (assets or shares), `borrow` and `supplyCollateralBorrow` refuse an amount above the liquidity of
+`positionData.market` plus the request's own reallocations with `InsufficientBlueLiquidityError`, as
+`withdrawBuyCallback` does without reallocations. The TransactionPlan preparers share the check
+(`validateBlueLiquidity`), and so does `planTransactionPlanIntent`, through which `evm-simulation` compiles
+intents. It reads only the caller's snapshot: an old one can refuse an amount the market could now pay, or
+accept one it no longer can, and liquidity added earlier in the same batch counts only if the snapshot
+includes it. `refinance` has no such check.
+
 ## Requirements
 
 `getRequirements()` returns only prerequisites used by the selected legs:

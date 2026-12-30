@@ -60,12 +60,16 @@ type MidnightMarketIntent struct {
 	Guard        *MidnightGuard        `json:"guard,omitempty"`
 	MarketParams *MidnightMarketParams `json:"market_params,omitempty"`
 	// Funding permits native value on supported Midnight bundles, including standalone collateral supply.
-	Funding                                  *Funding                     `json:"funding,omitempty"`
-	ReferralFee                              *ReferralFee                 `json:"referral_fee,omitempty"`
-	AllowPartial                             *bool                        `json:"allow_partial,omitempty"`
-	Collateral                               MidnightCollateral           `json:"collateral,omitempty"`
-	CollateralSupplies                       []MidnightCollateralTransfer `json:"collateral_supplies,omitempty"`
-	CollateralWithdrawals                    []MidnightCollateralTransfer `json:"collateral_withdrawals,omitempty"`
+	Funding               *Funding                     `json:"funding,omitempty"`
+	ReferralFee           *ReferralFee                 `json:"referral_fee,omitempty"`
+	AllowPartial          *bool                        `json:"allow_partial,omitempty"`
+	Collateral            MidnightCollateral           `json:"collateral,omitempty"`
+	CollateralSupplies    []MidnightCollateralTransfer `json:"collateral_supplies,omitempty"`
+	CollateralWithdrawals []MidnightCollateralTransfer `json:"collateral_withdrawals,omitempty"`
+	// MaxContinuousFee is the largest market continuous fee per second an order that buys
+	// credit may accept, read from the caller's own market data and never from the response.
+	// Zero accepts none. Nil leaves the encoded fee unchecked. Refused on another action.
+	MaxContinuousFee                         *string `json:"max_continuous_fee,omitempty"`
 	nullGuard, nullSupplies, nullWithdrawals bool
 }
 
@@ -82,6 +86,9 @@ func (i *MidnightMarketIntent) UnmarshalJSON(data []byte) error {
 	decoded.nullGuard = string(raw["guard"]) == "null"
 	decoded.nullSupplies = string(raw["collateral_supplies"]) == "null"
 	decoded.nullWithdrawals = string(raw["collateral_withdrawals"]) == "null"
+	if string(raw["max_continuous_fee"]) == "null" {
+		decoded.MaxContinuousFee = new(string)
+	}
 	*i = MidnightMarketIntent(decoded)
 	return nil
 }
@@ -187,6 +194,13 @@ func verifyMidnight(intent MidnightMarketIntent, calls []CalldataCall, chain Dep
 }
 
 func verifyMidnightCalls(intent MidnightMarketIntent, take *MidnightTakeIntent, calls []CalldataCall, chain Deployment) ([]DecodedCalldataCall, error) {
+	switch intent.Action {
+	case "midnight.lend", "midnight.take_lend", "midnight.market_repay":
+	default:
+		if intent.MaxContinuousFee != nil {
+			return nil, &CalldataUnsupportedError{detail("max_continuous_fee", lastCall(calls), nil)}
+		}
+	}
 	call, err := selectMain(calls, math.MaxInt)
 	if err != nil {
 		return nil, err
@@ -589,6 +603,13 @@ func (c midnightContext) buy(args []any, unit string) ([]midnightPull, error) {
 	}
 	if err := c.fee(args[8].(*big.Int), args[9].(common.Address), direct || repay); err != nil {
 		return nil, err
+	}
+	feeLimit, err := optionalCap(c.intent.MaxContinuousFee, "max_continuous_fee", c.call)
+	if err != nil {
+		return nil, err
+	}
+	if feeLimit != nil && args[10].(*big.Int).Cmp(feeLimit) > 0 {
+		return nil, amountError("max_continuous_fee", c.call)
 	}
 	maxAssets := target
 	if unit == "units" {

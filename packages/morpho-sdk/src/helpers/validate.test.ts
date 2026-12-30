@@ -28,6 +28,7 @@ import {
   ExcessiveSlippageToleranceError,
   InconsistentReallocationPenaltyError,
   InputExceedsMaxError,
+  InsufficientBlueLiquidityError,
   InvalidBigIntInputError,
   InvalidMidnightNativeAmountTypeError,
   InvalidReallocationAddressError,
@@ -61,6 +62,7 @@ import {
   getPositionHealthAfterWithdrawMaxLtv,
   getPositionHealthMaxLtv,
   validateAccrualPosition,
+  validateBlueLiquidity,
   validateChainId,
   validateMarketParamsId,
   validateMidnightBorrowHealth,
@@ -1363,6 +1365,36 @@ describe('validateWithdrawAmount', () => {
       }),
     ).toThrow(WithdrawExceedsSupplyError);
   });
+});
+
+describe('validateBlueLiquidity', () => {
+  const market = { id: marketParams.id, liquidity: 100n };
+
+  test('default: accepts exactly the market liquidity', () => {
+    expect(() => validateBlueLiquidity({ market, assets: 100n })).not.toThrow();
+  });
+
+  test('behavior: counts every reallocated asset', () => {
+    expect(() =>
+      validateBlueLiquidity({
+        market,
+        assets: 130n,
+        reallocations: [{ assets: 10n }, { assets: 20n }],
+      }),
+    ).not.toThrow();
+  });
+
+  test.each([
+    { assets: 101n, reallocations: undefined, liquidity: 100n },
+    { assets: 131n, reallocations: [{ assets: 10n }, { assets: 20n }], liquidity: 130n },
+  ])(
+    'error: InsufficientBlueLiquidityError one unit above $liquidity',
+    ({ assets, reallocations, liquidity }) => {
+      expect(() => validateBlueLiquidity({ market, assets, reallocations })).toThrow(
+        new InsufficientBlueLiquidityError({ market: market.id, assets, liquidity }),
+      );
+    },
+  );
 });
 
 describe('validateWithdrawShares', () => {

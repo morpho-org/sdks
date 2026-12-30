@@ -1,5 +1,68 @@
 # @morpho-org/evm-simulation
 
+## 9.12.0
+
+### Minor Changes
+
+- A Blue Delever now signs a `maxLtv` at most 1 wei below the market's LLTV. `computeDeleverLimits`, `MorphoBlue.delever` and `prepareBlueDelever` sign the lower of the previous value and `LLTV − LEVERAGE_DELEVER_MAX_LTV_MARGIN`, a new exported constant (1 wei, WAD-scaled). Before, a position within 0.25% of the LLTV, or past it, signed a value at or above the LLTV: at 85.828% on an 86% LLTV market, 86.0431%. The Delevers that build are unchanged, and a position at or past the LLTV can still reduce risk. At an identical oracle price in the bundle's check and in Morpho Blue's, only a Delever whose final LTV, rounded up, is exactly the LLTV, which Morpho Blue accepts, now reverts in the bundle with `LtvExceeded`; if the price the bundle reads at the end is lower, it also refuses a final LTV at or above the LLTV at that read.
+
+  `simulate()` in `@morpho-org/evm-simulation` now fails a `blueDelever` whose signed `maxLtv` is at or above the LLTV with `LeverageOperationMismatchError` (`reason: "unsafeMaxLtv"`), and `@morpho-org/calldata-verifier` and the Go verifier refuse a `blue.delever` whose `maxLtv` is at or above the LLTV with their `max_ltv` amount error. They previously refused only `type(uint256).max`, so they now refuse a near-liquidation Delever built by an earlier `@morpho-org/morpho-sdk`, a stored plan included: build it again with this version, and upgrade a service that rebuilds a transaction to compare it together with the one that builds it. Transactions already signed are not affected onchain.
+
+  The bound adds no margin over Morpho Blue's health check, and does not protect a position from a price drop after execution or from a lagging oracle.
+
+- `simulate` and `simulateTransactionPlan` report more malformed RPC replies as `InvalidSimulationResponseError`. Every reply that changes class already failed the simulation, and none that passed now fails.
+
+  With viem 2.58.1 and later, viem rejects an unbatched HTTP reply whose JSON body has neither `result` nor `error`. The SDK reported that rejection as `RpcTransportError`, like an outage. It is now `InvalidSimulationResponseError`.
+
+  These replies also change class, and are the full list with viem before 2.58.1:
+
+  - Block lookup answered without a `result`: `RpcTransportError` before, `InvalidSimulationResponseError` now. A `"result": null` reply, which a lagging node sends, stays `RpcTransportError`.
+  - Contract-code lookup answered without a `result`: `SimulationValidationError` before, `InvalidSimulationResponseError` now.
+  - Token, market, oracle or 0x Settler registry read answered with a body that is not JSON or is the JSON value `null`: `RpcTransportError` before, `InvalidSimulationResponseError` now. For token and market reads, a plain-text body containing "execution reverted" was `SlippageCheckUnavailableError` or `ApprovalCheckUnavailableError`.
+  - HTTP batch reply that is not an array answering every request: `RpcTransportError` before, `InvalidSimulationResponseError` now.
+  - JSON-RPC error `-32603` with the exact message "Missing response for request." and no HTTP failure status: `RpcTransportError` before, `InvalidSimulationResponseError` now. viem 2.58 makes up this error for a request that a batch reply leaves out, and the SDK cannot tell it from a provider's own. With an HTTP failure status, such as 503, it stays `RpcTransportError`.
+
+  These replies are not covered, and keep the behavior they had:
+
+  - One item without a `result` inside an HTTP batch, on a token, market, oracle or registry read, reads as empty return data on every viem version. So does an unbatched one with viem before 2.58.1. A required read still fails. A 0x Settler registry read, or the oracle read of a Delever or Close, only adds a warning, so the simulation can pass.
+  - A block with a value viem cannot format, such as a `number` that is not a quantity, gives `RpcTransportError`.
+  - A required token or market read answered with an HTTP error can fail as `SlippageCheckUnavailableError` or `ApprovalCheckUnavailableError` instead of `RpcTransportError`, for example when the error's text contains "execution reverted".
+
+  viem gives these rejections no error code, so the SDK recognises them by viem's wording. A later viem release can reword them and bring `RpcTransportError` back; the simulation still fails.
+
+  During a provider outage, an HTML error page served as `application/json` now also gives `InvalidSimulationResponseError` on token, market, oracle and registry reads, because viem drops its HTTP status. An app that lets users continue past `RpcTransportError` blocks them there until the provider recovers or the app uses another RPC. To keep `RpcTransportError`, pass the README's `fetchFn`, which drops `content-type` from non-2xx responses.
+
+  Connection errors from an app's own provider, passed through viem's `custom()` transport, can change class too. When the provider rejects with a `TypeError`, a token, market, oracle or 0x Settler registry read gave `RpcTransportError` before and gives `InvalidSimulationResponseError` now, for example for `terminated` or `The network connection was lost.`. It stays `RpcTransportError` when the message starts with `fetch failed`, `Failed to fetch`, `Load failed`, `NetworkError when attempting` or `Network request failed`. Block, code and simulation requests already gave `InvalidSimulationResponseError` for every such `TypeError`.
+
+  Other network failures, timeouts, HTTP error replies and JSON-RPC errors are reported as before, including network failures of viem's `http()` transport.
+
+  When your app requires simulation, block signing on both `RpcTransportError` and `InvalidSimulationResponseError`: with either one, the transaction was not verified.
+
+  `classifyError` in `@morpho-org/test/chaos` classifies viem 2.58's error for a body without `result` or `error` as `integrity` instead of `infra`.
+
+- Blue Lever, Delever and Close TransactionPlans now request the same prerequisites as the Blue entity for the ZeroExLeverageBundlesV1 shipped in the SDK registry. Lever approvals are unlimited, capped per token by `MAX_TOKEN_APPROVALS`, with a zero reset first for approve-once tokens. A missing bundle authorization is granted before the action and left in place, so the action is the last step. For a bundle registered with `registerCustomAddresses`, plans keep exact approvals and still revoke the grant after the action. Plans stored by earlier versions still restore and build.
+
+  `simulateTransactionPlan` accepts a leverage plan that grants the shipped bundle without revoking it, still accepts a stored plan that revokes it, and still requires the revoke after a grant to a registered bundle.
+
+### Patch Changes
+
+- Refuse a Morpho Blue withdrawal or borrow the market cannot pay before anything is signed, with `InsufficientBlueLiquidityError`. It used to build a transaction that reverted onchain with `insufficient liquidity`.
+
+  - `client.morpho.blue(...)`: `withdraw` (by assets or by shares), `borrow` and `supplyCollateralBorrow`.
+  - TransactionPlan: `prepareBlueWithdraw`, `prepareBlueBorrow`, `prepareBlueSupplyCollateralBorrow`, and `planTransactionPlanIntent` for the same three intents.
+  - `wdk-protocol-lending-morpho-evm`: `borrow`, `quoteBorrow` and `getBorrowRequirements`. The package now exports the error class.
+  - `evm-simulation`: `toTransactionPlanIntentLimits(intent)` and `toSimulationLimits({ intent })` throw `SimulationValidationError` for such an intent, and `simulateTransactionPlan` reports it in `failures` before any RPC request, with `InsufficientBlueLiquidityError` as the `cause`. This includes a plan that an older `morpho-sdk` prepared.
+
+  The limit is the liquidity of the market in the position snapshot you pass, plus the assets of the reallocations in the same request. An amount equal to the limit is accepted, and one base unit more is refused. A withdrawal by shares is checked on the assets those shares are worth in the snapshot, rounded down. The calldata of accepted requests is unchanged.
+
+  The check reads only that snapshot:
+
+  - An old snapshot can be wrong both ways: the SDK can refuse an amount the market could now pay, or accept one it no longer can. After a refusal, fetch the position again and rebuild. Blue still enforces liquidity when the transaction executes.
+  - Liquidity that an earlier call of the same batch adds, such as a supply or a repayment, isn't seen. If your app does this, pass a snapshot that already includes it, but not the reallocations you pass with the request, which the SDK adds itself.
+
+- Updated dependencies
+  - @morpho-org/morpho-sdk@10.18.0
+
 ## 9.11.0
 
 ### Minor Changes

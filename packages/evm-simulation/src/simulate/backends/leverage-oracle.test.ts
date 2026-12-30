@@ -2,8 +2,9 @@ import { type Address, createClient, type Hex, http } from 'viem';
 import { base } from 'viem/chains';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { RpcTransportError } from '../../errors.js';
+import { InvalidSimulationResponseError, RpcTransportError } from '../../errors.js';
 import {
+  keepErrorStatus,
   type OraclePriceAnswer,
   oraclePriceRpcResponse,
   simulationClientFor,
@@ -93,6 +94,33 @@ describe.sequential('readLeverOraclePrices', () => {
     async (answer) => {
       stubOracles({ [TEST_LEVER_ORACLE]: answer });
       await expect(read([TEST_LEVER_ORACLE])).rejects.toBeInstanceOf(RpcTransportError);
+    },
+  );
+
+  test('error: InvalidSimulationResponseError when the reply is not JSON', async () => {
+    stubOracles({ [TEST_LEVER_ORACLE]: 'notJson' });
+    await expect(read([TEST_LEVER_ORACLE])).rejects.toBeInstanceOf(InvalidSimulationResponseError);
+  });
+
+  test.each([
+    {
+      name: 'viem drops the status',
+      fetchFn: undefined,
+      ErrorClass: InvalidSimulationResponseError,
+    },
+    { name: 'fetchFn keeps the status', fetchFn: keepErrorStatus, ErrorClass: RpcTransportError },
+  ])(
+    'error: $ErrorClass.name for an HTML 503 page labelled JSON when $name',
+    async ({ fetchFn, ErrorClass }) => {
+      fetchMock.mockImplementation(
+        async () =>
+          new Response('<html>down</html>', {
+            status: 503,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+      );
+      const client = simulationClientFor('https://rpc.example', 8453, undefined, fetchFn);
+      await expect(read([TEST_LEVER_ORACLE], { client })).rejects.toBeInstanceOf(ErrorClass);
     },
   );
 

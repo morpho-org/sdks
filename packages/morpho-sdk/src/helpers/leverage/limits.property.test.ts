@@ -245,9 +245,82 @@ describe('[INV-12] Leverage maxLtv', () => {
     },
   );
 
-  // SDK divergence: a Delever is capped at the LTV of doing nothing, not at the safe LTV, so from an LTV
-  // within the cap buffer (0.25%) of the LLTV the execution buffer signs a maxLtv at or above the LLTV.
-  test.fails.prop(
+  const nearLltv = fc
+    .record({
+      lltv: scenario.map(({ lltv }) => lltv),
+      // Debt in parts per million of the LLTV debt: from 90% of the LLTV to 1% past it.
+      debtPpm: fc.bigInt({ min: 900_000n, max: 1_010_000n }),
+      soldPpm: fc.bigInt({ min: 1n, max: 200_000n }),
+      // Loan received per collateral sold, in parts per million of the oracle price.
+      fillPpm: fc.bigInt({ min: 900_000n, max: 1_100_000n }),
+      collateral: fc.bigInt({ min: 10n ** 6n, max: 10n ** 30n }),
+      exactOutput: fc.boolean(),
+    })
+    .map((s) => {
+      const sold = MathLib.max((s.collateral * s.soldPpm) / 1_000_000n, 1n);
+      const repaid = MathLib.max((sold * s.fillPpm) / 1_000_000n, 1n);
+      return {
+        ...s,
+        sold,
+        repaid,
+        debt: (MathLib.wMulDown(s.collateral, s.lltv) * s.debtPpm) / 1_000_000n,
+      };
+    });
+
+  test.prop([nearLltv], { numRuns: 2_000 })(
+    'behavior: Delever in either mode, from a position near or past the LLTV, signs the unbounded rule when it is below the LLTV and LLTV − 1 otherwise, and refuses only on the worst fill',
+    (s) => {
+      const leverageData = makeLeverageData({
+        lltv: s.lltv,
+        price: ORACLE_PRICE_SCALE,
+        collateral: s.collateral,
+        debt: s.debt,
+      });
+      const result = attempt(() =>
+        computeDeleverLimits({
+          quote: s.exactOutput
+            ? { mode: 'exactOutput', maxSellAmount: s.sold, buyAmount: s.repaid }
+            : {
+                mode: 'exactInput',
+                sellAmount: s.sold,
+                buyAmount: s.repaid,
+                minBuyAmount: s.repaid,
+              },
+          slippage: 0n,
+          leverageData,
+        }),
+      );
+      const { position } = leverageData;
+      const doNothingLtv = position.ltv;
+      assert(doNothingLtv != null);
+      const value = s.collateral - s.sold;
+      const worstDebt =
+        s.repaid > position.borrowAssets
+          ? undefined
+          : position.repay(s.repaid, 0n).position.borrowAssets;
+      // The refusals of main: a repay above the debt, a worst fill Blue would refuse, or one that raises the LTV.
+      const builds =
+        worstDebt !== undefined &&
+        worstDebt <= MathLib.wMulDown(value, s.lltv) &&
+        worstDebt <= MathLib.wMulDown(value, doNothingLtv);
+      expect(result.ok).toBe(builds);
+      if (!result.ok || worstDebt === undefined) {
+        return;
+      }
+      const worstLtv = MathLib.wDivUp(worstDebt, value);
+      const unbounded = getExecutionMaxLtv({ ltv: worstLtv, cap: doNothingLtv });
+      const { maxLtv } = result.value;
+      expect(maxLtv).toBeLessThan(s.lltv);
+      expect(maxLtv).toBe(unbounded < s.lltv ? unbounded : s.lltv - 1n);
+      // The signed value covers the worst fill, except a worst fill whose LTV rounds up to exactly the LLTV.
+      expect(worstDebt <= MathLib.wMulDown(value, maxLtv)).toBe(worstLtv < s.lltv);
+    },
+  );
+
+  // A Delever is capped at the LTV of doing nothing, not at the safe LTV, so from an LTV within the cap buffer
+  // (0.25%) of the LLTV the execution buffer alone would sign a maxLtv at or above the LLTV: the bound at
+  // LLTV − LEVERAGE_DELEVER_MAX_LTV_MARGIN keeps it below.
+  test.prop(
     [
       fc.record({
         lltv: scenario.map(({ lltv }) => lltv),

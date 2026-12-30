@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { createRequire, registerHooks } from "node:module";
 import { isDeepStrictEqual } from "node:util";
 
@@ -43,8 +43,15 @@ registerHooks({
 });
 
 const require = createRequire(import.meta.url);
-const read = (name) => JSON.parse(readFileSync(new URL(`testdata/${name}`, import.meta.url), "utf8"));
-const families = ["vault", "blue", "midnight", "offers", "makers", "proof", "leverage", "adapter", "rolling", "corpus"];
+const testdata = new URL("testdata/", import.meta.url);
+const readText = (name) => readFileSync(new URL(name, testdata), "utf8");
+const read = (name) => JSON.parse(readText(name));
+const families = readdirSync(testdata).flatMap((name) => /^ts-parity-(.+)\.json$/.exec(name)?.[1] ?? []).sort();
+// How many cases generate-parity.py says it captured from each TypeScript test.
+const inventory = Object.fromEntries(
+  [...readText("ts-parity.md").matchAll(/^\| `([^`]+)` \| .* \| Ported: `[^`]+` \((\d+)\) \|$/gm)]
+    .map(([, test, count]) => [test, Number(count)]),
+);
 const staticFamilies = ["vault", "blue", "midnight", "midnight-offers"];
 const intentJSONVectors = read("intent-json-vectors.json");
 const defaultJWKS = read("action-proof-jwks.json");
@@ -139,6 +146,16 @@ function replay(label, verifier, registry) {
     return cases.map((raw, index) => ({ family, index, ...parityCase(raw, strings) }));
   });
   const parityCount = parityCases.length;
+  const captured = {};
+  for (const { name } of parityCases) {
+    const test = name.replace(/\/\d+$/, "");
+    captured[test] = (captured[test] ?? 0) + 1;
+  }
+  for (const test of Object.keys({ ...inventory, ...captured })) {
+    if (captured[test] === inventory[test]) continue;
+    mismatches++;
+    console.error(`${label}: ${captured[test] ?? 0} cases replayed for ${test}, ${inventory[test] ?? 0} listed in ts-parity.md`);
+  }
   function replayParity(cases) {
     for (const { family, index, intent, calls, proof, decoded, error: expected, hasCause, registry: deployment } of cases) {
       if (deployment) {

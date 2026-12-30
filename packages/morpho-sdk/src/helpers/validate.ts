@@ -2,6 +2,7 @@ import {
   type AccrualPosition,
   getChainAddresses,
   type InputMarketParams,
+  type Market,
   type MarketId,
   type MarketParams,
   MarketUtils,
@@ -25,6 +26,7 @@ import {
   ExcessiveSlippageToleranceError,
   InconsistentReallocationPenaltyError,
   InputExceedsMaxError,
+  InsufficientBlueLiquidityError,
   InvalidBigIntInputError,
   InvalidMidnightNativeAmountTypeError,
   InvalidReallocationAddressError,
@@ -1121,6 +1123,36 @@ export const validateWithdrawShares = (params: {
       supplyShares: positionData.supplyShares,
       market: marketId,
     });
+  }
+};
+
+/**
+ * Validates that a Blue market can pay a withdrawal or borrow: its liquidity plus the assets the
+ * request's own reallocations supply to it must cover the amount. Interest adds the same assets to
+ * total supply and total borrow, so the snapshot needs no accrual.
+ *
+ * @internal
+ * @param params - Validation parameters.
+ * @param params.market - Snapshot of the market that pays out.
+ * @param params.assets - Gross loan assets taken out, in base units.
+ * @param params.reallocations - Reallocations into `market` executed before the payout; penalties don't reduce them.
+ * @throws {InsufficientBlueLiquidityError} when `assets` exceeds the liquidity and reallocated assets combined.
+ */
+export const validateBlueLiquidity = ({
+  market,
+  assets,
+  reallocations = [],
+}: {
+  readonly market: Pick<Market, 'id' | 'liquidity'>;
+  readonly assets: bigint;
+  readonly reallocations?: readonly { readonly assets: bigint }[];
+}): void => {
+  const liquidity = reallocations.reduce(
+    (total, reallocation) => total + reallocation.assets,
+    market.liquidity,
+  );
+  if (assets > liquidity) {
+    throw new InsufficientBlueLiquidityError({ market: market.id, assets, liquidity });
   }
 };
 

@@ -35,6 +35,8 @@ The packages below are lower-level building blocks. Use them only if `@morpho-or
 - [**`@morpho-org/blue-sdk`**](./packages/blue-sdk/): Framework-agnostic package that defines Morpho Blue and vault entity classes (such as `Market`, `Position`, `Token`, `Vault`, `VaultV2`)
 - [**`@morpho-org/morpho-ts`**](./packages/morpho-ts/): Shared primitives used by every package: address and deployment registries, fixed-point math, typed errors, time conversion and numeric formatting
 - [**`@morpho-org/evm-simulation`**](./packages/evm-simulation/): EVM simulation engine for Morpho transactions, backed by `eth_simulateV1`, signature authorization handling, and bundle-periphery retention checks
+- [**`@morpho-org/calldata-verifier`**](./packages/calldata-verifier/): TypeScript verifier for whole Morpho Actions API responses, including the response proof and any calls or signature requests
+- [**`calldata-verifier-go`**](./packages/calldata-verifier-go/): Go port for verifying the same Morpho Actions API responses
 
 ### Testing
 

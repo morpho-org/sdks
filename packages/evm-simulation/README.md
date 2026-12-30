@@ -70,6 +70,12 @@ Every call inside `eth_simulateV1`, including preparation calls, state reads and
 
 The client's transport must reach a JSON-RPC endpoint that supports `eth_simulateV1`. Requests send `validation: false` so gas is not charged. Monad (chain 143) requires a node supporting `validation: false` (v0.17.0 or later). With validation enabled the node can charge the sender for the full gas limit of every simulated read and reject a valid transaction. The SDK pins Monad simulations to the `finalized` block by default because its `latest` block is not final — supply a finalized block when passing `block`. On Monad, `gasUsed` reports the call's gas limit, not the gas consumed. Set `blockOverrides.gasLimit` in `options` to send that gas limit as the simulated block's `blockOverrides.gasLimit`; without it, no block override is sent. Set `callGasLimit` in `options` to send it as `gas` on every simulated call, including state reads and assertions. Without it, user transactions, preparations and assertions carry no `gas`, while the read-only balance and position reads the SDK inserts carry at most 1,000,000 gas each and, split equally, 15,000,000 or half the pinned block's gas limit together, whichever is less; a node whose block response omits `gasLimit` gets the 15,000,000 budget (none when `blockOverrides.gasLimit` is set, or when the reads would get under 100,000 each, as with more than 150 reads in a 30M block or more than 15 in HyperEVM's 3M small blocks, which leaves them at the node default as before). Three cases can still fail the request or a call, never pass a bad bundle: on reth-style nodes, which split the leftover block gas among calls without `gas`, the reads' explicit gas (up to half the block) leaves less for user transactions, preparations and assertions than before, and the added retention reads shrink each call's share in plans whose reads carry no SDK gas; on geth-style nodes, explicit read gas above the gas left after near-block-filling transactions gets the request rejected. Split such bundles or set `callGasLimit` or `blockOverrides.gasLimit`. Nodes such as Monad, which reserve 150M gas per call without `gas`, keep room for user transactions, and reth-style nodes, which reject a block whose explicit call gas exceeds its gas limit, keep half of a 30M block for them. `callGasLimit` applies to every call, including the retention reads, so size it to fit the node's total: on Monad, calls × `callGasLimit` must stay under its 1.6B simulation cap. A call that needs more gas than `callGasLimit` runs out of gas and fails as a revert or a read/assertion failure, so set it above the heaviest expected call. On geth-style nodes, it must also fit in the gas left in the simulated block. Set `parentHashCheck` in `options` to turn on or off the check that the simulated block's `parentHash` is the pinned block hash. It defaults to off on Stable (chain 988), whose nodes report a `parentHash` that never matches the pinned block, and on for every other chain. The block number and timestamp checks always apply. `options.timeoutMs` (default 5000) is one deadline for the whole simulation: after it passes, no further read starts and the report fails with `RpcTransportError`. It cannot abort a request your transport has already sent, so set the transport's `timeout` (viem's default is 10 s) to at most `timeoutMs`. viem reports an HTTP error reply whose body is not JSON but is labeled `application/json` as a status-less parse failure, which the SDK reports as `InvalidSimulationResponseError`; to keep such replies an `RpcTransportError`, pass a `fetchFn` that drops `content-type` from non-2xx responses. RPC failures, timeouts and reverts are reported as typed failures. Parsing and retention diagnostics are returned in `report.warnings`; the SDK performs no logging.
 
+The `InvalidSimulationResponseError` for a mislabeled HTTP error page applies to every request, metadata reads included.
+
+With viem's `custom()` transport, a connection error can also be an `InvalidSimulationResponseError`: that is how the SDK reports a `TypeError` your provider rejects with, such as `terminated`. Only token, market, oracle and 0x Settler registry reads keep it an `RpcTransportError`, and only when its message starts with `fetch failed`, `Failed to fetch`, `Load failed`, `NetworkError when attempting` or `Network request failed`. When your app requires simulation, block signing on both classes.
+
+Don't read the cause of a failure from its class alone. A required token or market read can fail as `SlippageCheckUnavailableError` or `ApprovalCheckUnavailableError` although the RPC answered with an HTTP error, for example when the error's text contains "execution reverted". A block with a value viem cannot format fails as `RpcTransportError`. One reply without a `result` inside an HTTP batch counts as empty return data on token, market, oracle and 0x Settler registry reads, as does any such reply with viem before 2.58.1: a required read still fails, while a registry or exit-oracle read only adds a warning.
+
 Use one trusted RPC backend on the configured chain for the entire simulation.
 The endpoint must accept `{ blockHash, requireCanonical: true }` on
 `eth_simulateV1`, on `eth_getCode` for target and delegate code, and on
@@ -263,7 +269,9 @@ console.log(preview.outcome.tokenDeltas, preview.outcome.grants);
   spender and the Morpho authorizations it needs, and only signature requests its operation uses
   with the same token, spender or authorized address. A Lever, Delever or Close may also approve
   each token its leverage bundle pulls to that bundle, and authorize the bundle on Morpho before the
-  operation when it needs to, in which case exactly one revocation of the same bundle follows it.
+  operation when it needs to. A grant to the shipped bundle may stay in place; one matching
+  revocation is still accepted for older stored plans. A grant to an integrator-registered
+  bundle must be followed by exactly one revocation of that bundle.
   A direct Midnight operation may approve each token it pulls to its spender (Midnight core, or
   MidnightBundlesV2 for a native collateral supply and a repayment), and authorize
   MidnightBundlesV2 on Midnight before the operation when it needs to. The first difference fails as
@@ -387,7 +395,11 @@ console.log(preview.outcome.tokenDeltas, preview.outcome.grants);
   `chainMismatch` (also for an intent on another chain), `intentMismatch` (a plan that differs
   from its intent), `unsupportedLimits` (an intent without a derivation yet) and, outside preview,
   `pendingSignatures`; malformed `reads`, `readsBefore` or `limits`, a malformed intent or one
-  without `params.now`, and a call without `intent` are `SimulationValidationError`.
+  without `params.now`, and a call without `intent` are `SimulationValidationError`. So is an intent
+  morpho-sdk would refuse to prepare, whatever the simulated block holds: a Blue withdrawal or borrow
+  above the liquidity of the intent's position snapshot plus its reallocations fails with
+  `InsufficientBlueLiquidityError` as its `cause`, even when an older morpho-sdk prepared the plan.
+  `toTransactionPlanIntentLimits(intent)` and `toSimulationLimits({ intent })` throw the same error.
 - **Expiry** is checked against the simulated block. A plan whose `expiresAt` is before that
   block's timestamp fails as `expired`, unless one of its steps enforces a deadline equal to
   `expiresAt` onchain first, in which case it reverts and fails as `SimulationRevertedError`.
@@ -575,17 +587,19 @@ calls. The generic `toSimulationLimits` throws for them.
 #### Exact control effects
 
 To simulate a Blue leverage TransactionPlan, pass all built transactions in order,
-including any grant before the leverage call and its matching revoke afterward.
-The existing Morpho authorization checks recognize both calls. This simulates
-cleanup as a separate transaction; a reverted or truncated submission does not
-automatically undo a grant.
+including any grant before the leverage call. For the leverage bundle morpho-ts
+ships, the plan leaves that grant in place, like the Blue entity, so the leverage
+call is the last transaction. Plans stored by earlier SDK versions may still end in
+a revoke of the same bundle; `simulateTransactionPlan` accepts that step when the
+plan granted the bundle. For a bundle registered with `registerCustomAddresses`,
+a plan that grants it ends with the matching revoke.
 
-Those checks only reject grants that are not allowed; they never require the
-revoke. If the bundle is already authorized and the plan has no grant step,
-leave out the revoke effect. For plans that add a temporary grant, declare
-the revoke as an exact effect on the last transaction so a missing revoke,
-or one aimed at another bundle, fails with `SimulationEffectError`. An
-effect without `txIdx` binds to the last caller transaction (see below):
+The existing Morpho authorization checks only reject grants that are not allowed;
+they never require the grant or the revoke. To require the grant, declare it as an
+exact effect on its transaction; leave it out when the bundle is already authorized
+and the plan has no grant step. When the plan ends with a revoke, also declare an
+`isAuthorized: false` effect on the last transaction so a missing revoke, or one
+aimed at another bundle, fails with `SimulationEffectError`:
 
 ```ts
 // Plan steps carry an `action` and no `from`; simulate takes plain calls.
@@ -597,7 +611,7 @@ const transactions = buildTransactions(plan).map(({ to, data, value }) => ({
 }));
 
 await simulate(client, {
-  transactions, // grant, leverage call, revoke
+  transactions, // approvals, grant, leverage call (shipped bundle)
   limits: {
     operations: [leverageLimit],
     effects: [
@@ -605,7 +619,8 @@ await simulate(client, {
         type: "blueAuthorization",
         authorizer: account,
         authorized: bundle,
-        isAuthorized: false,
+        isAuthorized: true,
+        txIdx: grantIndex,
       },
     ],
   },
@@ -1180,6 +1195,9 @@ zero amounts do not produce findings. Native movements come from `traceTransfers
 Preparation transfers already fail separately; together these checks cover transactions and
 preparations. Assertion calls are not transfer-checked and [must be view calls](#assertions).
 
+Gensyn Mainnet's registered wrapped-native token is treated as non-mirroring:
+its wrap and unwrap events do not normally emit matching ERC-20 `Transfer` events.
+
 Verified paired emitters have a directional, chain-scoped exception. When a listed
 primary token is spendable, every transfer from its paired emitter is ignored by
 the sender-outflow check on that chain. No primary transfer evidence, transaction,
@@ -1206,8 +1224,10 @@ has been verified for this registry.
 
 The same post-transfer stage reports a non-blocking `UNEXPECTED_POSITION_CHANGE`
 warning when a registered Morpho Blue or Midnight position-decreasing event acts
-for the simulation owner outside the declared operations, when an adapter that a
-`midnightAdapterSell` or `midnightAdapterBuy` names buys as taker in a nonzero
+for the simulation owner outside the declared operations. Blue and Midnight
+`Liquidate` events are attributed to the borrower and are never a declared effect.
+The stage also warns when an adapter named by `midnightAdapterSell` or
+`midnightAdapterBuy` buys as taker in a nonzero
 Midnight `Take` on a market no `midnightAdapterBuy` of that adapter declares,
 when a matching event cannot be decoded, or when a refinance market-parameter read fails, cannot
 be decoded or returns a non-zero tuple for another market. That last case uses
@@ -1961,14 +1981,14 @@ operation's entry point on its market and fails with
 `LeverageOperationMismatchError` (`LEVERAGE_OPERATION_MISMATCH`) and a `reason`
 when:
 
-| `reason`                        | Cause                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `account`                       | The limit's `account` is not the transaction sender, whose position the bundle acts on. Checked before any call is matched.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `missingCall` / `ambiguousCall` | No sender call, or more than one, runs the entry point on the market.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `wrongTarget`                   | The call is not sent to the chain's registered ZeroExLeverageBundlesV1.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `calldata`                      | The quote's tokens are not the market's; a signed amount differs from the inputs and the quote; the `swapData` AllowanceHolder `exec` names another Settler (as `operator` or `target`), input token or input amount; or `msg.value` is not `nativeAssets`.                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `unsafeMaxLtv`                  | A Lever signs a `maxLtv` above `getSafeLtv(lltv)` (the LLTV × (1 − 0.5%)) divided by `1 − DEFAULT_EXECUTION_CAP_BUFFER` (0.25%), rounded up, `type(uint256).max` included, the highest value the SDK builder signs; or a Delever signs `type(uint256).max`, which turns the bundle's LTV check off. Any other Delever `maxLtv` passes, at or above the LLTV included: the SDK signs the worst fill's LTV, capped at the LTV of doing nothing (the position's LTV accrued to the deadline, which can exceed the LLTV), divided by `1 − DEFAULT_EXECUTION_LTV_BUFFER`, at most that cap divided by `1 − DEFAULT_EXECUTION_CAP_BUFFER`, and Blue's health check bounds the withdrawal. |
-| `wrappedNative`                 | A Lever wraps native value with a `wrappedNative` other than the chain's registered wNative.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `reason`                        | Cause                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `account`                       | The limit's `account` is not the transaction sender, whose position the bundle acts on. Checked before any call is matched.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `missingCall` / `ambiguousCall` | No sender call, or more than one, runs the entry point on the market.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `wrongTarget`                   | The call is not sent to the chain's registered ZeroExLeverageBundlesV1.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `calldata`                      | A Lever reallocation targets a different market; the quote's tokens are not the market's; a signed amount differs from the inputs and the quote; the `swapData` AllowanceHolder `exec` names another Settler (as `operator` or `target`), input token or input amount; or `msg.value` is not `nativeAssets`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `unsafeMaxLtv`                  | A Lever signs a `maxLtv` above `getSafeLtv(lltv)` (the LLTV × (1 − 0.5%)) divided by `1 − DEFAULT_EXECUTION_CAP_BUFFER` (0.25%), rounded up, `type(uint256).max` included, the highest value the SDK builder signs; or a Delever signs a `maxLtv` above `LLTV − LEVERAGE_DELEVER_MAX_LTV_MARGIN`, 1 wei below the LLTV, `type(uint256).max` included, the highest value its builder signs. Any lower Delever `maxLtv` passes: the SDK signs the worst fill's LTV, capped at the LTV of doing nothing (the position's LTV accrued to the deadline, which can exceed the LLTV), divided by `1 − DEFAULT_EXECUTION_LTV_BUFFER`, at most that cap divided by `1 − DEFAULT_EXECUTION_CAP_BUFFER` and at most 1 wei below the LLTV; the part that depends on the position is not rechecked. |
+| `wrappedNative`                 | A Lever wraps native value with a `wrappedNative` other than the chain's registered wNative.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 The SDK signs a Delever's `maxLtv` as the worst fill's LTV, capped at the
 position's LTV with its debt accrued to the deadline, divided by
@@ -2046,7 +2066,7 @@ of these reasons:
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `"malformedSwapData"`      | The entry point call does not decode, or its `swapData` is not an AllowanceHolder `exec` call (empty `swapData` included: every Lever, Delever and Close runs its swap). The registry is still read, so its Settlers stay retention intermediaries for a call whose swap target is unknown. |
 | `"settlerUndecodable"`     | The Settler payload of the `exec` call does not decode as Settler `execute` (another Settler entry point or an unknown format).                                                                                                                                                             |
-| `"paused"`                 | `ownerOf(2)` reverts: 0x paused the taker Settler. This holds when `prev(2)` reverts or returns empty or too-short data; a failed `prev(2)` read instead fails the run with `RpcTransportError`, without this warning.                                                                      |
+| `"paused"`                 | `ownerOf(2)` reverts: 0x paused the taker Settler. This holds when `prev(2)` reverts or returns empty or too-short data; a failed `prev(2)` read instead fails the run with `RpcTransportError` or `InvalidSimulationResponseError`, without this warning.                                  |
 | `"registryUnreadable"`     | A registry lookup returns no data, as from a registry without code at the block, or data too short to decode.                                                                                                                                                                               |
 | `"notOfficial"`            | `exec`'s operator is neither the current nor the previous Settler.                                                                                                                                                                                                                          |
 | `"operatorTargetMismatch"` | `exec`'s target is not its operator.                                                                                                                                                                                                                                                        |
@@ -2062,7 +2082,8 @@ they see onchain state at the pinned block, not caller `stateOverrides`, and a r
 that fails other than by the node answering "execution reverted" or returning no
 data or data too short to decode (a JSON-RPC `-32603` internal error, an HTTP error reply whose body is not
 JSON-RPC and a "gas required exceeds allowance" rejection included) fails the run
-with `RpcTransportError`. A non-2xx reply that carries a JSON-RPC "execution
+with `RpcTransportError`, or with `InvalidSimulationResponseError` when the reply is malformed or a `custom()` provider's
+connection error is not recognized. A non-2xx reply that carries a JSON-RPC "execution
 reverted" error counts as a revert, as it does for `eth_simulateV1`. The reads
 skip the client's multicall batching. The check covers the Settler only; what
 the swap moves is left to the bundle's own bounds.
@@ -2097,7 +2118,7 @@ the constant and math the Lever builder refuses with:
 | Worst price at most 15% above the oracle price, or below it                                                     | The run continues.                                                                                                                                     |
 | Worst price more than 15% above the oracle price                                                                | `ok: false` with `LeverageOracleDeviationError` (`LEVERAGE_ORACLE_DEVIATION`): `transactionIndex`, `worstPrice`, `oraclePrice`, `deviation` and `max`. |
 | `price()` reverts, returns no data or data too short to decode, or returns 0                                    | `ok: false` with `LeverageOraclePriceUnavailableError` (`LEVERAGE_ORACLE_PRICE_UNAVAILABLE`): `transactionIndex` and `oracle`.                         |
-| The read fails any other way                                                                                    | `ok: false` with `RpcTransportError`.                                                                                                                  |
+| The read fails any other way                                                                                    | `ok: false` with `RpcTransportError` or `InvalidSimulationResponseError`.                                                                              |
 | The Lever's arguments do not decode, sign no collateral to buy, or a penalty above the loan and borrow it funds | `ok: false` with `SimulationValidationError`, before any oracle read.                                                                                  |
 
 Each Lever failure stops the run before `eth_simulateV1`; the report keeps the
@@ -2128,12 +2149,12 @@ alone: a quote at that floor that matches the oracle signs 10% below it, which
 leaves 5% for price impact and 0x fees before the warning, and a tighter one
 leaves more.
 
-| Outcome                                                                                                        | Report                                                                                                   |
-| -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Worst price at most 15% below the oracle price, or above it                                                    | No warning.                                                                                              |
-| Worst price more than 15% below the oracle price                                                               | A `LEVERAGE_EXIT_ORACLE_DEVIATION` warning with `worstPrice`, `oraclePrice` and `deviation`.             |
-| `price()` reverts, returns no usable data or returns 0; the exit's arguments do not decode; no collateral sold | A `LEVERAGE_EXIT_ORACLE_DEVIATION` warning whose `worstPrice`, `oraclePrice` and `deviation` are `null`. |
-| The oracle read fails any other way                                                                            | `ok: false` with `RpcTransportError`, before `eth_simulateV1`, as for any failed read of the run.        |
+| Outcome                                                                                                        | Report                                                                                                                                |
+| -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Worst price at most 15% below the oracle price, or above it                                                    | No warning.                                                                                                                           |
+| Worst price more than 15% below the oracle price                                                               | A `LEVERAGE_EXIT_ORACLE_DEVIATION` warning with `worstPrice`, `oraclePrice` and `deviation`.                                          |
+| `price()` reverts, returns no usable data or returns 0; the exit's arguments do not decode; no collateral sold | A `LEVERAGE_EXIT_ORACLE_DEVIATION` warning whose `worstPrice`, `oraclePrice` and `deviation` are `null`.                              |
+| The oracle read fails any other way                                                                            | `ok: false` with `RpcTransportError` or `InvalidSimulationResponseError`, before `eth_simulateV1`, as for any failed read of the run. |
 
 The warning never changes `ok` and never stops the run: an exit is never refused
 on its price, because a refused exit keeps the user exposed. It stays on the
@@ -2374,7 +2395,8 @@ Return a transaction only from an `ok` report. Every failure blocks the
 transaction response, including RPC outages and timeouts. Integrators gating signing
 must also inspect `report.warnings` and `report.verification`. The template below
 rejects all warnings before returning transactions. RPC failures become
-`RpcTransportError` with code `RPC_TRANSPORT_ERROR` and the original viem error
+`RpcTransportError` with code `RPC_TRANSPORT_ERROR`, or `InvalidSimulationResponseError`
+when the SDK can't tell them from a malformed reply, with the original viem error
 as `cause`. SDK failures use `SimulationPackageError` and are returned in the report. Any
 other unexpected failure, including a local viem error, rejects with
 `UnexpectedSimulationError`, with the original value in `cause`.

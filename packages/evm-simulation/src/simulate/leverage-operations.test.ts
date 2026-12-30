@@ -1,5 +1,10 @@
 import { MarketUtils, ZERO_EX_ALLOWANCE_HOLDER_ADDRESS } from '@morpho-org/blue-sdk';
-import { DEFAULT_LLTV_BUFFER, getExecutionMaxLtv, getSafeLtv } from '@morpho-org/morpho-sdk';
+import {
+  DEFAULT_LLTV_BUFFER,
+  getExecutionMaxLtv,
+  getSafeLtv,
+  LEVERAGE_DELEVER_MAX_LTV_MARGIN,
+} from '@morpho-org/morpho-sdk';
 import {
   blueAbi,
   zeroExAllowanceHolderAbi,
@@ -400,20 +405,24 @@ describe('matchLeverageCall', () => {
     );
   });
 
-  test('[INV-12] behavior: a Delever may sign any maxLtv but uint256 max, including at or above the LLTV', () => {
+  test('[INV-12] behavior: a Delever may sign maxLtv up to 1 wei below the LLTV, never the LLTV, above it or uint256 max', () => {
+    const cap = MARKET_PARAMS.lltv - LEVERAGE_DELEVER_MAX_LTV_MARGIN;
+    expect(cap).toBe(MARKET_PARAMS.lltv - 1n);
+    for (const maxLtv of [0n, MARKET_PARAMS.lltv - DEFAULT_LLTV_BUFFER + 1n, cap]) {
+      expect(match(DELEVER, [tx(deleverData({ maxLtv }))]).transactionIndex).toBe(0);
+    }
     for (const maxLtv of [
-      MARKET_PARAMS.lltv - DEFAULT_LLTV_BUFFER + 1n,
       MARKET_PARAMS.lltv,
       MARKET_PARAMS.lltv + 1n,
       maxUint256 - 1n,
+      maxUint256,
     ]) {
-      expect(match(DELEVER, [tx(deleverData({ maxLtv }))]).transactionIndex).toBe(0);
+      expect(mismatch(DELEVER, [tx(deleverData({ maxLtv }))])).toEqual({
+        reason: 'unsafeMaxLtv',
+        field: 'maxLtv',
+        transactionIndex: 0,
+      });
     }
-    expect(mismatch(DELEVER, [tx(deleverData({ maxLtv: maxUint256 }))])).toEqual({
-      reason: 'unsafeMaxLtv',
-      field: 'maxLtv',
-      transactionIndex: 0,
-    });
   });
 
   test('behavior: the unsafe maxLtv error names the signed value and the bound it breaks', () => {
@@ -423,7 +432,7 @@ describe('matchLeverageCall', () => {
       `Leverage operation "blueLever" on market "${MARKET_ID}": its signed maxLtv "${maxUint256}" is above "${cap}", the safe LTV of the LLTV "${MARKET_PARAMS.lltv}" over the execution buffer. Do not sign this request.`,
     );
     expect(() => match(DELEVER, [tx(deleverData({ maxLtv: maxUint256 }))])).toThrow(
-      `Leverage operation "blueDelever" on market "${MARKET_ID}": its signed maxLtv is type(uint256).max, which turns the bundle's LTV check off. Do not sign this request.`,
+      `Leverage operation "blueDelever" on market "${MARKET_ID}": its signed maxLtv "${maxUint256}" is above "${MARKET_PARAMS.lltv - 1n}", the highest value below the LLTV "${MARKET_PARAMS.lltv}". Do not sign this request.`,
     );
   });
 

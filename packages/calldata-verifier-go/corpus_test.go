@@ -28,6 +28,8 @@ func corpusIntent(raw []byte) (CalldataIntent, error) {
 		return parityIntent[BlueCalldataIntent](raw)
 	case action == "midnight.set_blue_fallback_rolling", action == "midnight.roll":
 		return parityIntent[MidnightRollingIntent](raw)
+	case strings.HasPrefix(action, "midnight.take_"), action == "midnight.supply_collateral_take_borrow":
+		return parityIntent[MidnightTakeIntent](raw)
 	case strings.HasPrefix(action, "midnight.make_"), action == "midnight.cancel_offers", action == "midnight.withdraw_funding":
 		return parityIntent[MidnightOfferManagementIntent](raw)
 	default:

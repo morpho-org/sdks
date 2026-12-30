@@ -9,6 +9,7 @@ import { assert, expect, test } from 'vitest';
 import {
   AccrualPositionUserMismatchError,
   BorrowExceedsSafeLtvError,
+  InsufficientBlueLiquidityError,
   MissingContractCodeError,
 } from '../../types/index.js';
 import {
@@ -203,6 +204,23 @@ test('error: BorrowExceedsSafeLtvError before RPC', async () => {
   await expect(
     prepareBlueBorrow(handle.client, { ...params, borrowAssets: 7975n }),
   ).rejects.toBeInstanceOf(BorrowExceedsSafeLtvError);
+  expect(handle.request).not.toHaveBeenCalled();
+});
+
+test('error: InsufficientBlueLiquidityError before RPC', async () => {
+  const handle = client(true);
+  const illiquid = new Market({
+    ...market,
+    totalBorrowAssets: market.totalSupplyAssets - 99n,
+    totalBorrowShares: market.totalSupplyShares,
+  });
+  await expect(
+    prepareBlueBorrow(handle.client, {
+      ...params,
+      marketData: { chainId: 1, market: illiquid },
+      positionData: { chainId: 1, position: new AccrualPosition(position, illiquid) },
+    }),
+  ).rejects.toBeInstanceOf(InsufficientBlueLiquidityError);
   expect(handle.request).not.toHaveBeenCalled();
 });
 

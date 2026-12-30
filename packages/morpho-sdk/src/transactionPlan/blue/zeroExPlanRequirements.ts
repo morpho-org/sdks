@@ -1,5 +1,5 @@
 import { blueAbi } from '@morpho-org/blue-sdk-viem';
-import { getChainAddress } from '@morpho-org/morpho-ts';
+import { getChainAddress, isShippedZeroExLeverageBundle } from '@morpho-org/morpho-ts';
 import { type Address, type Client, erc20Abi } from 'viem';
 import { readContract } from 'viem/actions';
 
@@ -10,12 +10,9 @@ import {
   getLeverageTokenPulls,
   type LeverageRequirementsOperation,
 } from '../../actions/requirements/blue/getLeverageRequirements.js';
-import { encodeErc20Approval } from '../../actions/requirements/encode/encodeErc20Approval.js';
+import { getLeverageRequirementsApproval } from '../../actions/requirements/blue/getLeverageRequirementsApproval.js';
 import { validateClientChainId } from '../../actions/requirements/validateClientChainId.js';
 import { assertRegistryTargetsHaveCode } from '../../entities/requirements/assertContractCode.js';
-import { capTokenApproval, getTokenApprovalAmounts } from '../../helpers/tokenApproval.js';
-import { validateUint256Field } from '../../helpers/validate.js';
-import { InputExceedsMaxError, InvalidLeverageOperationError } from '../../types/index.js';
 import { buildApprovalStep } from '../requirements.js';
 import {
   zeroExLeverageAuthorizationStep,
@@ -42,7 +39,11 @@ export function getZeroExPlanLeverage({
   };
 }
 
-/** @internal Checks the RPC chain before resolving exact approvals and temporary authorization. */
+/**
+ * @internal Checks the RPC chain before resolving the same approvals and missing authorization as the
+ * Blue entity. A grant to a bundle shipped in the morpho-ts registry stays in place, like the
+ * entity's; a grant to an integrator-registered bundle is revoked after the operation.
+ */
 export async function getZeroExPlanPermissions(
   client: Client,
   {
@@ -72,31 +73,19 @@ export async function getZeroExPlanPermissions(
   await validateClientChainId(client, chainId);
   const [approvals, isAuthorized] = await Promise.all([
     Promise.all(
-      pulls.map(async ({ token, amount }) => {
-        const allowance = await readContract(client, {
-          address: token,
-          abi: erc20Abi,
-          functionName: 'allowance',
-          args: [account, bundle],
-        });
-        if (typeof allowance !== 'bigint') {
-          throw new InvalidLeverageOperationError('allowance', allowance);
-        }
-        validateUint256Field('allowance', allowance);
-        const amounts = getTokenApprovalAmounts({ token, chainId, allowance, spendAmount: amount });
-        const cap = capTokenApproval({ token, chainId, amount });
-        if (amounts.length > 0 && cap < amount) {
-          throw new InputExceedsMaxError({ field: 'amount', value: amount, max: cap });
-        }
-        return amounts.map((entry) =>
-          encodeErc20Approval({
-            token,
-            chainId,
-            spender: bundle,
-            amount: entry === 0n ? 0n : amount,
+      pulls.map(async ({ token, amount }) =>
+        getLeverageRequirementsApproval({
+          chainId,
+          token,
+          amount,
+          allowance: await readContract(client, {
+            address: token,
+            abi: erc20Abi,
+            functionName: 'allowance',
+            args: [account, bundle],
           }),
-        );
-      }),
+        }),
+      ),
     ),
     authorization === false
       ? true
@@ -120,6 +109,9 @@ export async function getZeroExPlanPermissions(
       ),
       ...(isAuthorized ? [] : [zeroExLeverageAuthorizationStep(inputs)]),
     ],
-    after: isAuthorized ? [] : [zeroExLeverageRevocationStep(inputs)],
+    after:
+      isAuthorized || isShippedZeroExLeverageBundle(chainId, bundle)
+        ? []
+        : [zeroExLeverageRevocationStep(inputs)],
   };
 }

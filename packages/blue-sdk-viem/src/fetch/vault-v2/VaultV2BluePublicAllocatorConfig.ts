@@ -101,7 +101,7 @@ export async function fetchVaultV2BluePublicAllocatorConfig(
  * @throws {UnsupportedChainIdError} when the chain is absent from the address registry.
  * @throws {viem.BaseError} when deployless mode is forced and fails, or when a direct contract read fails.
  * @throws {viem.BaseError} when an RPC transport failure occurs; its cause chain contains a
- * viem.HttpRequestError, viem.TimeoutError, viem.LimitExceededRpcError, viem.SocketClosedError, or viem.WebSocketRequestError (detect with
+ * viem.HttpRequestError, viem.RpcRequestError, viem.TimeoutError, viem.LimitExceededRpcError, viem.SocketClosedError, or viem.WebSocketRequestError (detect with
  * isTransportError).
  * @example
  * ```ts

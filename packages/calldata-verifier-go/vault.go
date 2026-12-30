@@ -35,6 +35,9 @@ func verifyVault(intent VaultCalldataIntent, calls []CalldataCall, chain Deploym
 		}
 		return nil, callError("action", &calls[0])
 	}
+	if err := applicableLimits(intent, lastCall(calls)); err != nil {
+		return nil, err
+	}
 	call, err := selectMain(calls, maxCalls)
 	if err != nil {
 		return nil, err
@@ -56,9 +59,6 @@ func verifyVault(intent VaultCalldataIntent, calls []CalldataCall, chain Deploym
 	}
 	if decoded.FunctionName != method {
 		return nil, callError("function", &call)
-	}
-	if err := applicableLimits(intent, call); err != nil {
-		return nil, err
 	}
 	expiresAt := intent.ExpiresAt
 	if method == "multicall" {
@@ -121,6 +121,10 @@ func verifyVaultDeposit(intent VaultCalldataIntent, main DecodedCalldataCall, pr
 			return nil, amountError("max_share_price", call)
 		}
 	}
+	maxApproval, err := optionalLimit(intent.MaxApprovalAssets, "max_approval_assets", call)
+	if err != nil {
+		return nil, err
+	}
 	if err := checkFee(args[4].(*big.Int), args[5].(common.Address), intent.MaxFeeBPS, intent.ReferralFee, call); err != nil {
 		return nil, err
 	}
@@ -164,7 +168,7 @@ func verifyVaultDeposit(intent VaultCalldataIntent, main DecodedCalldataCall, pr
 	if value.Sign() != 0 || kind != 0 {
 		return nil, callError("approval", &approval)
 	}
-	verified, err := checkApproval(approval, call.To, intent.Asset, assets, false)
+	verified, err := checkFundingApproval(approval, call.To, intent.Asset, assets, maxApproval, false)
 	if err != nil {
 		return nil, err
 	}
@@ -217,6 +221,9 @@ func verifyVaultWithdraw(intent VaultCalldataIntent, main DecodedCalldataCall, p
 	if (assets.Sign() == 0) == (shares.Sign() == 0) {
 		return nil, amountError("amount", call)
 	}
+	if err := checkMinShares(shares, intent.MinShares, call); err != nil {
+		return nil, err
+	}
 	if err := checkVaultSharePermit(args[3], call, prefix, shares); err != nil {
 		return nil, err
 	}
@@ -232,6 +239,17 @@ func verifyVaultWithdraw(intent VaultCalldataIntent, main DecodedCalldataCall, p
 	return finishVaultExit(intent, main, prefix, shares)
 }
 
+func checkMinShares(shares *big.Int, floor *string, call CalldataCall) error {
+	limit, err := optionalLimit(floor, "min_shares", call)
+	if err != nil {
+		return err
+	}
+	if limit != nil && shares.Cmp(limit) < 0 {
+		return amountError("min_shares", call)
+	}
+	return nil
+}
+
 func finishVaultExit(intent VaultCalldataIntent, main DecodedCalldataCall, prefix []CalldataCall, min *big.Int) ([]DecodedCalldataCall, error) {
 	if len(prefix) == 0 {
 		return []DecodedCalldataCall{main}, nil
@@ -245,18 +263,22 @@ func finishVaultExit(intent VaultCalldataIntent, main DecodedCalldataCall, prefi
 
 // applicableLimits refuses a limit on an action whose calls encode nothing to
 // compare it with, so it is never silently ignored.
-func applicableLimits(intent VaultCalldataIntent, call CalldataCall) error {
+func applicableLimits(intent VaultCalldataIntent, call *CalldataCall) error {
 	force, all := intent.Action == "vault_v2.force_withdraw", intent.Amount.Unit == "all"
+	deposit, withdraw := strings.HasSuffix(intent.Action, ".deposit"), strings.HasSuffix(intent.Action, ".withdraw")
 	for _, limit := range []struct {
 		field        string
 		set, applies bool
 	}{
-		{"max_share_price", intent.MaxSharePrice != nil, strings.HasSuffix(intent.Action, ".deposit")},
+		{"max_share_price", intent.MaxSharePrice != nil, deposit},
 		{"min_share_price", intent.MinSharePrice != nil, force && !all},
 		{"force_deallocate_penalties", intent.ForceDeallocatePenalties != nil, intent.Action == "vault_v2.redeem_in_kind" || (force && all)},
+		{"exit_adapter", intent.ExitAdapter != nil, force && !all},
+		{"min_shares", intent.MinShares != nil, (withdraw || force) && all},
+		{"max_approval_assets", intent.MaxApprovalAssets != nil, deposit},
 	} {
 		if limit.set && !limit.applies {
-			return &CalldataUnsupportedError{detail(limit.field, &call, nil)}
+			return &CalldataUnsupportedError{detail(limit.field, call, nil)}
 		}
 	}
 	return nil
@@ -335,6 +357,9 @@ func verifyVaultExit(intent VaultCalldataIntent, main DecodedCalldataCall, prefi
 				return nil, amountError("min_share_price", call)
 			}
 		}
+		if intent.ExitAdapter != nil && !sameAddress(args[1].(common.Address).Hex(), *intent.ExitAdapter) {
+			return nil, &CalldataTargetError{detail("exit_adapter", &call, nil)}
+		}
 		if err := checkFee(args[5].(*big.Int), args[6].(common.Address), intent.MaxFeeBPS, intent.ReferralFee, call); err != nil {
 			return nil, err
 		}
@@ -398,6 +423,9 @@ func checkVaultRedeem(intent VaultCalldataIntent, part DecodedCalldataCall) erro
 	}
 	if args[0].(*big.Int).Sign() == 0 {
 		return amountError("amount", call)
+	}
+	if err := checkMinShares(args[0].(*big.Int), intent.MinShares, call); err != nil {
+		return err
 	}
 	if err := recipient(args[1].(common.Address), intent.Account, "receiver", call); err != nil {
 		return err

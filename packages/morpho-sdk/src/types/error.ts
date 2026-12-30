@@ -2701,7 +2701,18 @@ export class EmptyBlueSupplyPositionError extends Error {
   }
 }
 
-/** Thrown when a Blue withdrawal needs more assets than the market's available liquidity. */
+/**
+ * Thrown before signing when a Blue withdrawal or borrow needs more assets than the market's available
+ * liquidity: the liquidity of the market snapshot the caller passed, plus the assets the request's own
+ * reallocations bring in.
+ *
+ * - **Old snapshot:** the check can be wrong both ways. It can refuse an amount the market could now
+ *   pay, or accept one it no longer can. Refetch the snapshot and rebuild after a refusal; Blue still
+ *   enforces liquidity when the transaction executes, and reverts.
+ * - **Same batch:** liquidity that an earlier call of the same batch adds, such as a supply or a
+ *   repayment, isn't seen. Pass a snapshot that already includes it, but not the reallocations passed
+ *   with the request, which are added to it.
+ */
 export class InsufficientBlueLiquidityError extends Error {
   constructor(params: { market: string; assets: bigint; liquidity: bigint }) {
     super(

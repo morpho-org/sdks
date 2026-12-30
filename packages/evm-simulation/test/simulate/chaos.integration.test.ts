@@ -243,6 +243,16 @@ describe.sequential('chaos: S3 malformed RPC responses', () => {
       body: '<html>bad gateway</html>',
     },
     {
+      method: 'eth_getBlockByNumber',
+      name: 'neither result nor error',
+      body: '{"jsonrpc":"2.0","id":1}',
+    },
+    {
+      method: 'eth_getCode',
+      name: 'neither result nor error',
+      body: '{"jsonrpc":"2.0","id":1}',
+    },
+    {
       method: SIMULATE,
       name: 'truncated mid-JSON',
       body: '{"jsonrpc":"2.0","id":1,"result":[{"number":"0x',
@@ -273,9 +283,9 @@ describe.sequential('chaos: S3 malformed RPC responses', () => {
     },
   );
 
-  test('behavior: a missing block result stays an RpcTransportError', async ({ client }) => {
-    // viem reads an absent `result` as a null block, which a lagging node also
-    // returns; it is an outage, not a malformed answer (THREAT_MODEL.md).
+  test('behavior: a null block result stays an RpcTransportError', async ({ client }) => {
+    // A lagging node answers `"result": null` for a block it does not have yet;
+    // it is an outage, not a malformed answer (THREAT_MODEL.md).
     const { params } = await buildFundedSupply(client);
     await withProxy(
       {
@@ -283,7 +293,7 @@ describe.sequential('chaos: S3 malformed RPC responses', () => {
         faults: [
           {
             method: 'eth_getBlockByNumber',
-            fault: fault.rawBody('{"jsonrpc":"2.0","id":1}'),
+            fault: fault.rawBody('{"jsonrpc":"2.0","id":1,"result":null}'),
           },
         ],
       },

@@ -24,7 +24,8 @@ import { readContract } from './resolve-assets.js';
  * @param params.signal - Pipeline deadline; prevents starting reads after expiry.
  * @returns The market as read, not accrued.
  * @throws {RpcTransportError} when a read fails.
- * @throws {InvalidSimulationResponseError} when the node returns params of another market.
+ * @throws {InvalidSimulationResponseError} when viem rejects a malformed reply, or the node returns params of
+ *   another market.
  */
 export async function readBlueMarket(params: {
   readonly client: Client;

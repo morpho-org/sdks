@@ -66,10 +66,20 @@ export const DEFAULT_EXECUTION_LTV_BUFFER = MathLib.WAD / 100n;
  * Execution cap buffer `ε_cap`, WAD-scaled: half of `DEFAULT_LLTV_BUFFER` (0.25%). A signed `maxLtv` never exceeds
  * `cap / (1 − ε_cap)`. For Blue and Lever, whose cap is `getSafeLtv(lltv)`, a transaction therefore never executes
  * above `LLTV × (1 − b) / (1 − ε_cap)`, which stays under the LLTV; it must stay below `DEFAULT_LLTV_BUFFER`. A
- * Delever's cap is the LTV of doing nothing, so its `maxLtv` can reach the LLTV and Blue's health check bounds it.
- * See {@link getExecutionMaxLtv}.
+ * Delever's cap is the LTV of doing nothing, which can exceed the LLTV, so its `maxLtv` is also capped at
+ * `LLTV − LEVERAGE_DELEVER_MAX_LTV_MARGIN`. See {@link getExecutionMaxLtv}.
  */
 export const DEFAULT_EXECUTION_CAP_BUFFER = DEFAULT_LLTV_BUFFER / 2n;
+
+/**
+ * Margin a Delever's signed `maxLtv` keeps under the market's LLTV, WAD-scaled: 1 wei, so the signed value is at most
+ * `LLTV − 1`, the largest value strictly below the LLTV. The bundle's `maxLtv` check has the same rounding as Blue's
+ * health check, so a position that passes it at a `maxLtv` below the LLTV is healthy on Blue whatever the oracle
+ * reads. No oracle value enters the cap. A wider margin would revert exits that end between it and the LLTV, which
+ * Blue accepts. With this margin, at one oracle price, the bundle refuses and Blue accepts only a final position whose
+ * LTV, rounded up, is exactly the LLTV. Fixed; no caller option.
+ */
+export const LEVERAGE_DELEVER_MAX_LTV_MARGIN = 1n;
 
 /**
  * SDK slippage ceiling per leverage action, WAD-scaled: `MAX_SLIPPAGE_TOLERANCE` (10%) for every action, the

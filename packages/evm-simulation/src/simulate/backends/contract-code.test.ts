@@ -393,7 +393,7 @@ describe.sequential('assertTransactionTargetsHaveCode', () => {
   });
 
   test.each([42, true, 'ok', [], {}])(
-    'error: SimulationValidationError for JSON getCode bodies without an RPC result (%j)',
+    'error: InvalidSimulationResponseError for JSON getCode bodies without an RPC result (%j)',
     async (body) => {
       fetchMock.mockResolvedValueOnce(
         new Response(JSON.stringify(body), {
@@ -405,11 +405,22 @@ describe.sequential('assertTransactionTargetsHaveCode', () => {
         transactions: [tx(TARGET, '0xdeadbeef')],
         ...baseParams,
       }).catch((cause: unknown) => cause);
-      expect(error).toBeInstanceOf(SimulationValidationError);
+      expect(error).toBeInstanceOf(InvalidSimulationResponseError);
       expect(error).not.toBeInstanceOf(RpcTransportError);
-      expect(error).not.toBeInstanceOf(InvalidSimulationResponseError);
+      expect(error).not.toBeInstanceOf(SimulationValidationError);
     },
   );
+
+  test('error: SimulationValidationError for a "result": null getCode reply', async () => {
+    fetchMock.mockResolvedValueOnce(rpc(null));
+    await expect(
+      assertTransactionTargetsHaveCode({
+        client: client(),
+        transactions: [tx(TARGET, '0xdeadbeef')],
+        ...baseParams,
+      }),
+    ).rejects.toBeInstanceOf(SimulationValidationError);
+  });
 
   test.each([
     { order: 'outage first', outage: TARGET },

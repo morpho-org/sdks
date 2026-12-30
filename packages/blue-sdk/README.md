@@ -123,6 +123,13 @@ independently; an unregistered liquidity adapter keeps its snapshot. Vault V1 ha
 vault-wide timestamp: it still reconciles losses and fees using its nested snapshots, including any
 that need no interest accrual.
 
+To quote a Vault V1 deposit limit, accrue the vault to the intended timestamp
+before calling `maxDeposit`. For example, on an `AccrualVault` snapshot:
+
+```typescript
+const limit = vault.accrueInterest(block.timestamp).maxDeposit(1_000_000n);
+```
+
 ### Instance of the position of a specific user on a specific market
 
 Leverage the [`Position`](./src/position/Position.ts) class to manipulate the position of a user on a given market:

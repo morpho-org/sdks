@@ -678,6 +678,8 @@ export const parseSupplyBlueMakeLendParams = async (
       const fetched = await fetchBlueMarket(blueMarketId, client, {
         blockNumber,
       });
+      // This estimate is only for the pinned block. Interest accrued before execution can
+      // rarely leave a small deposit minting zero shares; the bundle enforces no minimum.
       quoteBlueParkingShares(fetched, { assets: assetsToPark, timestamp });
     },
   });

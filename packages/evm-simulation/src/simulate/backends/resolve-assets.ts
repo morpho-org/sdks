@@ -29,12 +29,13 @@ import type { ParsedOperationLimit } from '../request/parse-request.js';
 import {
   AdapterVaultMismatchError,
   ApprovalCheckUnavailableError,
-  RpcTransportError,
   SimulationValidationError,
   SlippageCheckUnavailableError,
 } from '../../errors.js';
 import { MIDNIGHT_MARKET_INPUT_OPERATION_TYPES, type MidnightMarketStruct } from '../../limits.js';
 import { operationMeasurementPlan } from '../measurement-plan.js';
+import { toBoundaryError } from './eth-simulate-v1.js';
+import { isMalformedReply } from './malformed-reply.js';
 
 /** Caller-selected operation with only the quoted wallet assets resolved. @internal */
 export interface ResolvedSlippageOperation {
@@ -101,7 +102,11 @@ export function readContract<
   return viemReadContract<Client['chain'], abi, functionName, args>(pinnedClient, parameters);
 }
 
-const isTransportFailure = (cause: unknown): boolean => {
+/** Whether a metadata read failed at the RPC, for `toBoundaryError` to classify, rather than in the contract. */
+const isRpcFailure = (cause: unknown): boolean => {
+  if (isMalformedReply(cause)) {
+    return true;
+  }
   if (
     cause instanceof BaseError &&
     cause.walk(
@@ -186,6 +191,7 @@ function midnightMarketMismatch(
  * @returns Operations with quote tokens and any required subject approval token resolved,
  *   including the loan token for collateral withdrawals with a zero repay leg.
  * @throws {RpcTransportError} For transport failures during a required metadata read.
+ * @throws {InvalidSimulationResponseError} When viem rejects a malformed reply to a required metadata read.
  * @throws {SimulationValidationError} For a typed-input asset override that is
  *   neither the canonical token nor its registered native alias, or supplied
  *   Midnight market inputs conflict with the deployment or collateral token.
@@ -434,10 +440,8 @@ async function readAdapterAddress(
               functionName: getter,
             });
     } catch (cause) {
-      if (isTransportFailure(cause)) {
-        throw new RpcTransportError('RPC request failed. Check the endpoint and try again.', {
-          cause,
-        });
+      if (isRpcFailure(cause)) {
+        throw toBoundaryError('eth_call', cause);
       }
       throw new SlippageCheckUnavailableError(
         `Cannot read ${getter}() on "${address}" at the pinned block. Check the adapter and vault.`,
@@ -886,10 +890,8 @@ async function resolveSourcePair({
       if (cause instanceof SlippageCheckUnavailableError) {
         throw cause;
       }
-      if (isTransportFailure(cause)) {
-        throw new RpcTransportError('RPC request failed. Check the endpoint and try again.', {
-          cause,
-        });
+      if (isRpcFailure(cause)) {
+        throw toBoundaryError('eth_call', cause);
       }
       const message =
         `Cannot resolve the token for "${limit.type}" asset source "${key}".` +
@@ -1091,10 +1093,8 @@ async function readApprovalPair({
     if (cause instanceof ApprovalCheckUnavailableError) {
       throw cause;
     }
-    if (isTransportFailure(cause)) {
-      throw new RpcTransportError('RPC request failed. Check the endpoint and try again.', {
-        cause,
-      });
+    if (isRpcFailure(cause)) {
+      throw toBoundaryError('eth_call', cause);
     }
     throw new ApprovalCheckUnavailableError(
       `Cannot resolve the token required by "${limit.type}" at the pinned block.`,
@@ -1199,10 +1199,8 @@ async function readMidnightApprovalMarket(params: ResolutionContext, limit: Pars
       if (cause instanceof ApprovalCheckUnavailableError) {
         throw cause;
       }
-      if (isTransportFailure(cause)) {
-        throw new RpcTransportError('RPC request failed. Check the endpoint and try again.', {
-          cause,
-        });
+      if (isRpcFailure(cause)) {
+        throw toBoundaryError('eth_call', cause);
       }
       if (
         !(cause instanceof BaseError) ||

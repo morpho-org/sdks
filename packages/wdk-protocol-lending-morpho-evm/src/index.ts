@@ -4,6 +4,7 @@ export {
   AddressMismatchError,
   ChainIdMismatchError,
   InputExceedsMaxError,
+  InsufficientBlueLiquidityError,
   InsufficientDeadSharesError,
   InvalidBigIntInputError,
   MissingContractCodeError,

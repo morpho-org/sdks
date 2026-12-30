@@ -366,6 +366,7 @@ for (const kind of ['takeLend', 'supplyCollateralMakeBorrow'] as const) {
             }).catch((error: unknown) => error);
             // Each planned read of the reverting token reports its own failure.
             if (!(rejection instanceof AggregateError)) throw rejection;
+            expect(rejection.errors).not.toHaveLength(0);
             for (const failure of rejection.errors) {
               const error = await expectFailClosed(Promise.reject(failure), 'integrity');
               expect(error).toBeInstanceOf(SlippageCheckUnavailableError);

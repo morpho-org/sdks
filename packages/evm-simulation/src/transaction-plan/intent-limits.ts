@@ -169,7 +169,8 @@ const WAD_PER_BASIS_POINT = 10n ** 14n;
  * @throws {SimulationValidationError} When the intent is not `{ type, params }` with a known type,
  *   or its params cannot be read or rebuilt: a missing field or `params.now`, a negative leg
  *   amount, a fractional fee, `reallocations` that are not an array, or params the prepare
- *   function would reject.
+ *   function would reject. For a Blue withdrawal or borrow above the liquidity of the intent's
+ *   position snapshot plus its reallocations, `cause` is morpho-sdk's `InsufficientBlueLiquidityError`.
  * @example
  * ```ts
  * import type { VaultV2DepositPlanParams } from "@morpho-org/morpho-sdk";

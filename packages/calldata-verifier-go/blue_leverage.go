@@ -53,8 +53,17 @@ func (i BlueLeverageCalldataIntent) calldataIntent() CommonIntent { return i.Com
 // UnmarshalJSON reads the exact Actions API field names.
 func (i *BlueLeverageCalldataIntent) UnmarshalJSON(data []byte) error {
 	type fields BlueLeverageCalldataIntent
-	_, err := decodeIntent(data, (*fields)(i), &i.CommonIntent)
-	return err
+	raw, err := decodeIntent(data, (*fields)(i), &i.CommonIntent)
+	if err != nil {
+		return err
+	}
+	if value, ok := raw["max_ltv"]; ok {
+		i.MaxLTV = suppliedLimit(i.MaxLTV, value)
+		if i.Action != "blue.lever" && i.Action != "blue.delever" && i.unsupportedLimit == "" {
+			i.unsupportedLimit = "max_ltv"
+		}
+	}
+	return nil
 }
 
 // UnmarshalJSON preserves malformed fee shapes for typed verification errors.
@@ -112,7 +121,20 @@ type leverageSwap struct {
 // Two token resets and approvals, a grant, the leverage call, and a matching revoke.
 const maxLeverageCalls = 7
 
+// suppliedLimit keeps the JSON text of a null or empty limit, so that it is
+// refused as malformed instead of read as an omitted one.
+func suppliedLimit(decoded string, raw json.RawMessage) string {
+	if decoded == "" || string(raw) == "null" {
+		return string(raw)
+	}
+	return decoded
+}
+
 func verifyBlueLeverage(intent BlueLeverageCalldataIntent, calls []CalldataCall, chain Deployment) ([]DecodedCalldataCall, error) {
+	// A Close signs no LTV.
+	if intent.MaxLTV != "" && intent.Action == "blue.close" {
+		return nil, &CalldataUnsupportedError{detail("max_ltv", lastCall(calls), nil)}
+	}
 	return verifyLeverageCalls(intent.CommonIntent, intent.Market, calls, chain,
 		func(blueMarketParams, DecodedCalldataCall) (BlueLeverageCalldataIntent, error) { return intent, nil })
 }
@@ -120,6 +142,9 @@ func verifyBlueLeverage(intent BlueLeverageCalldataIntent, calls []CalldataCall,
 // verifyBlueLeverageRequest bounds the call against the request first, then
 // checks it in full as the exact intent of that call.
 func verifyBlueLeverageRequest(request BlueLeverageRequestIntent, calls []CalldataCall, chain Deployment, estimatedSwap any) ([]DecodedCalldataCall, error) {
+	if request.Limits != nil && request.Limits.MaxLTV != "" && request.Action == "blue.close" {
+		return nil, &CalldataUnsupportedError{detail("limits.max_ltv", lastCall(calls), nil)}
+	}
 	return verifyLeverageCalls(request.CommonIntent, request.Market, calls, chain,
 		func(params blueMarketParams, decoded DecodedCalldataCall) (BlueLeverageCalldataIntent, error) {
 			return boundLeverageRequest(request, params, decoded, estimatedSwap)
@@ -266,7 +291,8 @@ func checkLeverageBundle(intent BlueLeverageCalldataIntent, chain Deployment, pa
 		if err := leverageAmount(ltv, intent.MaxLTV, "max_ltv", false, call); err != nil {
 			return leverageSwap{}, nil, false, err
 		}
-		if ltv.Cmp(maxUint256) == 0 {
+		// A Delever signs at most 1 wei below the LLTV, which also refuses the unlimited sentinel.
+		if ltv.Cmp(params.Lltv) >= 0 {
 			return leverageSwap{}, nil, false, amountError("max_ltv", call)
 		}
 	}
@@ -288,6 +314,15 @@ func checkLever(intent BlueLeverageCalldataIntent, chain Deployment, params blue
 	}
 	if err := checkBlueLTV(args[6].(*big.Int), params.Lltv, call); err != nil {
 		return leverageSwap{}, nil, false, err
+	}
+	if intent.MaxLTV != "" {
+		limit, err := readCap(intent.MaxLTV, "max_ltv", call)
+		if err != nil {
+			return leverageSwap{}, nil, false, err
+		}
+		if args[6].(*big.Int).Cmp(limit) > 0 {
+			return leverageSwap{}, nil, false, amountError("max_ltv", call)
+		}
 	}
 	penalty, err := leveragePenalty(args[7], params, borrow, call)
 	if err != nil {

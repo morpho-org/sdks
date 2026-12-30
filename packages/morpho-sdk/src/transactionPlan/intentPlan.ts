@@ -203,8 +203,9 @@ export interface TransactionPlanIntentResolution {
   /**
    * For a Lever, Delever or Close: the ZeroExLeverageBundlesV1 it calls, the ERC-20 pulls the
    * bundle makes from `account` (each approved to the bundle before the operation), and whether
-   * the bundle must be authorized on Morpho Blue, which the plan grants before the operation and
-   * revokes after it when the account has not already authorized it.
+   * the bundle must be authorized on Morpho Blue, which the plan grants before the operation when
+   * the account has not already authorized it. A grant to the shipped bundle stays in place; a grant
+   * to an integrator-registered bundle is revoked after the operation.
    */
   readonly leverage?: {
     readonly bundle: Address;
@@ -333,6 +334,9 @@ const RESOLVERS: { readonly [T in keyof TransactionPlanIntentParams]?: Resolver<
  * @throws {InvalidTransactionPlanError} When `params.now` is missing, or the intent type has no
  *   pure planner yet (`path: "$.type"`).
  * @throws The prepare function's own validation errors, for params it would reject.
+ * @throws {InsufficientBlueLiquidityError} For a `blueWithdraw`, `blueBorrow`,
+ *   `blueSupplyCollateralBorrow` or `blueWithdrawBuyCallback` intent whose amount is above the liquidity
+ *   of its position snapshot's market plus its reallocated assets.
  * @example
  * ```ts
  * import { planTransactionPlanIntent, type VaultV2DepositPlanParams } from "@morpho-org/morpho-sdk";

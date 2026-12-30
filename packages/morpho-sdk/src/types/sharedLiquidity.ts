@@ -16,6 +16,17 @@ export interface VaultV2BluePublicAllocatorOptions {
    * plus `capAccrualBuffer`. For market-source reallocations the source
    * position's interest is also reserved on cap ids shared with the target, and
    * reserves persist across every leg of a plan.
+   *
+   * Prefer the snapshot block's timestamp. At a later one, a plan still takes
+   * from each source market at most what the vault holds there at the snapshot,
+   * because interest that has not accrued at inclusion cannot be withdrawn.
+   * That doesn't guarantee the transaction lands: rounding, another borrow or
+   * reallocation, or a loss can still change the result. Simulate it before signing.
+   *
+   * The `data` returned with a plan is the simulated state at that plan's
+   * timestamp, and a plan made from it takes that state as its snapshot. If the
+   * first plan was dated ahead, the second can withdraw interest that has not
+   * accrued yet and revert: plan from freshly fetched data instead.
    */
   readonly timestamp?: BigIntish;
 

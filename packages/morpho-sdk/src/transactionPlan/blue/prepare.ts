@@ -36,6 +36,23 @@ export interface BlueMarketSnapshot {
 }
 
 /**
+ * Immutable market identity for standalone Blue supply and collateral supply.
+ * A full market snapshot also satisfies this type.
+ * @example
+ * ```ts
+ * import type { BlueSupplyMarketSnapshot } from "@morpho-org/morpho-sdk";
+ * import type { MarketParams } from "@morpho-org/blue-sdk";
+ * const snapshot = (params: MarketParams): BlueSupplyMarketSnapshot =>
+ *   ({ chainId: 1, market: { id: params.id, params } });
+ * ```
+ * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
+ */
+export interface BlueSupplyMarketSnapshot {
+  readonly chainId: number;
+  readonly market: Readonly<Pick<Market, 'id' | 'params'>>;
+}
+
+/**
  * Caller-fetched Blue accrual position with the chain it was read from.
  * @example
  * ```ts
@@ -52,7 +69,7 @@ export interface BluePositionSnapshot {
 
 interface BluePrepareParams extends IntentParams {
   readonly marketId: MarketId;
-  readonly marketData: BlueMarketSnapshot;
+  readonly marketData: BlueSupplyMarketSnapshot;
   readonly positionData?: BluePositionSnapshot;
   readonly now?: bigint;
 }
@@ -94,7 +111,7 @@ interface BluePrepareParams extends IntentParams {
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
  */
 export function validateBlueMarketSnapshot(
-  marketData: BlueMarketSnapshot,
+  marketData: BlueSupplyMarketSnapshot,
   { chainId, marketId }: { readonly chainId: number; readonly marketId: MarketId },
 ): void {
   if (marketData.chainId !== chainId) {
@@ -102,6 +119,9 @@ export function validateBlueMarketSnapshot(
   }
   if (!isHexEqual(marketData.market.id, marketId)) {
     throw new MarketIdMismatchError(marketData.market.id, marketId);
+  }
+  if (!isHexEqual(marketData.market.params.id, marketId)) {
+    throw new MarketIdMismatchError(marketData.market.params.id, marketId);
   }
   // Validate that the reported snapshot ID is derived from the market tuple.
   validateMarketParamsId(marketData.market.params);

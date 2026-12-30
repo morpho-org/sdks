@@ -1,5 +1,32 @@
 # @morpho-org/calldata-verifier-go
 
+## 0.17.0
+
+### Minor Changes
+
+- A Blue Delever now signs a `maxLtv` at most 1 wei below the market's LLTV. `computeDeleverLimits`, `MorphoBlue.delever` and `prepareBlueDelever` sign the lower of the previous value and `LLTV − LEVERAGE_DELEVER_MAX_LTV_MARGIN`, a new exported constant (1 wei, WAD-scaled). Before, a position within 0.25% of the LLTV, or past it, signed a value at or above the LLTV: at 85.828% on an 86% LLTV market, 86.0431%. The Delevers that build are unchanged, and a position at or past the LLTV can still reduce risk. At an identical oracle price in the bundle's check and in Morpho Blue's, only a Delever whose final LTV, rounded up, is exactly the LLTV, which Morpho Blue accepts, now reverts in the bundle with `LtvExceeded`; if the price the bundle reads at the end is lower, it also refuses a final LTV at or above the LLTV at that read.
+
+  `simulate()` in `@morpho-org/evm-simulation` now fails a `blueDelever` whose signed `maxLtv` is at or above the LLTV with `LeverageOperationMismatchError` (`reason: "unsafeMaxLtv"`), and `@morpho-org/calldata-verifier` and the Go verifier refuse a `blue.delever` whose `maxLtv` is at or above the LLTV with their `max_ltv` amount error. They previously refused only `type(uint256).max`, so they now refuse a near-liquidation Delever built by an earlier `@morpho-org/morpho-sdk`, a stored plan included: build it again with this version, and upgrade a service that rebuilds a transaction to compare it together with the one that builds it. Transactions already signed are not affected onchain.
+
+  The bound adds no margin over Morpho Blue's health check, and does not protect a position from a price drop after execution or from a lagging oracle.
+
+- Add an optional `max_continuous_fee` limit to `midnight.lend`, `midnight.take_lend` and `midnight.market_repay`: the largest market continuous fee per second the order may accept. `"0"` accepts none. Read it from your own market data, never from the API response. Intents without it verify as before.
+
+  Any other action refuses the limit with `CalldataUnsupportedError`, except `vault_v2.midnight_adapter_sell`, which ignores it as before.
+
+- Add optional limits that hold a transaction to what the user reviewed:
+
+  - `max_ltv`: highest `maxLtv` a Blue borrow, refinance, collateral withdrawal or Lever may sign. A Lever request takes it under `limits`.
+  - `max_reallocation_assets`: most loan token the reallocations of a Blue borrow, refinance or withdrawal may move in total. `"0"` refuses any reallocation.
+  - `max_approval_assets`: largest ERC-20 approval a vault deposit or a Blue supply, collateral supply or repay may ask for.
+  - `min_shares`: fewest shares a vault withdrawal, a force withdrawal or a Blue withdrawal of `all` may take.
+  - `min_assets`: fewest loan-token assets a Blue withdrawal of `all` may take. Such a call encodes shares or assets, so set both floors.
+  - `exit_adapter`: the only adapter an exact-asset Vault V2 force withdrawal may exit.
+
+  Compute each limit from your own state, never from the API response. Intents without these fields verify as before. A limit on an action that cannot enforce it is refused with `CalldataUnsupportedError`.
+
+  The same refusal now applies to `max_share_price`, `min_share_price` and `force_deallocate_penalties` on Blue, leverage and Midnight actions, which ignored them before, and to `limits.max_ltv` on a Close request.
+
 ## 0.16.0
 
 ### Minor Changes

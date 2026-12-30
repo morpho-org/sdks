@@ -341,6 +341,7 @@ describe('assertPlanMatchesIntent', () => {
     const { bundle, marketParams } = PLAN_STEPS.blueLever.action.inputs;
     const grant = PLAN_STEPS.zeroExLeverageAuthorization as Step;
     const revoke = PLAN_STEPS.zeroExLeverageRevocation as Step;
+    const SHIPPED_BUNDLE = getChainAddress(mainnet.id, 'bundles.zeroExLeverageBundlesV1');
     const approvalOf = (token: Address) =>
       withInputs(PLAN_STEPS.erc20Approval as Step, { token, spender: bundle });
     const leverage = {
@@ -354,15 +355,35 @@ describe('assertPlanMatchesIntent', () => {
     const expected = expectedOf(lever, { leverage });
 
     test.each(['blueLever', 'blueDelever', 'blueClose'] as const)(
-      'default: a %s plan granting and revoking the bundle around its operation matches',
+      'default: a %s plan granting the shipped bundle matches with or without a revocation after its operation',
+      (type) => {
+        const step = withInputs(PLAN_STEPS[type] as Step, { bundle: SHIPPED_BUNDLE });
+        const intent = expectedOf(step, {
+          leverage: { bundle: SHIPPED_BUNDLE, tokenPulls: [], authorization: true },
+        });
+        const shippedGrant = withInputs(grant, { bundle: SHIPPED_BUNDLE });
+        const shippedRevoke = withInputs(revoke, { bundle: SHIPPED_BUNDLE });
+        expect(() => assertPlanMatchesIntent(planOf([shippedGrant, step]), intent)).not.toThrow();
+        expect(() =>
+          assertPlanMatchesIntent(planOf([shippedGrant, step, shippedRevoke]), intent),
+        ).not.toThrow();
+      },
+    );
+
+    test.each(['blueLever', 'blueDelever', 'blueClose'] as const)(
+      'default: a %s plan granting an integrator-registered bundle matches only with its revocation',
       (type) => {
         const step = PLAN_STEPS[type] as Step;
-        expect(() =>
-          assertPlanMatchesIntent(
-            planOf([grant, step, revoke]),
-            expectedOf(step, { leverage: { bundle, tokenPulls: [], authorization: true } }),
-          ),
-        ).not.toThrow();
+        const intent = expectedOf(step, {
+          leverage: { bundle, tokenPulls: [], authorization: true },
+        });
+        expect(() => assertPlanMatchesIntent(planOf([grant, step, revoke]), intent)).not.toThrow();
+        expect(
+          mismatchOf(() => assertPlanMatchesIntent(planOf([grant, step]), intent)),
+        ).toMatchObject({
+          reason: 'intentMismatch',
+          field: 'steps',
+        });
       },
     );
 
@@ -415,7 +436,7 @@ describe('assertPlanMatchesIntent', () => {
       expect(
         mismatchOf(() =>
           assertPlanMatchesIntent(
-            planOf([grant, lever, revoke]),
+            planOf([grant, lever]),
             expectedOf(lever, { leverage: { ...leverage, authorization: false } }),
           ),
         ),
@@ -429,10 +450,7 @@ describe('assertPlanMatchesIntent', () => {
       ).toMatchObject({ field: 'steps', stepIndex: 0 });
     });
 
-    test('error: a grant without its revocation, or a step after the revocation, is an intentMismatch', () => {
-      expect(
-        mismatchOf(() => assertPlanMatchesIntent(planOf([grant, lever]), expected)),
-      ).toMatchObject({ field: 'steps' });
+    test('error: a revocation without a grant, or any other step after the operation, is an intentMismatch', () => {
       expect(
         mismatchOf(() => assertPlanMatchesIntent(planOf([grant, lever, revoke, revoke]), expected)),
       ).toMatchObject({ field: 'steps', stepIndex: 3 });

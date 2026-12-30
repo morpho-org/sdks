@@ -32,8 +32,9 @@ export type BlueClosePlanParams = Pick<
   };
 
 /**
- * Prepares a ZeroExLeverageBundlesV1 close, granting authorization if missing and
- * revoking that grant afterward. Existing authorization is left unchanged.
+ * Prepares a ZeroExLeverageBundlesV1 close, granting authorization if missing. Like the Blue
+ * entity, it leaves a grant to the shipped bundle in place; it revokes a grant to an
+ * integrator-registered bundle afterward. Existing authorization is left unchanged.
  * The snapshot and quote are checked by the same parser as the Blue entity and are not stored.
  * @param client - Viem client on the requested chain.
  * @param params - Market, account, leverage snapshot, quote and plan options.

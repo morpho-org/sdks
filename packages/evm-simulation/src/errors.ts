@@ -445,7 +445,7 @@ export class LeverageOracleDeviationError extends SimulationSafetyError {
  * The oracle of a ZeroExLeverageBundlesV1 Lever's market gives no usable price at the simulation block: `price()`
  * reverts, returns no data or data that does not decode, or returns zero. The Lever's oracle deviation cannot be
  * checked, so it fails as the SDK's Lever builder does. A read that fails at the transport level is
- * `RpcTransportError` instead. Not bypassable. Extends {@link SimulationSafetyError}.
+ * `RpcTransportError` or `InvalidSimulationResponseError` instead. Not bypassable. Extends {@link SimulationSafetyError}.
  */
 export class LeverageOraclePriceUnavailableError extends SimulationSafetyError {
   override readonly name = 'LeverageOraclePriceUnavailableError';
@@ -490,7 +490,8 @@ export const LEVERAGE_OPERATION_MISMATCH_REASONS = [
  * - `wrongTarget`: the call targets another contract than the chain's registered ZeroExLeverageBundlesV1.
  * - `calldata`: a signed amount, token, Settler or `msg.value` differs from the typed inputs or the 0x quote.
  * - `unsafeMaxLtv`: a Lever signs a `maxLtv` above `getSafeLtv(lltv)` divided by
- *   `1 − DEFAULT_EXECUTION_CAP_BUFFER` (`type(uint256).max` included), or a Delever signs `type(uint256).max`, which turns the bundle's LTV check off.
+ *   `1 − DEFAULT_EXECUTION_CAP_BUFFER` (`type(uint256).max` included), or a Delever signs a `maxLtv` above
+ *   `LLTV − LEVERAGE_DELEVER_MAX_LTV_MARGIN`, 1 wei below the LLTV (`type(uint256).max` included).
  * - `wrappedNative`: a Lever wrapping native value names another wrapper than the chain's registered wNative.
  * - `noDebt`: a Close runs on a position without debt at the pinned block.
  * - `swapEvidence`: the call's logs lack the input-token approval to AllowanceHolder or its transfer out of the

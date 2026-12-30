@@ -6,9 +6,12 @@ import { createMockClient, mockRead } from '@morpho-org/test/mock';
 import {
   BaseError,
   ContractFunctionRevertedError,
+  createClient,
+  custom,
   encodeErrorResult,
   erc4626Abi,
   ethAddress,
+  http,
   HttpRequestError,
   parseAbi,
   RpcRequestError,
@@ -24,6 +27,7 @@ import { toSimulationErrorResponse } from '../../error-response.js';
 import {
   AdapterVaultMismatchError,
   ApprovalCheckUnavailableError,
+  InvalidSimulationResponseError,
   RpcTransportError,
   SimulationValidationError,
   SlippageCheckUnavailableError,
@@ -1737,6 +1741,134 @@ describe('resolveAssets — Midnight collateral', () => {
     quote: { creditRedeemed: 10n, assetsReceived: 9n },
     slippageTolerance: 0n,
   };
+  test.each(
+    [
+      { read: 'quoted token', operation: limit },
+      { read: 'approval token', operation: { ...limit, assetPaid: loan } },
+      { read: 'approval market', operation: { ...midnightLimit, assetPaid: secondCollateral } },
+      { read: 'adapter vault', operation: adapterSell },
+    ].flatMap(({ read, operation }) => [
+      {
+        read,
+        operation,
+        name: 'a body that is not JSON',
+        cause: new SyntaxError(`Unexpected token 'e', "execution reverted" is not valid JSON`),
+        ErrorClass: InvalidSimulationResponseError,
+      },
+      {
+        read,
+        operation,
+        name: 'a JSON body without a result',
+        cause: new Error('Invalid JSON-RPC response: expected an object with a result or error.'),
+        ErrorClass: InvalidSimulationResponseError,
+      },
+      {
+        read,
+        operation,
+        name: 'a network failure',
+        cause: new TypeError('fetch failed'),
+        ErrorClass: RpcTransportError,
+      },
+    ]),
+  )('error: $name on the $read read', async ({ read, operation, cause, ErrorClass }) => {
+    const handle = createMockClient(mainnet);
+    if (read === 'adapter vault') mockToMarket(handle);
+    const dispatch = handle.request.getMockImplementation()!;
+    handle.request.mockImplementation((request) => {
+      if ((request.params?.[0] as { to?: string })?.to === midnight && read === 'adapter vault')
+        return dispatch(request);
+      throw new HttpRequestError({ body: {}, url: 'https://rpc.example', cause });
+    });
+    const error = await resolveAssets({
+      client: handle.client,
+      morpho: zeroAddress,
+      midnight,
+      operations: [operation as ParsedOperationLimit],
+      blockHash: BLOCK_HASH,
+    }).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ErrorClass);
+    expect(error).toHaveProperty('cause', expect.any(BaseError));
+  });
+  test.each([
+    { message: 'fetch failed', ErrorClass: RpcTransportError },
+    { message: 'Cannot destructure property', ErrorClass: InvalidSimulationResponseError },
+  ])(
+    'error: $ErrorClass.name when a custom() provider throws TypeError "$message"',
+    async ({ message, ErrorClass }) => {
+      const request = async () => {
+        throw new TypeError(message);
+      };
+      const error = await resolveAssets({
+        client: createClient({ chain: mainnet, transport: custom({ request }, { retryCount: 0 }) }),
+        morpho: zeroAddress,
+        midnight,
+        operations: [limit],
+        blockHash: BLOCK_HASH,
+      }).catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(ErrorClass);
+    },
+  );
+  test.each([
+    {
+      name: 'a body that is not JSON',
+      batch: false,
+      reply: () => new Response('<html>ok</html>'),
+      ErrorClass: InvalidSimulationResponseError,
+    },
+    {
+      name: 'a JSON null body',
+      batch: false,
+      reply: () => Response.json(null),
+      ErrorClass: InvalidSimulationResponseError,
+    },
+    {
+      name: 'a batch reply that leaves the request out',
+      batch: true,
+      reply: () => Response.json([]),
+      ErrorClass: InvalidSimulationResponseError,
+    },
+    {
+      name: 'batch items without a result',
+      batch: true,
+      reply: (ids: readonly number[]) => Response.json(ids.map((id) => ({ jsonrpc: '2.0', id }))),
+      ErrorClass: SlippageCheckUnavailableError,
+    },
+    {
+      name: 'an HTTP error status',
+      batch: false,
+      reply: () => new Response('unavailable', { status: 503 }),
+      ErrorClass: RpcTransportError,
+    },
+    {
+      name: 'an HTTP error whose text contains "execution reverted"',
+      batch: false,
+      reply: () => new Response('upstream: execution reverted', { status: 503 }),
+      ErrorClass: SlippageCheckUnavailableError,
+    },
+  ])(
+    'error: $ErrorClass.name over viem HTTP transport for $name',
+    async ({ batch, reply, ErrorClass }) => {
+      const fetchFn: typeof fetch = async (_url, init) => {
+        const body = JSON.parse(String(init?.body)) as { id: number } | { id: number }[];
+        return reply([body].flat().map(({ id }) => id));
+      };
+      const error = await resolveAssets({
+        client: createClient({
+          chain: mainnet,
+          transport: http(`https://rpc.example/${ErrorClass.name}`, {
+            batch,
+            fetchFn,
+            retryCount: 0,
+          }),
+        }),
+        morpho: zeroAddress,
+        midnight,
+        operations: [limit],
+        blockHash: BLOCK_HASH,
+      }).catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(ErrorClass);
+    },
+  );
   test('behavior: caches canonical adapter and vault reads and grants no approval tokens', async () => {
     const handle = createMockClient(mainnet);
     mockToMarket(handle);

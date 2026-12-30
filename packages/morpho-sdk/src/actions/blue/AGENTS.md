@@ -32,7 +32,8 @@ throws before encoding.
 `computeDeleverLimits` and a 0x quote, exact input (kind `delever`) or exact output (kind
 `deleverExactOutput`), which it validates again with `validateZeroExQuote`; `maxLtv` is the worst fill's
 LTV, capped by the LTV of doing nothing until the deadline, divided by `1 − DEFAULT_EXECUTION_LTV_BUFFER`, at most
-that cap divided by `1 − DEFAULT_EXECUTION_CAP_BUFFER`.
+that cap divided by `1 − DEFAULT_EXECUTION_CAP_BUFFER` and at most `LLTV − LEVERAGE_DELEVER_MAX_LTV_MARGIN`, 1 wei
+below the LLTV.
 It takes no referral fee, reallocation or signature.
 
 `withdrawBuyCallback` is outside this table: `blueWithdrawBuyCallback` encodes a direct Morpho Blue

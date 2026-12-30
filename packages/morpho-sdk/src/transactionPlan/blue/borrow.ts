@@ -14,7 +14,7 @@ import {
   getBlueBundlesV1QuoteTimestamp,
   isUnboundedBlueBundlesV1Deadline,
 } from '../../helpers/getBlueBundlesV1QuoteTimestamp.js';
-import { getPositionHealthMaxLtv } from '../../helpers/validate.js';
+import { getPositionHealthMaxLtv, validateBlueLiquidity } from '../../helpers/validate.js';
 import { freezePlan, planHeader } from '../assemble.js';
 import { IncompleteTransactionPlanError } from '../error.js';
 import { getPlanObject, validatePlanField, validatePlanFields } from '../validation.js';
@@ -108,6 +108,12 @@ export function resolveBlueBorrowPlan(
     lltv: marketParams.lltv,
     unboundedDeadline: isUnboundedBlueBundlesV1Deadline(horizon),
   });
+  // Reject a borrow the market cannot pay, counting the reallocated liquidity.
+  validateBlueLiquidity({
+    market: position.market,
+    assets: params.borrowAssets,
+    reallocations: inputs.reallocations,
+  });
   return {
     intent,
     action: { type: 'blueBorrow', inputs: { ...inputs, maxLtv } },
@@ -147,6 +153,7 @@ export function resolveBlueBorrowPlan(
  * @throws {ReallocationWithdrawalOnTargetMarketError} When a reallocation sources the target market.
  * @throws {MissingMarketPriceError} When the market snapshot has no oracle price.
  * @throws {BorrowExceedsSafeLtvError} When the resulting debt exceeds buffered LLTV.
+ * @throws {InsufficientBlueLiquidityError} When `borrowAssets` exceeds the position snapshot market's liquidity plus the reallocated assets. An old snapshot can refuse an amount the market could now pay, or accept one it no longer can, which Blue then reverts. Liquidity added by an earlier call of the same batch counts only if the snapshot includes it.
  * @see blueBorrow for the remaining reallocation encoding errors.
  * @example
  * ```ts

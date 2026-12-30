@@ -22,7 +22,7 @@ export function zeroExLeverageAuthorizationStep(
   };
 }
 
-/** @internal Creates a signatureless cleanup step for a grant issued by the plan. */
+/** @internal Creates a signatureless cleanup step for a grant the plan issues to an integrator-registered bundle. */
 export function zeroExLeverageRevocationStep(
   inputs: RevocationAction['inputs'],
 ): Step<RevocationAction> {

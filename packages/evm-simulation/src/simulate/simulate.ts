@@ -204,9 +204,12 @@ export function withCcipReadDisabled(client: SimulationClient): SimulationClient
  *   are omitted, or a quoted balance/position read whose non-empty return data
  *   cannot be decoded, a matching force-exit
  *   `ForceDeallocate`/`Withdraw` event log fails to decode, or a 2xx reply
- *   from the block lookup or `eth_getCode` whose body is not JSON or is the
- *   JSON value `null`, or an `eth_simulateV1` reply whose body is not JSON or
- *   not a JSON-RPC object.
+ *   from the block lookup or `eth_getCode` whose body is not JSON or has no
+ *   RPC `result`, or an `eth_simulateV1` reply whose body is not JSON or
+ *   not a JSON-RPC object, or a metadata `eth_call` reply (token, market,
+ *   oracle or 0x Settler registry) whose body is not JSON or is the JSON value
+ *   `null` or, unbatched with viem 2.58.1 and later, has neither `result` nor
+ *   `error`, or an HTTP batch reply that does not answer every request.
  * - `BlacklistViolationError`: when the simulation leaves value retained
  *   beyond the dust threshold by a `bundles` periphery contract
  *   (VaultExitBundlesV1, VaultBundlesV1, BlueBundlesV1, MidnightBundlesV2).
@@ -217,13 +220,16 @@ export function withCcipReadDisabled(client: SimulationClient): SimulationClient
  *   `fetch`, an HTTP error reply labeled `application/json` whose body is not
  *   JSON loses its status and is reported as `InvalidSimulationResponseError`;
  *   it stays `RpcTransportError` only if the caller's transport keeps the status
- *   (see the README). A non-JSON 2xx body from the block lookup,
- *   `eth_getCode` or `eth_simulateV1`, a JSON `null` from the block lookup or
- *   `eth_getCode`, or a non-JSON-RPC JSON body from `eth_simulateV1` is reported
- *   as `InvalidSimulationResponseError`. Other JSON block responses without
- *   an RPC result remain missing-block `RpcTransportError`s; a code response
- *   without a result is treated as no code and fails calldata targets with
- *   `SimulationValidationError`. A looked-up state block without
+ *   (see the README). A connection error that a `custom()` provider rejects with
+ *   as a `TypeError` is also reported as `InvalidSimulationResponseError`, except
+ *   a known `fetch` failure message on a metadata `eth_call`. A `"result": null` block reply is a missing block and
+ *   stays an `RpcTransportError`, and so does a block with a value viem cannot
+ *   format. A metadata `eth_call` reply with neither `result` nor `error` reads
+ *   as empty return data when it is one item of an HTTP batch, or with viem
+ *   before 2.58.1: a required read still fails, while a 0x Settler registry or
+ *   exit oracle read only adds a warning. A required token or market read can
+ *   fail as `SlippageCheckUnavailableError` or `ApprovalCheckUnavailableError`
+ *   although the cause was an HTTP error reply. A looked-up state block without
  *   number/hash is reported as `InvalidSimulationResponseError`.
  * - `RpcCapabilityError`: the `RpcTransportError` subclass for an endpoint that
  *   answers `eth_simulateV1` with JSON-RPC -32601 or rejects

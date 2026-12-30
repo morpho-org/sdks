@@ -43,9 +43,7 @@ const sectionOf = (summary: string, title: string) =>
 
 const lever = stored('Blue lever');
 const borrow = stored('Blue borrow, prerequisites as signatures');
-const planApproval = lever.calls.findIndex(
-  ({ only, data }) => only === 'plan' && data.length === 3,
-);
+const collateralApproval = 0;
 
 describe('summarize', () => {
   const anyDigit = fc
@@ -76,33 +74,56 @@ describe('summarize', () => {
   );
 
   test('behavior: an approval that becomes unlimited is spelled out and stays open', async () => {
-    const [selector, spender] = lever.calls[planApproval]!.data;
-    const unlimited = withCall(lever, planApproval, {
-      data: [selector!, spender!, maxUint256.toString(16)],
+    const [selector, spender] = lever.calls[collateralApproval]!.data;
+    const exact = withCall(lever, collateralApproval, {
+      data: [selector!, spender!, 10_000_000n.toString(16).padStart(64, '0')],
     });
-    const [before, after] = [await summarize(lever), await summarize(unlimited)];
+    const [before, after] = [await summarize(exact), await summarize(lever)];
     const given = 'Permissions given or taken back';
     const left = 'Permissions left open after the action';
-    const label = `- Call ${planApproval + 1} (plan only): \`zeroExLeverageBundlesV1\` may take`;
+    const label = '- Call 1: `zeroExLeverageBundlesV1` may take';
     expect(sectionOf(before, given)).toContain(
       `${label} exactly 10,000,000 base units of \`0xcbB7…33Bf\`.`,
     );
     expect(sectionOf(after, given)).toContain(`${label} **UNLIMITED** \`0xcbB7…33Bf\`.`);
-    expect(sectionOf(before, left)?.at(-1)).toBe("- After the plan's calls: none");
-    expect(sectionOf(after, left)?.at(-1)).toBe(
-      '  - `zeroExLeverageBundlesV1` may still take **UNLIMITED** `0xcbB7…33Bf`.',
+    expect(sectionOf(before, left)?.join('\n')).not.toContain('`0xcbB7…33Bf`');
+    expect(sectionOf(after, left)).toContain(
+      '- `zeroExLeverageBundlesV1` may still take **UNLIMITED** `0xcbB7…33Bf`.',
     );
   });
 
   test('behavior: what an exact approval leaves after the action is shown', async () => {
-    const [selector, spender] = lever.calls[planApproval]!.data;
-    const larger = withCall(lever, planApproval, {
+    const [selector, spender] = lever.calls[collateralApproval]!.data;
+    const larger = withCall(lever, collateralApproval, {
       data: [selector!, spender!, 10_000_001n.toString(16).padStart(64, '0')],
     });
-    expect(
-      sectionOf(await summarize(larger), 'Permissions left open after the action')?.at(-1),
-    ).toBe('  - `zeroExLeverageBundlesV1` may still take exactly 1 base units of `0xcbB7…33Bf`.');
+    expect(sectionOf(await summarize(larger), 'Permissions left open after the action')).toContain(
+      '- `zeroExLeverageBundlesV1` may still take exactly 1 base units of `0xcbB7…33Bf`.',
+    );
   });
+
+  test.each([
+    { name: 'use all of it', approved: 20_000_000n, left: undefined },
+    { name: 'use part of it', approved: 25_000_000n, left: '5,000,000' },
+    { name: 'would take more than it', approved: 15_000_000n, left: undefined },
+  ])(
+    'behavior: an approval counts every known pull when two calls $name',
+    async ({ approved, left }) => {
+      const [selector, spender] = lever.calls[collateralApproval]!.data;
+      const approving = withCall(lever, collateralApproval, {
+        data: [selector!, spender!, approved.toString(16).padStart(64, '0')],
+      });
+      const twice = { ...approving, calls: [...approving.calls, lever.calls.at(-1)!] };
+      const open = sectionOf(await summarize(twice), 'Permissions left open after the action');
+      expect(open?.filter((line) => line.includes('`0xcbB7…33Bf`'))).toEqual(
+        left === undefined
+          ? []
+          : [
+              `- \`zeroExLeverageBundlesV1\` may still take exactly ${left} base units of \`0xcbB7…33Bf\`.`,
+            ],
+      );
+    },
+  );
 
   test.each([
     { name: 'the target', change: { to: '0x000000000000000000000000000000000000dEaD' } as const },
@@ -300,7 +321,7 @@ describe('summarize', () => {
     });
     expect(summary).toContain('`zeroExLeverageBundlesV1` may no longer take `0xcbB7…33Bf`.');
     expect(sectionOf(summary, 'Permissions left open after the action')).not.toContain(
-      '  - `zeroExLeverageBundlesV1` may still take **UNLIMITED** `0xcbB7…33Bf`.',
+      '- `zeroExLeverageBundlesV1` may still take **UNLIMITED** `0xcbB7…33Bf`.',
     );
   });
 });

@@ -18,9 +18,11 @@ for signature attachment and transaction building.
 
 `prepareBlueLever` takes the snapshot from `getLeverageData` and an exact-output
 0x quote to buy collateral. It uses the same Vault V2 allocator planner as the entity
-and stores the resolved calls. An insufficient allowance gets an exact approval
-for the full pull (including wrapped native when sending native value), with a
-zero reset first for approve-once tokens that already have a nonzero allowance.
+and stores the resolved calls. An insufficient allowance gets the same approval as
+the entity for the full pull (including wrapped native when sending native value):
+the maximum allowed by `MAX_TOKEN_APPROVALS` for the shipped bundle, or the exact
+pull for a bundle registered with `registerCustomAddresses`, with a zero reset
+first for approve-once tokens that already have a nonzero allowance.
 Approvals precede any needed Morpho authorization, then the Lever.
 The ZeroEx bundle does not consume permits or signed authorizations.
 
@@ -33,40 +35,55 @@ timestamp plus one hour. Plan `expiresAt` defaults to that deadline and can be
 shorter, but it does not change the calldata. Enforce any shorter expiry before
 submitting: it is not enforced onchain.
 
-For all three plans, if needed, the plan grants Morpho authorization to the registered ZeroEx leverage
-bundle before the action and revokes it afterward. Existing authorization is
-left unchanged. Unlike entity flows, the plan does not leave a newly granted
-authorization in place after all steps succeed. No step requires a signature
-request. A submitted grant covers all of the sender's Blue positions and
-persists until the revoke succeeds; an action revert or plan expiry does not
-revoke it automatically. If submission stops before the revoke, build and submit
-the revoke step on its own: it targets the original bundle even if the registry
-has changed. If the plan is unavailable, use
-`encodeLeverageAuthorization({ chainId, isAuthorized: false, operator: originalBundle })`.
+For all three plans, if needed, the plan grants Morpho authorization to the ZeroEx leverage
+bundle before the action. For the bundle shipped in the SDK registry it leaves that grant in
+place, like the Blue entity, so the action is the last step. For a bundle registered with
+`registerCustomAddresses` it also revokes the grant after the action. Existing authorization
+is left unchanged. No step requires a signature request.
+A grant covers all of the sender's Blue positions. A grant left in place persists after the
+action succeeds, reverts or the plan expires. To revoke it, use
+`encodeLeverageAuthorization({ chainId, isAuthorized: false, operator: originalBundle })`,
+where `originalBundle` is the `action.inputs.bundle` from the original plan's
+`zeroExLeverageAuthorization` step or the `authorized` address in the submitted
+`setAuthorization` call. Do not look up the current registry address: the original bundle
+may have been replaced or delisted. If submission stops before a planned revoke, build and
+submit that step on its own, or use the same manual revoke. The stored revoke step also
+targets the original bundle.
+Plans stored by earlier SDK versions may also end in a revoke of the shipped bundle; they
+still restore and build.
+Each plan reads the bundle's authorization once, when it is prepared. A plan for a registered
+bundle prepared after another plan's grant confirms but before its revoke runs sees the bundle
+as already authorized and stores no grant, so its action reverts once the earlier revoke lands.
+Wait for a plan's revoke to finish before preparing another plan for the same chain, account
+and bundle.
 If you abandon a plan, check the ERC-20 allowances from any approval steps you
-already submitted and clear the ones you do not want to keep: revoking Morpho
-authorization does not change token allowances, and a Lever that does not borrow
+already submitted and clear the ones you do not want to keep: a Lever that does not borrow
 can send approvals without a Morpho grant.
 Simulate the complete sequence before submission.
-Each plan reads the bundle's authorization once, when it is prepared. A plan
-prepared after another plan's grant confirms but before its revoke runs sees the
-bundle as already authorized and stores no grant, so its action reverts once the
-earlier revoke lands, even on a different Blue market. Wait for a plan's revoke
-to finish before preparing another plan for the same chain, account and bundle,
-and re-prepare any plan prepared in that window.
 
 `prepareBlueClose` uses the same snapshot, deadline and authorization conventions
 to repay the full debt and return the unsold collateral. Use an exact-output 0x
 quote for `closeKeepCollateral` that buys the snapshot debt plus its interest buffer.
 
+## Blue standalone supply
+
+For `prepareBlueSupply` and `prepareBlueSupplyCollateral`, `marketData` can be a
+`BlueSupplyMarketSnapshot` with only `chainId`, `market.id`, and `market.params`.
+A full market snapshot still works. This smaller snapshot does not apply to
+borrow or combined plans.
+
 ## Midnight fixed-rate lends
+
+Midnight take preparers block the market's entry gate (`enterGate`) as a receiver for
+borrow proceeds, withdrawn collateral, or a nonzero referral fee, as applicable.
 
 `prepareMidnightTakeLend` takes a caller-fetched `marketData` snapshot, an assets target with a
 unit floor or a units target with an asset cap, and the ordered ABI-ready offers from the
-caller's quote. It validates them like the entity `takeLend`: a fee cap below the market fee,
-unfillable offers and unreachable targets throw, and on an assets target an offer is dropped only
-when its price would revert the bundle at every time up to the deadline, so simulate before
-sending. The recipe stores the market tuple, fills, fee bounds,
+caller's quote. Each taken offer must have exactly one nonzero cap (`maxUnits` or `maxAssets`)
+and an expiry no earlier than its start. Like the entity `takeLend`, preparation rejects a fee
+cap below the market fee, unfillable offers, and unreachable targets. On an assets target,
+it drops an offer only when its price would revert the bundle at every time up to the
+deadline, so simulate before sending. The recipe stores the market tuple, fills, fee bounds,
 optional `nativeAssets`, and the onchain deadline (at most one hour from preparation), which
 `parseTransactionPlan` and the build functions require to equal the plan's `expiresAt`. A
 wrapped-native loan token still needs allowance for the full maximum pull when paying some or
@@ -146,8 +163,8 @@ An empty quote throws `EmptyMidnightTakeableOffersError`; offers from another ma
 `MidnightTakeableOfferMarketMismatchError`. A quote that cannot meet the target can throw
 `MidnightTakeableOffersNotFillableError` or `MidnightTakeTargetUnreachableError`.
 Preparation rejects a position owned by another account (`AccrualPositionUserMismatchError`),
-a blocked collateral receiver (`MidnightContractReceiverError`), and withdrawals that leave
-too little collateral (`WithdrawMakesPositionUnhealthyError`). This preparer takes encoded
+a blocked collateral receiver such as the market's entry gate (`MidnightContractReceiverError`),
+and withdrawals that leave too little collateral (`WithdrawMakesPositionUnhealthyError`). This preparer takes encoded
 fills, not a maker tree; maker mismatch and Rate V1 rate and tick errors apply when creating
 or publishing the tree, not when restoring or building this repayment recipe.
 

@@ -12,7 +12,12 @@ import type {
 
 import { authenticateCalls } from './actionProof.js';
 import { blueRules } from './blue.js';
-import { isCallAddress, requireIntentVault, sameAddress } from './checks.js';
+import {
+  isCallAddress,
+  requireApplicableLimits,
+  requireIntentVault,
+  sameAddress,
+} from './checks.js';
 import {
   CalldataCallError,
   CalldataChainError,
@@ -80,7 +85,7 @@ const rules: Readonly<Partial<Record<string, Rule>>> = {
  * @throws {CalldataRecipientError} If the encoded owner or recipient is not authorized.
  * @throws {CalldataFeeError} If a fee exceeds the limit or goes to an unauthorized recipient.
  * @throws {CalldataProofError} If the supplied proof does not authenticate an approved response for these calls.
- * @throws {CalldataUnsupportedError} If a recognized Midnight action or request is unsupported by this version, for example when it uses an unsupported guard.
+ * @throws {CalldataUnsupportedError} If a recognized Midnight action or request is unsupported by this version, for example when it uses an unsupported guard, or if the intent sets a limit its action cannot enforce.
  * @example
  * Given the original intent, sent request, received response, and trusted JWKS:
  * ```ts
@@ -190,5 +195,6 @@ export function verifyCalls(
   if (rule == null) {
     throw new CalldataCallError('action', first);
   }
+  requireApplicableLimits(intent, calls.at(-1)?.id);
   return Object.freeze(rule(intent, { calls, chain, estimatedSwap }));
 }

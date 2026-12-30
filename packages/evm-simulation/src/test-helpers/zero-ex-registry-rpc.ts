@@ -5,7 +5,7 @@ import { type Address, encodeAbiParameters, type Hex, toFunctionSelector } from 
  * Test adapter: a registry lookup's answer: a Settler, a revert (`revert` with code 3 and data, `revertNoData` as
  * geth's -32000 "execution reverted"), an empty reply, a non-empty reply too short to decode as an address, a JSON-RPC -32603 internal error, a geth -32000 gas-cap
  * rejection, an HTTP 502 reply whose body mentions "execution reverted", an HTTP 500 reply carrying a JSON-RPC
- * "execution reverted" error, or a transport failure.
+ * "execution reverted" error, an HTTP 200 reply whose body is not JSON, or a transport failure.
  */
 export type RegistryAnswer =
   | Address
@@ -17,6 +17,7 @@ export type RegistryAnswer =
   | 'gasCap'
   | 'httpReverted'
   | 'httpJsonReverted'
+  | 'notJson'
   | 'fail';
 
 const ERRORS = {
@@ -92,6 +93,7 @@ const ANSWERS = {
   httpReverted: () => new Response('upstream: execution reverted', { status: 502 }),
   httpJsonReverted: () =>
     Response.json({ jsonrpc: '2.0', id: 1, error: ERRORS.revert }, { status: 500 }),
+  notJson: () => new Response('<html>execution reverted</html>'),
   empty: () => resultResponse('0x'),
   short: () => resultResponse('0x01'),
   fail: () => {

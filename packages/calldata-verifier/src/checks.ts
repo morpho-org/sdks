@@ -21,6 +21,7 @@ import {
   CalldataFeeError,
   CalldataRecipientError,
   CalldataTargetError,
+  CalldataUnsupportedError,
 } from './errors.js';
 
 /** @internal */
@@ -73,13 +74,93 @@ export function requireAmount(
   }
 }
 
-/** Reads a caller's limit. Zero and uint256-max are refused: one allows nothing, the other bounds nothing. @internal */
-export function readLimit(value: string, { field, call }: { field: string; call: CalldataCall }) {
+/**
+ * Reads a caller's limit. uint256-max is refused because it bounds nothing, and zero because it allows nothing, unless
+ * allowing nothing is a valid request.
+ *
+ * @internal
+ */
+export function readLimit(
+  value: string,
+  { field, call, allowZero = false }: { field: string; call: CalldataCall; allowZero?: boolean },
+) {
   const limit = uint(value, { field, call });
-  if (limit === 0n || limit === maxUint256) {
+  if ((limit === 0n && !allowZero) || limit === maxUint256) {
     throw new CalldataAmountError(field, call.id);
   }
   return limit;
+}
+
+/** The caller's cap on a funding approval, or `undefined` when the intent sets none. @internal */
+export function approvalLimit(
+  intent: { readonly max_approval_assets?: string },
+  call: CalldataCall,
+) {
+  return intent.max_approval_assets === undefined
+    ? undefined
+    : readLimit(intent.max_approval_assets, { field: 'max_approval_assets', call });
+}
+
+/** Refuses a limit on an action whose calls encode nothing to compare it with, so it is never silently ignored. @internal */
+export function requireApplicableLimits(
+  intent: {
+    readonly action: string;
+    readonly amount?: unknown;
+    readonly collateral_amount?: unknown;
+    readonly limits?: unknown;
+  },
+  callId: string | undefined,
+) {
+  const { action } = intent;
+  const isDeposit = action === 'vault_v1.deposit' || action === 'vault_v2.deposit';
+  const isWithdraw = action === 'vault_v1.withdraw' || action === 'vault_v2.withdraw';
+  const isForce = action === 'vault_v2.force_withdraw';
+  const isAll = (intent.amount as { readonly unit?: unknown } | null | undefined)?.unit === 'all';
+  const hasCollateral = intent.collateral_amount !== undefined;
+  const isBorrowing = action === 'blue.borrow' || action === 'blue.refinance';
+  const limits: { readonly [field: string]: unknown } = { ...intent };
+  for (const [field, applies] of [
+    ['max_share_price', isDeposit],
+    ['min_share_price', isForce && !isAll],
+    ['force_deallocate_penalties', action === 'vault_v2.redeem_in_kind' || (isForce && isAll)],
+    ['exit_adapter', isForce && !isAll],
+    ['min_shares', (isWithdraw || isForce || action === 'blue.withdraw') && isAll],
+    ['min_assets', action === 'blue.withdraw' && isAll],
+    [
+      'max_approval_assets',
+      isDeposit ||
+        action === 'blue.supply' ||
+        action === 'blue.supply_collateral' ||
+        action === 'blue.repay' ||
+        (action === 'blue.borrow' && hasCollateral),
+    ],
+    [
+      'max_ltv',
+      isBorrowing ||
+        action === 'blue.withdraw_collateral' ||
+        // A leverage request carries its own cap under `limits` instead.
+        ((action === 'blue.lever' || action === 'blue.delever') && intent.limits === undefined) ||
+        (action === 'blue.repay' && hasCollateral),
+    ],
+    ['max_reallocation_assets', isBorrowing || action === 'blue.withdraw'],
+    [
+      'max_continuous_fee',
+      action === 'midnight.lend' ||
+        action === 'midnight.take_lend' ||
+        action === 'midnight.market_repay' ||
+        // An adapter buy requires it; its sell, whose type leaves it out, ignores it as before.
+        action === 'vault_v2.midnight_adapter_buy' ||
+        action === 'vault_v2.midnight_adapter_sell',
+    ],
+  ] as const) {
+    if (!applies && limits[field] !== undefined) {
+      throw new CalldataUnsupportedError(field, callId);
+    }
+  }
+  const requested = intent.limits as { readonly max_ltv?: unknown } | null | undefined;
+  if (action === 'blue.close' && requested?.max_ltv !== undefined) {
+    throw new CalldataUnsupportedError('limits.max_ltv', callId);
+  }
 }
 
 /** @internal */
@@ -297,11 +378,13 @@ export function approval(
     token: expectedToken,
     allowReset = false,
     minAmount = 0n,
+    maxAmount,
   }: {
     spender: Address;
     token?: Address;
     allowReset?: boolean;
     minAmount?: bigint;
+    maxAmount?: bigint;
   },
 ) {
   if (expectedToken != null && !sameAddress(call.to, expectedToken)) {
@@ -325,6 +408,9 @@ export function approval(
   }
   if (amount !== 0n && amount < minAmount) {
     throw new CalldataAmountError('approval.amount', call.id);
+  }
+  if (maxAmount !== undefined && amount > maxAmount) {
+    throw new CalldataAmountError('max_approval_assets', call.id);
   }
   return { ...decoded, call: checked(call, decoded) };
 }

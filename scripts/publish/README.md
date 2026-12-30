@@ -6,7 +6,7 @@ when npm's `next` tag points at that exact version, `latest` is older and npm's
 tarball. It does not republish the tarball or change `next`. Already-promoted
 versions and older release reruns are skipped, without moving `latest` backward.
 
-Missing integrity metadata or different bytes stops the whole plan before any
+For promotions, missing integrity metadata or different bytes stops the whole plan before any
 tag moves or uploads. This includes an old or non-reproducible build of the same
 version: matching version strings are not enough. Inspect the published bytes
 and release a new version if they differ; there is no integrity bypass.
@@ -15,6 +15,10 @@ Other existing versions ahead of their channel still fail closed. In particular,
 the planner does not infer historical `next` membership once `next` has moved on.
 Prereleases are never promoted to `latest`; `next` releases keep their existing
 publish and rollback protections.
+
+Without an explicit rollback pin, the planner refuses a `latest` that is lower
+than a stable version already published on npm. Investigate the registry state
+before retrying rather than moving the tag backward.
 
 ## Protect an intentional rollback
 
@@ -64,8 +68,13 @@ automatically. Keep the environment's branch restrictions and disabled administr
 required reviewers are optional for both `main` and `next`.
 Do not introduce a stored npm token.
 
-The workflow writes two plans only after the full release set passes:
-`to-publish.tsv` for new tarballs and `to-promote.tsv` for existing versions.
+The workflow writes its plans only after the full release set passes:
+`to-publish.tsv` for new tarballs, `to-promote.tsv` for versions to promote, and
+`already-published.tsv` for versions already on npm that the planner skips or
+promotes. Before uploading new tarballs, the publisher checks those versions
+for visibility and the expected channel state, not tarball integrity.
+The planner compares SHA-512 for promotions. For new-upload rows, the publisher
+compares SHA-512 if it needs to confirm that npm already has the tarball.
 Promotions execute first, using `npm dist-tag add <name>@<version> latest`.
 An authorization failure stops before new uploads; after a partial failure,
 a rerun skips completed promotions and retries the rest.

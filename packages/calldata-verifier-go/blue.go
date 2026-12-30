@@ -41,6 +41,31 @@ type BlueCalldataIntent struct {
 	// MaxReallocationPenaltyBPS caps each allocator leg for borrow, withdraw,
 	// and refinance at 0–200 basis points. Nil means zero.
 	MaxReallocationPenaltyBPS *int `json:"max_reallocation_penalty_bps,omitempty"`
+
+	// MaxReallocationAssets caps the loan token all reallocations of a borrow,
+	// withdraw or refinance move together: a decimal string below uint256-max in
+	// base units. "0" refuses any reallocation; nil leaves the total unbounded.
+	// Refused on another action.
+	MaxReallocationAssets *string `json:"max_reallocation_assets,omitempty"`
+
+	// MaxLTV is the highest WAD-scaled maxLtv a borrow, refinance or collateral
+	// withdrawal may sign, computed from the caller's own position and never from
+	// the response. "0" accepts only an exit that leaves no debt; nil leaves only the
+	// market's LLTV cap. Refused on an action that signs no LTV.
+	MaxLTV *string `json:"max_ltv,omitempty"`
+
+	// MinShares and MinAssets are the least a withdrawal of "all" may take: nonzero
+	// decimal strings below uint256-max, computed from the caller's own position and
+	// never from the response. A call in shares is checked against MinShares and one
+	// in assets against MinAssets; when only one is set, a call in the other unit is
+	// refused. Refused on another amount or action.
+	MinShares *string `json:"min_shares,omitempty"`
+	MinAssets *string `json:"min_assets,omitempty"`
+
+	// MaxApprovalAssets caps the ERC-20 approval of a supply, collateral supply or
+	// repay: a nonzero decimal string below uint256-max in base units. Nil accepts
+	// any larger approval. Refused on an action that funds nothing.
+	MaxApprovalAssets *string `json:"max_approval_assets,omitempty"`
 }
 
 func (i BlueCalldataIntent) calldataIntent() CommonIntent { return i.CommonIntent }
@@ -60,8 +85,18 @@ func (i *BlueCalldataIntent) UnmarshalJSON(data []byte) error {
 	if string(raw["collateral_amount"]) == "null" {
 		i.CollateralAmount = &Amount{}
 	}
-	if string(raw["max_repay_assets"]) == "null" {
-		i.MaxRepayAssets = new(string)
+	// A null limit is an unusable one, not an omitted one.
+	for name, field := range map[string]**string{
+		"max_repay_assets":        &i.MaxRepayAssets,
+		"max_reallocation_assets": &i.MaxReallocationAssets,
+		"max_ltv":                 &i.MaxLTV,
+		"max_approval_assets":     &i.MaxApprovalAssets,
+		"min_shares":              &i.MinShares,
+		"min_assets":              &i.MinAssets,
+	} {
+		if string(raw[name]) == "null" {
+			*field = new(string)
+		}
 	}
 	if string(raw["expires_at"]) == "null" {
 		i.ExpiresAt = new(uint64)
@@ -130,6 +165,9 @@ func verifyBlue(intent BlueCalldataIntent, calls []CalldataCall, chain Deploymen
 		}
 		return nil, callError("action", nil)
 	}
+	if err := applicableBlueLimits(intent, lastCall(calls)); err != nil {
+		return nil, err
+	}
 	call, err := selectMain(calls, 4)
 	if err != nil {
 		return nil, err
@@ -143,6 +181,10 @@ func verifyBlue(intent BlueCalldataIntent, calls []CalldataCall, chain Deploymen
 	}
 	if decoded.FunctionName != expected {
 		return nil, callError("function", &call)
+	}
+	maxApproval, err := optionalLimit(intent.MaxApprovalAssets, "max_approval_assets", call)
+	if err != nil {
+		return nil, err
 	}
 	if err := checkRequestTerms(decoded, "blueBundle", intent.CalldataOrigin, intent.ExpiresAt); err != nil {
 		return nil, err
@@ -167,14 +209,14 @@ func verifyBlue(intent BlueCalldataIntent, calls []CalldataCall, chain Deploymen
 	if req.funding != nil && req.funding.kind != 0 {
 		req.funding = nil
 	}
-	prefix, err := bluePrerequisites(calls[:len(calls)-1], call.To, chain, req)
+	prefix, err := bluePrerequisites(calls[:len(calls)-1], call.To, chain, req, maxApproval)
 	if err != nil {
 		return nil, err
 	}
 	return append(prefix, decoded), nil
 }
 
-func bluePrerequisites(calls []CalldataCall, spender string, chain Deployment, req blueRequirements) ([]DecodedCalldataCall, error) {
+func bluePrerequisites(calls []CalldataCall, spender string, chain Deployment, req blueRequirements, maxApproval *big.Int) ([]DecodedCalldataCall, error) {
 	checked := make([]DecodedCalldataCall, 0, len(calls)+1)
 	var approvals int
 	var firstPositive bool
@@ -205,7 +247,7 @@ func bluePrerequisites(calls []CalldataCall, spender string, chain Deployment, r
 		}
 		token := req.funding.token.Hex()
 		allowReset := i+1 < len(calls) && sameAddress(calls[i+1].To, token)
-		decoded, err := checkApproval(call, spender, token, req.funding.amount, allowReset)
+		decoded, err := checkFundingApproval(call, spender, token, req.funding.amount, maxApproval, allowReset)
 		if err != nil {
 			return nil, err
 		}
@@ -218,6 +260,95 @@ func bluePrerequisites(calls []CalldataCall, spender string, chain Deployment, r
 		checked = append(checked, decoded)
 	}
 	return checked, nil
+}
+
+// applicableBlueLimits refuses a limit on an action whose calls encode nothing
+// to compare it with, so it is never silently ignored.
+func applicableBlueLimits(intent BlueCalldataIntent, call *CalldataCall) error {
+	withCollateral := intent.CollateralAmount != nil
+	var approves, signsLTV, reallocates, withdrawsAll bool
+	switch intent.Action {
+	case "blue.supply", "blue.supply_collateral":
+		approves = true
+	case "blue.repay":
+		approves, signsLTV = true, withCollateral
+	case "blue.borrow":
+		approves, signsLTV, reallocates = withCollateral, true, true
+	case "blue.refinance":
+		signsLTV, reallocates = true, true
+	case "blue.withdraw_collateral":
+		signsLTV = true
+	case "blue.withdraw":
+		reallocates, withdrawsAll = true, intent.Amount.Unit == "all"
+	}
+	for _, limit := range []struct {
+		field        string
+		set, applies bool
+	}{
+		{"min_shares", intent.MinShares != nil, withdrawsAll},
+		{"min_assets", intent.MinAssets != nil, withdrawsAll},
+		{"max_approval_assets", intent.MaxApprovalAssets != nil, approves},
+		{"max_ltv", intent.MaxLTV != nil, signsLTV},
+		{"max_reallocation_assets", intent.MaxReallocationAssets != nil, reallocates},
+	} {
+		if limit.set && !limit.applies {
+			return &CalldataUnsupportedError{detail(limit.field, call, nil)}
+		}
+	}
+	return nil
+}
+
+// checkRequestedLTV checks the signed maxLtv against the caller's own limit.
+func checkRequestedLTV(intent BlueCalldataIntent, actual *big.Int, call CalldataCall) error {
+	limit, err := optionalCap(intent.MaxLTV, "max_ltv", call)
+	if err != nil {
+		return err
+	}
+	if limit != nil && actual.Cmp(limit) > 0 {
+		return amountError("max_ltv", call)
+	}
+	return nil
+}
+
+// checkMinWithdrawal checks a withdrawal of "all" against the caller's floors.
+// The call shows whether it withdraws shares or assets; a floor in the other
+// unit alone cannot bound it.
+func checkMinWithdrawal(intent BlueCalldataIntent, assets, shares *big.Int, call CalldataCall) error {
+	if intent.MinShares == nil && intent.MinAssets == nil {
+		return nil
+	}
+	minShares, err := optionalLimit(intent.MinShares, "min_shares", call)
+	if err != nil {
+		return err
+	}
+	minAssets, err := optionalLimit(intent.MinAssets, "min_assets", call)
+	if err != nil {
+		return err
+	}
+	field, encoded, floor := "min_shares", shares, minShares
+	if shares.Sign() == 0 {
+		field, encoded, floor = "min_assets", assets, minAssets
+	}
+	if floor == nil || encoded.Cmp(floor) < 0 {
+		return amountError(field, call)
+	}
+	return nil
+}
+
+// checkReallocatedAssets checks the total the reallocations move against the caller's cap.
+func checkReallocatedAssets(intent BlueCalldataIntent, raw any, call CalldataCall) error {
+	limit, err := optionalCap(intent.MaxReallocationAssets, "max_reallocation_assets", call)
+	if err != nil || limit == nil {
+		return err
+	}
+	total, entries := new(big.Int), reflect.ValueOf(raw)
+	for i := 0; i < entries.Len(); i++ {
+		total.Add(total, converted[blueReallocation](entries.Index(i).Interface()).Assets)
+	}
+	if total.Cmp(limit) > 0 {
+		return amountError("max_reallocation_assets", call)
+	}
+	return nil
 }
 
 func blueMarketID(params blueMarketParams) string {
@@ -387,7 +518,13 @@ func blueBundleRequirements(intent BlueCalldataIntent, decoded DecodedCalldataCa
 		if err := checkBluePosition(intent.Amount, args[1].(*big.Int), args[2].(*big.Int), call); err != nil {
 			return req, err
 		}
+		if err := checkMinWithdrawal(intent, args[1].(*big.Int), args[2].(*big.Int), call); err != nil {
+			return req, err
+		}
 		if err := checkBlueReallocations(args[4], params, intent.MaxReallocationPenaltyBPS, call); err != nil {
+			return req, err
+		}
+		if err := checkReallocatedAssets(intent, args[4], call); err != nil {
 			return req, err
 		}
 		if err := checkBlueFee(intent, args[5].(*big.Int), args[6].(common.Address), call); err != nil {
@@ -401,7 +538,13 @@ func blueBundleRequirements(intent BlueCalldataIntent, decoded DecodedCalldataCa
 		if err := checkBlueReallocations(args[4], destination, intent.MaxReallocationPenaltyBPS, call); err != nil {
 			return req, err
 		}
+		if err := checkReallocatedAssets(intent, args[4], call); err != nil {
+			return req, err
+		}
 		if err := checkBlueLTV(args[2].(*big.Int), destination.Lltv, call); err != nil {
+			return req, err
+		}
+		if err := checkRequestedLTV(intent, args[2].(*big.Int), call); err != nil {
 			return req, err
 		}
 		if err := checkBlueFee(intent, args[5].(*big.Int), args[6].(common.Address), call); err != nil {
@@ -449,6 +592,9 @@ func blueSupplyBorrow(intent BlueCalldataIntent, params blueMarketParams, decode
 		if err := checkBlueReallocations(args[6], params, intent.MaxReallocationPenaltyBPS, call); err != nil {
 			return req, err
 		}
+		if err := checkReallocatedAssets(intent, args[6], call); err != nil {
+			return req, err
+		}
 		signed, err := blueAuthorization(args[5], call)
 		if err != nil {
 			return req, err
@@ -460,6 +606,9 @@ func blueSupplyBorrow(intent BlueCalldataIntent, params blueMarketParams, decode
 		return req, err
 	}
 	if err := checkBlueLTV(maxLTV, lltv, call); err != nil {
+		return req, err
+	}
+	if err := checkRequestedLTV(intent, maxLTV, call); err != nil {
 		return req, err
 	}
 	if err := checkBluePermit(permit, collateral.Sign() > 0, call); err != nil {
@@ -536,6 +685,9 @@ func blueRepayWithdraw(intent BlueCalldataIntent, params blueMarketParams, decod
 		lltv = params.Lltv
 	}
 	if err := checkBlueLTV(maxLTV, lltv, call); err != nil {
+		return req, err
+	}
+	if err := checkRequestedLTV(intent, maxLTV, call); err != nil {
 		return req, err
 	}
 	return req, checkBluePermit(permit, req.funding != nil, call)

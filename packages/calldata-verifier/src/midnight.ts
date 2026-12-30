@@ -18,6 +18,7 @@ import {
   decode,
   innerCall,
   mainCall,
+  readLimit,
   requireAccount,
   requireAmount,
   requireFee,
@@ -522,7 +523,7 @@ function checkBuy(
     receiver,
     pct,
     recipient,
-    ,
+    maxContinuousFee,
     ,
     wrappedNative,
   ] = decoded.args;
@@ -580,6 +581,13 @@ function checkBuy(
   }
   checkFills(fills, { ...context, buy: false });
   checkFee({ pct, recipient }, context);
+  const feeLimit = 'max_continuous_fee' in intent ? intent.max_continuous_fee : undefined;
+  if (
+    feeLimit !== undefined &&
+    maxContinuousFee > readLimit(feeLimit, { field: 'max_continuous_fee', call, allowZero: true })
+  ) {
+    throw new CalldataAmountError('max_continuous_fee', call.id);
+  }
   const maxAssets = unit === 'assets' ? target : bound;
   checkNative(wrappedNative, {
     ...context,

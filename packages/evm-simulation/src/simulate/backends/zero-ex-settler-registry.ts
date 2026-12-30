@@ -24,7 +24,8 @@ import { readContract } from './resolve-assets.js';
  * @param params.blockHash - Hash of the pinned simulation block.
  * @param params.signal - Pipeline deadline; prevents starting reads after expiry.
  * @returns The registry's Settler state at `blockHash`.
- * @throws {RpcTransportError} when a read fails for any reason other than the node answering "execution reverted" or
+ * @throws {InvalidSimulationResponseError} when viem rejects a malformed reply.
+ * @throws {RpcTransportError} when a read fails for any other reason than the node answering "execution reverted" or
  *   returning no data or data too short to decode, including a JSON-RPC internal error, an HTTP error reply whose
  *   body is not JSON-RPC (a non-2xx JSON-RPC "execution reverted" body counts as a revert) and a
  *   "gas required exceeds allowance" rejection.

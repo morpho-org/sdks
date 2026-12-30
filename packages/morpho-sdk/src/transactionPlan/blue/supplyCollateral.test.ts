@@ -180,6 +180,14 @@ test('stores native funding as nativeAssets and rebuilds it offline', async () =
   const nativeParams = nativeCollateralParams();
   const nativeMarket = nativeParams.marketData.market;
   const plan = await prepareBlueSupplyCollateral(client, nativeParams);
+  const minimal = await prepareBlueSupplyCollateral(client, {
+    ...nativeParams,
+    marketData: {
+      chainId: mainnet.id,
+      market: { id: nativeMarket.id, params: nativeMarket.params },
+    },
+  });
+  expect(minimal).toEqual(plan);
   const stored = serializeTransactionPlan(plan);
   const { inputs } = JSON.parse(stored).steps[0].action;
   expect(inputs).toHaveProperty('nativeAssets', {

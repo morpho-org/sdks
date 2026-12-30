@@ -58,8 +58,9 @@ const NOT_SERVED = 'the Morpho eRPC does not serve this chain';
  * only when `E2E_SKIP_UNREACHABLE` is `"1"` and `E2E_CHAINS` is blank, so naming a chain in
  * `E2E_CHAINS` still runs it.
  *
- * To bring a chain back, make its scenarios pass with `E2E_CHAINS=<chain>` and `ERPC_SECRET` set,
- * then delete its entry.
+ * To bring a chain back, set `ERPC_SECRET` and run
+ * `MORPHO_TEST_CI_RPC=1 E2E_CHAINS='<chain>' bun run test:e2e`. Delete its entry only after its
+ * scenarios pass on the Nightly CI pool.
  */
 export const E2E_UNREACHABLE_CHAINS: { readonly [chainId: number]: string } = {
   [ChainId.CronosMainnet]: NOT_SERVED,
@@ -291,8 +292,8 @@ export type E2eRun =
  * The fork URL embeds the secret, so runners must not put `forkUrl` in test names or logs.
  *
  * @param params.scenario - Scenario to select targets for.
- * @param params.env - Environment to read `ERPC_SECRET`, `E2E_CHAINS` and `E2E_SKIP_UNREACHABLE`
- *   from.
+ * @param params.env - Environment for `ERPC_SECRET`, `E2E_CHAINS`, `E2E_SKIP_UNREACHABLE` and
+ *   `MORPHO_TEST_CI_RPC` (CI pool with `@morpho-org/test` 2.20 or later).
  * @param params.registries - Registries to read instead of the canonical ones.
  * @returns The runs, and the skips with their reason, for eligible chains matching the environment
  *   selection.
@@ -359,7 +360,7 @@ export const getE2eRuns = ({
     if (unreachable !== undefined) {
       return [{ status: 'skip', target, reason: unreachable }];
     }
-    const forkUrl = getErpcForkUrl(target.chainId, env.ERPC_SECRET);
+    const forkUrl = getErpcForkUrl(target.chainId, env.ERPC_SECRET, env);
     if (forkUrl !== undefined) {
       return [{ status: 'run', target, forkUrl }];
     }

@@ -51,33 +51,52 @@ interface PreparedIntent extends CommonIntent {
 
 type PreparedVaultIntent = PreparedIntent & VaultIntent;
 
-type Deposit<A> = PreparedVaultIntent & {
-  readonly action: A;
-  readonly amount: Amount<'assets'>;
-  readonly funding: Funding;
-  readonly referral_fee?: ReferralFee;
+type WithApprovalLimit = {
   /**
-   * Highest share price the deposit may accept, as a nonzero RAY-scaled decimal string below uint256-max, derived
-   * from trusted vault data and never from the response. The encoded ceiling must not exceed it.
+   * Most of the funding token the bundle may be approved for, as a nonzero decimal string below uint256-max in base
+   * units, chosen by the caller and never taken from the response. An ERC-20 approval above it throws. Without it a
+   * larger or unlimited approval passes. Permits are bounded by the requested amount and do not read it.
    */
-  readonly max_share_price?: string;
-  /**
-   * The verifier rejects zero and uint256-max deposit share-price ceilings but
-   * does not check this tolerance. To enforce it, set `max_share_price` to
-   * a RAY-scaled ceiling derived from pinned vault data using the
-   * SDK's fee-net assets and share previews rounded down. Use a projection
-   * deadline from your original request or local policy, not the API response,
-   * and reject decoded `args[6]` if it is later than that deadline.
-   */
-  readonly slippage_bps?: number;
+  readonly max_approval_assets?: string;
 };
+
+type WithMinShares = {
+  /**
+   * Fewest vault shares a withdrawal of `all` may redeem, as a nonzero decimal string below uint256-max, read from
+   * the account's own balance and never from the response. Only for `all`; an amount in assets or shares refuses it.
+   * A force withdrawal of `all` first burns penalty shares, so its floor is the balance net of them.
+   */
+  readonly min_shares?: string;
+};
+
+type Deposit<A> = PreparedVaultIntent &
+  WithApprovalLimit & {
+    readonly action: A;
+    readonly amount: Amount<'assets'>;
+    readonly funding: Funding;
+    readonly referral_fee?: ReferralFee;
+    /**
+     * Highest share price the deposit may accept, as a nonzero RAY-scaled decimal string below uint256-max, derived
+     * from trusted vault data and never from the response. The encoded ceiling must not exceed it.
+     */
+    readonly max_share_price?: string;
+    /**
+     * The verifier rejects zero and uint256-max deposit share-price ceilings but
+     * does not check this tolerance. To enforce it, set `max_share_price` to
+     * a RAY-scaled ceiling derived from pinned vault data using the
+     * SDK's fee-net assets and share previews rounded down. Use a projection
+     * deadline from your original request or local policy, not the API response,
+     * and reject decoded `args[6]` if it is later than that deadline.
+     */
+    readonly slippage_bps?: number;
+  };
 
 type Withdraw<A> = PreparedVaultIntent & {
   readonly action: A;
   readonly referral_fee?: ReferralFee;
 } & (
     | { readonly amount: Amount<'assets'>; readonly slippage_bps?: number }
-    | { readonly amount: Amount<'shares'> | All; readonly slippage_bps?: never }
+    | ({ readonly amount: Amount<'shares'> | All; readonly slippage_bps?: never } & WithMinShares)
   );
 
 /**
@@ -117,28 +136,33 @@ type ForceWithdraw =
       readonly slippage_bps?: number;
       readonly max_penalty_bps?: never;
       readonly force_deallocate_penalties?: never;
+      /** Vault adapter the user chose to exit. When set, a call that exits another adapter throws. */
+      readonly exit_adapter?: Address;
+      readonly min_shares?: never;
     })
-  | (VaultIntent & {
-      readonly action: 'vault_v2.force_withdraw';
-      /** Checks deallocation structure, account and positive amounts; simulation must bound their total using the onchain position and share price. */
-      readonly amount: All;
-      /**
-       * Penalty cap in basis points; checked only against `force_deallocate_penalties`, for every adapter the
-       * calls deallocate from. The rate can still change before execution.
-       * Simulation can separately bound penalty assets and market deallocations.
-       * If a leg emits no matching Blue `Withdraw` event (for example, a Vault V1
-       * adapter or a non-Blue leg with empty adapter data), simulation fails closed
-       * when `quote.deallocations` is supplied; use `quote.penalty` to bound the
-       * penalty cost across all legs, or derive your own per-leg limits.
-       */
-      readonly max_penalty_bps: number;
-      readonly force_deallocate_penalties?: readonly ForceDeallocatePenalty[];
-      readonly expires_at?: never;
-      readonly signature_mode?: never;
-      readonly referral_fee?: never;
-      readonly slippage_bps?: never;
-      readonly min_share_price?: never;
-    });
+  | (VaultIntent &
+      WithMinShares & {
+        readonly action: 'vault_v2.force_withdraw';
+        /** Checks deallocation structure, account and positive amounts; simulation must bound their total using the onchain position and share price. */
+        readonly amount: All;
+        /**
+         * Penalty cap in basis points; checked only against `force_deallocate_penalties`, for every adapter the
+         * calls deallocate from. The rate can still change before execution.
+         * Simulation can separately bound penalty assets and market deallocations.
+         * If a leg emits no matching Blue `Withdraw` event (for example, a Vault V1
+         * adapter or a non-Blue leg with empty adapter data), simulation fails closed
+         * when `quote.deallocations` is supplied; use `quote.penalty` to bound the
+         * penalty cost across all legs, or derive your own per-leg limits.
+         */
+        readonly max_penalty_bps: number;
+        readonly force_deallocate_penalties?: readonly ForceDeallocatePenalty[];
+        readonly expires_at?: never;
+        readonly signature_mode?: never;
+        readonly referral_fee?: never;
+        readonly slippage_bps?: never;
+        readonly min_share_price?: never;
+        readonly exit_adapter?: never;
+      });
 
 type InKindRedeem = PreparedVaultIntent & {
   readonly action: 'vault_v2.redeem_in_kind';
@@ -193,6 +217,29 @@ type WithReallocationPenalty = {
    * penalties in loan-token base units.
    */
   readonly max_reallocation_penalty_bps?: number;
+  /**
+   * Most loan token all Public Allocator reallocations may move together, as a decimal string below uint256-max in
+   * base units, computed from your own market state and never from the response. `0` refuses any reallocation.
+   * Without it the total is not bounded. With `max_reallocation_penalty_bps` it bounds the total penalty paid.
+   */
+  readonly max_reallocation_assets?: string;
+};
+type WithMinWithdrawal = {
+  /**
+   * Least a withdrawal of `all` may take, as nonzero decimal strings below uint256-max, computed from your own position
+   * and never from the response. The call encodes shares for a full exit and assets when liquidity limits it: a call in
+   * shares is checked against `min_shares` and one in assets against `min_assets`, in loan-token base units. When only
+   * one is set, a call encoded in the other unit throws. An amount in assets or shares refuses both.
+   */
+  readonly min_shares?: string;
+  readonly min_assets?: string;
+};
+type WithMaxLtv = {
+  /**
+   * Highest `maxLtv` the call may sign, as a WAD-scaled decimal string below uint256-max, computed from your own
+   * position and oracle price and never from the response. `0` accepts only an exit that leaves no debt. Without it only the market's LLTV caps the value.
+   */
+  readonly max_ltv?: string;
 };
 type WithAmount<A extends MarketAmount> = { readonly amount: A };
 type WithCollateralAmount = { readonly collateral_amount: Amount<'assets'> };
@@ -202,18 +249,27 @@ export type BlueCalldataIntent = BlueMarketIntent &
   (
     | ({ readonly action: 'blue.supply' } & WithAmount<Amount<'assets'>> &
         WithFunding &
+        WithApprovalLimit &
         WithReferral)
     | ({ readonly action: 'blue.withdraw' } & WithAmount<MarketAmount> &
+        WithMinWithdrawal &
         WithReferral &
         WithReallocationPenalty)
-    | ({ readonly action: 'blue.supply_collateral' } & WithAmount<Amount<'assets'>> & WithFunding)
-    | ({ readonly action: 'blue.withdraw_collateral' } & WithAmount<Amount<'assets'>>)
+    | ({ readonly action: 'blue.supply_collateral' } & WithAmount<Amount<'assets'>> &
+        WithFunding &
+        WithApprovalLimit)
+    | ({ readonly action: 'blue.withdraw_collateral' } & WithAmount<Amount<'assets'>> & WithMaxLtv)
     | ({ readonly action: 'blue.borrow' } & WithAmount<Amount<'assets'>> &
         WithReferral &
         WithReallocationPenalty &
+        WithMaxLtv &
         (
-          | { readonly collateral_amount?: never; readonly funding?: never }
-          | (WithCollateralAmount & WithFunding)
+          | {
+              readonly collateral_amount?: never;
+              readonly funding?: never;
+              readonly max_approval_assets?: never;
+            }
+          | (WithCollateralAmount & WithFunding & WithApprovalLimit)
         ))
     | ({
         readonly action: 'blue.repay';
@@ -227,13 +283,17 @@ export type BlueCalldataIntent = BlueMarketIntent &
         readonly max_repay_assets?: string;
       } & WithAmount<MarketAmount> &
         WithFunding &
+        WithApprovalLimit &
         WithReferral &
+        /** `max_ltv` applies only to a repay that withdraws collateral; without `collateral_amount` it is refused. */
+        WithMaxLtv &
         Partial<WithCollateralAmount>)
     | ({
         readonly action: 'blue.refinance';
         readonly destination_market: MarketSelector;
       } & WithReferral &
-        WithReallocationPenalty)
+        WithReallocationPenalty &
+        WithMaxLtv)
   );
 
 /**
@@ -299,6 +359,8 @@ export type BlueLeverageCalldataIntent = BlueLeverageMarketIntent &
         readonly min_collateral_to_buy: string;
         /** Most the bundle borrows, reallocation penalties included. */
         readonly max_borrow_assets: string;
+        /** Highest WAD-scaled `maxLtv` the Lever may sign, as a decimal string. Omitted, only the market's cap applies. */
+        readonly max_ltv?: string;
         /** Native value the bundle may wrap into the chain's wNative before the pulls; ERC-20 only when omitted. */
         readonly funding?: Funding;
       }
@@ -362,6 +424,8 @@ export type BlueLeverageRequestIntent = LeverageRequest &
         readonly limits: LeverageLimits & {
           /** Most the bundle may borrow, reallocation penalties included, as a decimal string. */
           readonly max_borrow_assets: string;
+          /** Highest WAD-scaled `maxLtv` the Lever may sign, as a decimal string. Omitted, only the market's cap applies. */
+          readonly max_ltv?: string;
         };
       }
     | {
@@ -439,6 +503,15 @@ type MidnightWithdrawals = {
   readonly collateral_withdrawals: readonly MidnightCollateral<Amount<'assets'> | All>[];
 };
 
+type WithContinuousFeeLimit = {
+  /**
+   * Largest market continuous fee per second the order may accept, as a decimal string below uint256-max, chosen from
+   * your own market read and never from the response. The encoded `maxContinuousFee` must not exceed it; `"0"` accepts
+   * none. Omitted, the encoded fee is not checked.
+   */
+  readonly max_continuous_fee?: string;
+};
+
 /** @internal */
 export type MidnightMarketIntent = MidnightMarket &
   (
@@ -460,7 +533,8 @@ export type MidnightMarketIntent = MidnightMarket &
         readonly guard?: MidnightBuyGuard;
         readonly market_params?: MidnightMarketParams;
       } & WithFunding &
-        WithReferral)
+        WithReferral &
+        WithContinuousFeeLimit)
     | ({
         readonly action: 'midnight.repay';
         readonly type: 'direct';
@@ -473,6 +547,7 @@ export type MidnightMarketIntent = MidnightMarket &
         readonly amount: MidnightAmount;
         readonly guard?: MidnightBuyGuard;
       } & WithFunding &
+        WithContinuousFeeLimit &
         Partial<MidnightWithdrawals>)
     | ({ readonly action: 'midnight.withdraw' | 'midnight.redeem' } & (
         | (WithReferral & {
@@ -569,7 +644,8 @@ export type MidnightTakeIntent = MidnightOfferRequest & {
     | ({
         readonly action: 'midnight.take_lend';
         readonly guard: MidnightBuyGuard;
-      } & WithFunding)
+      } & WithFunding &
+        WithContinuousFeeLimit)
   );
 
 /** @internal */

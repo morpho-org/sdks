@@ -69,9 +69,9 @@ top-level error, so walk the chain whatever the top-level wrapper is.
 `UnknownTokenError` and `MalformedTokenMetadataError` describe the token
 itself; the viem errors in the cause chain describe the transport.
 A revert-shaped RPC error — a data-less `-32000 "execution reverted"`,
-even on a 5xx response — still reads as the method being absent: `name`,
-`symbol` and `eip712Domain` become `undefined`, and `decimals()` throws
-`UnknownTokenError`.
+even on a 5xx response with viem before 2.57.12 — still reads as the method
+being absent: `name`, `symbol` and `eip712Domain` become `undefined`, and
+`decimals()` throws `UnknownTokenError`.
 
 Only `name`, `symbol` and `eip712Domain` stay optional, and only when the
 call reverts or the contract has no code. A `name`/`symbol` result that

@@ -42,7 +42,7 @@ import { fetchMarket } from '../Market.js';
  * @throws {UnknownFactory} when the configured chain has no MorphoMarketV1AdapterV2 factory.
  * @throws {UnknownOfFactory} when `address` is not an adapter from the configured factory.
  * @throws {viem.BaseError} when an RPC transport failure occurs; its cause chain contains a
- * viem.HttpRequestError, viem.TimeoutError, viem.LimitExceededRpcError, viem.SocketClosedError, or viem.WebSocketRequestError (detect with
+ * viem.HttpRequestError, viem.RpcRequestError, viem.TimeoutError, viem.LimitExceededRpcError, viem.SocketClosedError, or viem.WebSocketRequestError (detect with
  * isTransportError).
  * @example
  * ```ts
@@ -197,7 +197,7 @@ export async function fetchVaultV2MorphoMarketV1AdapterV2(
  * @throws {UnknownFactory} when the configured chain has no MorphoMarketV1AdapterV2 factory.
  * @throws {UnknownOfFactory} when `address` is not an adapter from the configured factory.
  * @throws {viem.BaseError} when an RPC transport failure occurs; its cause chain contains a
- * viem.HttpRequestError, viem.TimeoutError, viem.LimitExceededRpcError, viem.SocketClosedError, or viem.WebSocketRequestError (detect with
+ * viem.HttpRequestError, viem.RpcRequestError, viem.TimeoutError, viem.LimitExceededRpcError, viem.SocketClosedError, or viem.WebSocketRequestError (detect with
  * isTransportError).
  * @example
  * ```ts

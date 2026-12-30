@@ -6,6 +6,7 @@ import type {
 } from '@morpho-org/morpho-sdk';
 
 import { OfferUtils, Payload } from '@morpho-org/morpho-sdk/midnight/utils';
+import { isShippedZeroExLeverageBundle } from '@morpho-org/morpho-ts';
 import { type Address, type Hex, isAddress, isAddressEqual, isHex } from 'viem';
 
 import { TransactionPlanSimulationError } from '../errors.js';
@@ -144,8 +145,9 @@ export async function assertPublicationPayload(
 }
 
 /**
- * Only a ZeroEx bundle authorization granted before the operation may follow it, as one revocation
- * of the same bundle; nothing else follows the operation.
+ * Nothing follows the operation, except one revocation of a ZeroEx bundle granted before it. A grant
+ * to an integrator-registered bundle must be revoked; a grant to the shipped bundle may stay, and
+ * plans stored by earlier SDK versions may still revoke it.
  */
 function assertTrailingSteps(
   plan: TransactionPlan,
@@ -161,10 +163,15 @@ function assertTrailingSteps(
 ): void {
   const after = plan.steps.slice(stepIndex + 1);
   const [revocation, extra] = after;
-  if (granted && revocation === undefined) {
+  const bundle = expected.leverage?.bundle;
+  if (
+    granted &&
+    revocation === undefined &&
+    (bundle === undefined || !isShippedZeroExLeverageBundle(plan.chainId, bundle))
+  ) {
     throw mismatch({
       field: 'steps',
-      message: `authorizes the leverage bundle before its "${expected.action.type}" step, but does not revoke it after`,
+      message: `authorizes a leverage bundle the registry does not ship before its "${expected.action.type}" step, but does not revoke it after`,
     });
   }
   if (revocation === undefined) {

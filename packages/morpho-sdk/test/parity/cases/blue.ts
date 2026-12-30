@@ -9,6 +9,7 @@ import {
   ChainIdMismatchError,
   ExpiredDeadlineError,
   InputExceedsMaxError,
+  InsufficientBlueLiquidityError,
   MarketIdMismatchError,
   MidnightReferralFeePctExceededError,
   MutuallyExclusiveRepayAmountsError,
@@ -254,8 +255,62 @@ const emptyDestination: BlueDestinationInput = {
 const origin: Hex = '0xdeadbeef';
 const tenPercent = { bps: 1_000, recipient };
 
+/** A market whose shares are worth exactly 1e-6 assets, with 1e18 assets left to borrow or withdraw. */
+const liquidity = 10n ** 18n;
+const illiquidPosition: BluePositionInput = {
+  supplyShares: 10n ** 26n,
+  borrowShares: 0n,
+  totals: {
+    supplyAssets: 10n ** 21n,
+    supplyShares: 10n ** 27n,
+    borrowAssets: 10n ** 21n - liquidity,
+    borrowShares: (10n ** 21n - liquidity) * 10n ** 6n,
+  },
+};
+const liquidityReallocations = {
+  reallocations: [idleTenPercent, marketZeroPenalty],
+  maxPenalty: MathLib.WAD / 10n,
+};
+const reallocatedLiquidity = liquidity + idleTenPercent.assets + marketZeroPenalty.assets;
+
+/** Every operation that takes `assets` out of the target market, with its name. */
+const liquidityOperations = (
+  assets: bigint,
+  shared: Shared = {},
+): readonly { readonly name: string; readonly operation: BlueOperation }[] => [
+  { name: 'withdraw by assets', operation: { action: 'withdraw', assets, ...shared } },
+  {
+    name: 'withdraw by shares',
+    operation: { action: 'withdraw', shares: assets * 10n ** 6n, ...shared },
+  },
+  { name: 'borrow', operation: { action: 'borrow', borrowAssets: assets, ...shared } },
+  {
+    name: 'supplyCollateralBorrow',
+    operation: {
+      action: 'supplyCollateralBorrow',
+      collateralAssets: 1n,
+      borrowAssets: assets,
+      ...shared,
+    },
+  },
+];
+
 /** Accepted entity input combinations, each run through both paths for full parity. */
 export const blueValidCases: readonly BlueValidCase[] = [
+  ...liquidityOperations(liquidity).map(({ name, operation }) => ({
+    name: `${name}: exactly the market liquidity`,
+    position: illiquidPosition,
+    operation,
+    expected: [],
+  })),
+  ...liquidityOperations(reallocatedLiquidity, liquidityReallocations).map(
+    ({ name, operation }) => ({
+      name: `${name}: exactly the market liquidity plus the reallocated assets`,
+      position: illiquidPosition,
+      operation,
+      expected: [],
+    }),
+  ),
   // blue.test.ts: supply uses an unlimited classic approval
   {
     name: 'supply: 1 wei, approval',
@@ -949,6 +1004,20 @@ const positionOperations: readonly BlueOperation[] = [
 
 /** Rejected entity input combinations; both paths must reject each one. */
 export const blueRejectedCases: readonly BlueRejectedCase[] = [
+  ...liquidityOperations(liquidity + 1n).map(({ name, operation }) => ({
+    name: `${name}: one unit above the market liquidity`,
+    errors: { entity: InsufficientBlueLiquidityError, plan: InsufficientBlueLiquidityError },
+    position: illiquidPosition,
+    operation,
+  })),
+  ...liquidityOperations(reallocatedLiquidity + 1n, liquidityReallocations).map(
+    ({ name, operation }) => ({
+      name: `${name}: one unit above the market liquidity plus the reallocated assets`,
+      errors: { entity: InsufficientBlueLiquidityError, plan: InsufficientBlueLiquidityError },
+      position: illiquidPosition,
+      operation,
+    }),
+  ),
   // blue.test.ts: error: ChainIdMismatchError across all direct entrypoint paths
   ...entrypoints.map((operation) => ({
     name: `${operation.action}: client on another chain`,

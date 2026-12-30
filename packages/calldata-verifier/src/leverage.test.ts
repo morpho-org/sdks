@@ -195,7 +195,7 @@ const reallocation = (assets: bigint, penalty: bigint) => ({
 });
 
 describe('blue.lever', () => {
-  test('accepts the Lever plan and its approvals, and rejects a lower borrow cap', async () => {
+  test('accepts the Lever plan, which ends with the Lever, and rejects a lower borrow cap', async () => {
     const plan = await prepareBlueLever(unauthorizedPlanClient(), leverPlanParams());
     const calls = buildTransactions(parseTransactionPlan(serializeTransactionPlan(plan))).map(
       (transaction, index) => ({
@@ -208,11 +208,7 @@ describe('blue.lever', () => {
       'approve',
       'setAuthorization',
       'zeroExLeverageBundlesV1Lever',
-      'setAuthorization',
     ]);
-    expect(() =>
-      verifyCalldata(leverIntent, [approve(cbBtc, { amount: maxUint256 }), ...calls.slice(1)]),
-    ).toThrow(error(CalldataAmountError, 'approval.amount'));
     expect(() => verifyCalldata({ ...leverIntent, max_borrow_assets: '999999999' }, calls)).toThrow(
       CalldataAmountError,
     );
@@ -812,7 +808,6 @@ describe('blue.delever', () => {
     expect(verifyCalldata(deleverIntent, calls).map(({ functionName }) => functionName)).toEqual([
       'setAuthorization',
       'zeroExLeverageBundlesV1Delever',
-      'setAuthorization',
     ]);
     expect(() =>
       verifyCalldata({ ...deleverIntent, max_collateral_to_sell: '9999999' }, calls),
@@ -859,19 +854,42 @@ describe('blue.delever', () => {
     ).toThrow(error(CalldataAmountError, 'max_ltv'));
   });
 
-  test('behavior: accepts an SDK-built Delever of a position past the LLTV whose signed maxLtv reaches the LLTV', () => {
-    // 87.2% LTV; selling 0.1 cbBTC for at least 9,950 USDC leaves a worst fill of about 85.83%, which the SDK
-    // signs over 1 − 1% as about 86.70%, above the 86% LLTV.
+  test('behavior: accepts an SDK-built Delever of a position past the LLTV, whose signed maxLtv is 1 wei below the LLTV', () => {
+    // 87.2% LTV; selling 0.1 cbBTC for at least 9,950 USDC leaves a worst fill of about 85.83%, which over 1 − 1% is
+    // about 86.70%, above the 86% LLTV: the SDK signs LLTV − 1 instead.
     const call = deleverCall({ debt: 87_200_000_000n });
     const maxLtv = decodeFunctionData({
       abi: zeroExLeverageBundlesV1Abi,
       data: call.data,
     }).args[4] as bigint;
-    expect(maxLtv).toBeGreaterThanOrEqual(btcMarket.lltv);
-    expect(maxLtv).not.toBe(maxUint256);
+    expect(maxLtv).toBe(btcMarket.lltv - 1n);
     expect(verifyCalldata({ ...deleverIntent, max_ltv: maxLtv.toString() }, [call])).toHaveLength(
       1,
     );
+  });
+
+  test.each([
+    { name: 'at the LLTV', maxLtv: btcMarket.lltv },
+    { name: '1 wei above the LLTV', maxLtv: btcMarket.lltv + 1n },
+    { name: '1 wei below maxUint256', maxLtv: maxUint256 - 1n },
+  ])(
+    'error: CalldataAmountError on a maxLtv $name even when the intent requests it',
+    ({ maxLtv }) => {
+      expect(() =>
+        verifyCalldata({ ...deleverIntent, max_ltv: maxLtv.toString() }, [
+          withArgs(deleverCall(), { 4: maxLtv }),
+        ]),
+      ).toThrow(error(CalldataAmountError, 'max_ltv'));
+    },
+  );
+
+  test('behavior: accepts a maxLtv 1 wei below the LLTV, the highest value a Delever may sign', () => {
+    const maxLtv = btcMarket.lltv - 1n;
+    expect(
+      verifyCalldata({ ...deleverIntent, max_ltv: maxLtv.toString() }, [
+        withArgs(deleverCall(), { 4: maxLtv }),
+      ]),
+    ).toHaveLength(1);
   });
 
   test.each(['max_collateral_to_sell', 'min_repay_assets'] as const)(
@@ -1012,7 +1030,6 @@ describe('blue.close', () => {
     expect(verifyCalldata(closeIntent, calls).map(({ functionName }) => functionName)).toEqual([
       'setAuthorization',
       'zeroExLeverageBundlesV1Close',
-      'setAuthorization',
     ]);
     expect(() => verifyCalldata({ ...closeIntent, max_collateral_in: '50999999' }, calls)).toThrow(
       CalldataAmountError,

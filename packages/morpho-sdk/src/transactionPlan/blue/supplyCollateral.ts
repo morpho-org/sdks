@@ -24,7 +24,7 @@ import { InvalidTransactionPlanError, TransactionPlanSignatureMismatchError } fr
 import { getSignedTokenPermit, validateTokenPermitRequest } from '../permit.js';
 import { getPlanObject, validatePlanFields } from '../validation.js';
 import {
-  type BlueMarketSnapshot,
+  type BlueSupplyMarketSnapshot,
   getBluePermissions,
   prepareBlueRequirements,
   resolveBlueIntent,
@@ -48,7 +48,7 @@ export interface BlueSupplyCollateralPlanParams extends IntentParams, ReferenceT
   /** ID of the market in which to supply collateral. */
   readonly marketId: MarketId;
   /** Market snapshot fetched by the caller on the target chain. */
-  readonly marketData: BlueMarketSnapshot;
+  readonly marketData: BlueSupplyMarketSnapshot;
   /** Gross collateral supplied in token base units, before referral fees. */
   readonly collateralAssets: bigint;
   /** Defaults to ERC-20; native funding requires wNative collateral and stores `nativeAssets = collateralAssets`. */

@@ -889,7 +889,10 @@ const ERROR_CATEGORY_RULES: readonly {
     category: 'integrity',
     when: (error) =>
       (error.status === undefined || (typeof error.status === 'number' && error.status < 400)) &&
-      error.cause instanceof SyntaxError,
+      (error.cause instanceof SyntaxError ||
+        // viem 2.58.1 and later reject a JSON body without a result or error themselves.
+        (error.cause instanceof Error &&
+          error.cause.message.startsWith('Invalid JSON-RPC response: '))),
   },
   { name: 'InvalidSimulationResponseError', category: 'integrity' },
   { name: 'SlippageCheckUnavailableError', category: 'integrity' },

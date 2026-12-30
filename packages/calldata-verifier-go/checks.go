@@ -44,14 +44,66 @@ func readUint(value, field string, call CalldataCall) (*big.Int, error) {
 // readLimit reads a caller's limit. Zero and uint256-max are refused: one
 // allows nothing, the other bounds nothing.
 func readLimit(value, field string, call CalldataCall) (*big.Int, error) {
+	limit, err := readCap(value, field, call)
+	if err != nil {
+		return nil, err
+	}
+	if limit.Sign() == 0 {
+		return nil, amountError(field, call)
+	}
+	return limit, nil
+}
+
+// limitFields are the caller limits an intent may set, in the order they are checked.
+var limitFields = []string{
+	"max_share_price", "min_share_price", "force_deallocate_penalties", "exit_adapter", "min_shares",
+	"min_assets", "max_approval_assets", "max_ltv", "max_reallocation_assets",
+	"max_continuous_fee",
+}
+
+// carriedLimits refuses a JSON limit that decoding found no field for, so it is
+// never silently dropped.
+func carriedLimits(intent CommonIntent, call *CalldataCall) error {
+	if intent.unsupportedLimit != "" {
+		return &CalldataUnsupportedError{detail(intent.unsupportedLimit, call, nil)}
+	}
+	return nil
+}
+
+// lastCall returns the action's own call, or nil without calls.
+func lastCall(calls []CalldataCall) *CalldataCall {
+	if len(calls) == 0 {
+		return nil
+	}
+	return &calls[len(calls)-1]
+}
+
+// readCap reads a limit for which zero is a valid request: allow nothing.
+func readCap(value, field string, call CalldataCall) (*big.Int, error) {
 	limit, err := readUint(value, field, call)
 	if err != nil {
 		return nil, err
 	}
-	if limit.Sign() == 0 || limit.Cmp(maxUint256) == 0 {
+	if limit.Cmp(maxUint256) == 0 {
 		return nil, amountError(field, call)
 	}
 	return limit, nil
+}
+
+// optionalLimit reads a limit the intent may omit; nil means it sets none.
+func optionalLimit(value *string, field string, call CalldataCall) (*big.Int, error) {
+	if value == nil {
+		return nil, nil
+	}
+	return readLimit(*value, field, call)
+}
+
+// optionalCap is optionalLimit for a limit that may be zero.
+func optionalCap(value *string, field string, call CalldataCall) (*big.Int, error) {
+	if value == nil {
+		return nil, nil
+	}
+	return readCap(*value, field, call)
 }
 
 func amountError(field string, call CalldataCall) error {
@@ -226,6 +278,18 @@ func innerCalldata(parent CalldataCall, data []byte, index int) CalldataCall {
 	parent.Data = "0x" + hex.EncodeToString(data)
 	parent.Value = "0"
 	return parent
+}
+
+// checkFundingApproval is checkApproval with the caller's cap, or nil without one.
+func checkFundingApproval(call CalldataCall, spender, token string, min, max *big.Int, allowReset bool) (DecodedCalldataCall, error) {
+	decoded, err := checkApproval(call, spender, token, min, allowReset)
+	if err != nil {
+		return DecodedCalldataCall{}, err
+	}
+	if max != nil && decoded.Args[1].(*big.Int).Cmp(max) > 0 {
+		return DecodedCalldataCall{}, amountError("max_approval_assets", call)
+	}
+	return decoded, nil
 }
 
 func checkApproval(call CalldataCall, spender, token string, min *big.Int, allowReset bool) (DecodedCalldataCall, error) {

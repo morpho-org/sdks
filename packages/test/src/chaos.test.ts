@@ -1039,6 +1039,19 @@ describe('classifyError', () => {
         }),
       ),
     ).toBe('integrity');
+    expect(
+      classifyError(
+        new HttpRequestError({
+          url: 'http://localhost',
+          cause: new Error('Invalid JSON-RPC response: expected an object with a result or error.'),
+        }),
+      ),
+    ).toBe('integrity');
+    expect(
+      classifyError(
+        new HttpRequestError({ url: 'http://localhost', cause: new Error('socket hang up') }),
+      ),
+    ).toBe('infra');
     expect(classifyError(new InvalidChainIdError())).toBe('chain');
     expect(classifyError(new ContractFunctionRevertedError({ abi: [], functionName: 'f' }))).toBe(
       'revert',

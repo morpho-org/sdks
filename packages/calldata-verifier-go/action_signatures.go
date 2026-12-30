@@ -301,19 +301,33 @@ func requireIntentRules(c signatureContext) error {
 	if origin := c.intent.calldataIntent().CalldataOrigin; origin != "" && !originPattern.MatchString(origin) {
 		return callError("calldata_origin", c.call())
 	}
-	if vault != nil {
-		if err := applicableLimits(*vault, *c.call()); err != nil {
+	if err := carriedLimits(c.intent.calldataIntent(), c.call()); err != nil {
+		return err
+	}
+	if blue != nil {
+		if err := usableBlueLimits(*blue, *c.call()); err != nil {
 			return err
 		}
-		if vault.MaxSharePrice != nil {
-			if _, err := readLimit(*vault.MaxSharePrice, "max_share_price", *c.call()); err != nil {
+	}
+	if vault != nil {
+		if err := applicableLimits(*vault, c.call()); err != nil {
+			return err
+		}
+		for _, limit := range []struct {
+			value *string
+			field string
+		}{
+			{vault.MaxSharePrice, "max_share_price"},
+			{vault.MinSharePrice, "min_share_price"},
+			{vault.MinShares, "min_shares"},
+			{vault.MaxApprovalAssets, "max_approval_assets"},
+		} {
+			if _, err := optionalLimit(limit.value, limit.field, *c.call()); err != nil {
 				return err
 			}
 		}
-		if vault.MinSharePrice != nil {
-			if _, err := readLimit(*vault.MinSharePrice, "min_share_price", *c.call()); err != nil {
-				return err
-			}
+		if vault.ExitAdapter != nil && !nonzeroAddress(*vault.ExitAdapter) {
+			return &CalldataTargetError{detail("exit_adapter", c.call(), nil)}
 		}
 		if action == "vault_v2.redeem_in_kind" && vault.ForceDeallocatePenalties != nil {
 			if err := usablePenalties(*vault, *c.call()); err != nil {
@@ -347,6 +361,30 @@ func requireIntentRules(c signatureContext) error {
 	return nil
 }
 
+// usableBlueLimits refuses a Blue limit no call can meet or that does not apply.
+func usableBlueLimits(intent BlueCalldataIntent, call CalldataCall) error {
+	if err := applicableBlueLimits(intent, &call); err != nil {
+		return err
+	}
+	for _, limit := range []struct {
+		value *string
+		field string
+	}{
+		{intent.MinShares, "min_shares"},
+		{intent.MinAssets, "min_assets"},
+		{intent.MaxApprovalAssets, "max_approval_assets"},
+	} {
+		if _, err := optionalLimit(limit.value, limit.field, call); err != nil {
+			return err
+		}
+	}
+	if _, err := optionalCap(intent.MaxLTV, "max_ltv", call); err != nil {
+		return err
+	}
+	_, err := optionalCap(intent.MaxReallocationAssets, "max_reallocation_assets", call)
+	return err
+}
+
 func permitLegFor(c signatureContext) (permitLeg, error) {
 	// Validation only: an amount the call rule refuses leaves no continuation for the permit.
 	if err := requireIntentRules(c); err != nil {
@@ -365,6 +403,14 @@ func permitLegFor(c signatureContext) (permitLeg, error) {
 			least, err := exitMinimum(i.Amount, c, "assets", "shares", "all")
 			if err != nil {
 				return permitLeg{}, err
+			}
+			// A permit below the caller's floor covers no withdrawal the call rule accepts.
+			floor, err := optionalLimit(i.MinShares, "min_shares", *c.call())
+			if err != nil {
+				return permitLeg{}, err
+			}
+			if floor != nil {
+				least = floor
 			}
 			return permitLeg{contract: i.Vault, spender: c.chain.VaultBundlesV1, shares: true, min: least}, nil
 		case "vault_v2.force_withdraw", "vault_v2.redeem_in_kind":

@@ -23,6 +23,7 @@ import type { BlueCalldataIntent, CalldataCall, DecodedCalldataCall } from './ty
 
 import {
   approval,
+  approvalLimit,
   checked,
   decode,
   mainCall,
@@ -60,9 +61,12 @@ const DEFAULT_EXECUTION_CAP_BUFFER = DEFAULT_LLTV_BUFFER / 2n;
 const erc2612PermitParameters = bundlesPermitParameters[BundlesPermitKind.ERC2612];
 
 // The SDK signs the position's projected LTV over (1 − ε), capped at LLTV × (1 − b) / (1 − ε_cap); the position is
-// onchain state, so only the cap is checked here.
+// onchain state, so only the cap and the caller's own limit are checked here.
 /** @internal */
-export function checkLtv(maxLtv: bigint, { lltv, call }: { lltv?: bigint; call: CalldataCall }) {
+export function checkLtv(
+  maxLtv: bigint,
+  { lltv, limit, call }: { lltv?: bigint; limit?: string; call: CalldataCall },
+) {
   if (lltv == null) {
     requireAmount(maxLtv, { expected: maxUint256, call, field: 'max_ltv' });
     return;
@@ -70,7 +74,10 @@ export function checkLtv(maxLtv: bigint, { lltv, call }: { lltv?: bigint; call: 
   const safeLtv = (lltv * (WAD - DEFAULT_LLTV_BUFFER)) / WAD;
   const denominator = WAD - DEFAULT_EXECUTION_CAP_BUFFER;
   const cap = (safeLtv * WAD + denominator - 1n) / denominator;
-  if (maxLtv > cap) {
+  if (
+    maxLtv > cap ||
+    (limit !== undefined && maxLtv > readLimit(limit, { field: 'max_ltv', call, allowZero: true }))
+  ) {
     throw new CalldataAmountError('max_ltv', call.id);
   }
 }
@@ -162,10 +169,12 @@ export function requireReallocations(
     params,
     call,
     maxPenaltyBps = 0,
+    maxAssets,
   }: {
     params: MarketParams;
     call: CalldataCall;
     maxPenaltyBps: number | undefined;
+    maxAssets?: string;
   },
 ) {
   if (!Number.isInteger(maxPenaltyBps) || maxPenaltyBps < 0 || maxPenaltyBps > 200) {
@@ -196,6 +205,13 @@ export function requireReallocations(
       idleDestinations.add(destination);
     }
   }
+  if (
+    maxAssets !== undefined &&
+    entries.reduce((total, { assets }) => total + assets, 0n) >
+      readLimit(maxAssets, { field: 'max_reallocation_assets', call, allowZero: true })
+  ) {
+    throw new CalldataAmountError('max_reallocation_assets', call.id);
+  }
 }
 
 function requirePositionAmount(
@@ -218,6 +234,35 @@ function requirePositionAmount(
   const [used, unused] = amount.unit === 'assets' ? [assets, shares] : [shares, assets];
   requireAmount(used, { expected, call });
   requireAmount(unused, { expected: 0n, call });
+}
+
+// The call shows whether it withdraws shares or assets; a floor in the other unit alone cannot bound it.
+function requireMinWithdrawal(
+  { assets, shares }: { assets: bigint; shares: bigint },
+  {
+    intent,
+    call,
+  }: {
+    intent: { readonly min_shares?: string; readonly min_assets?: string };
+    call: CalldataCall;
+  },
+) {
+  if (intent.min_shares === undefined && intent.min_assets === undefined) {
+    return;
+  }
+  const read = (field: 'min_shares' | 'min_assets') => {
+    const value = intent[field];
+    return value === undefined ? undefined : readLimit(value, { field, call });
+  };
+  const minShares = read('min_shares');
+  const minAssets = read('min_assets');
+  const [field, encoded, floor] =
+    shares === 0n
+      ? (['min_assets', assets, minAssets] as const)
+      : (['min_shares', shares, minShares] as const);
+  if (floor === undefined || encoded < floor) {
+    throw new CalldataAmountError(field, call.id);
+  }
 }
 
 function requireAssets(
@@ -250,10 +295,12 @@ function checkPrerequisites(
   {
     approvalSpender,
     approvalFunding,
+    maxApproval,
     authorization,
   }: {
     approvalSpender: Address;
     approvalFunding?: Requirements['funding'];
+    maxApproval: bigint | undefined;
     authorization?: 'call' | 'embedded';
   },
 ) {
@@ -288,6 +335,7 @@ function checkPrerequisites(
         spender: approvalSpender,
         token: approvalFunding.token,
         minAmount: approvalFunding.amount,
+        maxAmount: maxApproval,
         allowReset: sameAddress(prerequisites[index + 1]?.to, approvalFunding.token),
       });
       const [, amount] = verified.args;
@@ -367,13 +415,18 @@ function checkSupplyBorrow(
       params,
       call,
       maxPenaltyBps: intent.max_reallocation_penalty_bps,
+      maxAssets: intent.max_reallocation_assets,
     });
     authorization = embeddedAuthorization(auth, call) ? 'embedded' : 'call';
   } else {
     throw new CalldataCallError('function', call.id);
   }
   checkFee(fee, recipient);
-  checkLtv(maxLtv, { lltv: borrow > 0n ? params.lltv : undefined, call });
+  checkLtv(maxLtv, {
+    lltv: borrow > 0n ? params.lltv : undefined,
+    limit: 'max_ltv' in intent ? intent.max_ltv : undefined,
+    call,
+  });
   checkPermit(permit, { call, funded: collateral > 0n });
   if (collateral > 0n) {
     funding = {
@@ -441,7 +494,11 @@ function checkRepayWithdraw(
     throw new CalldataCallError('function', call.id);
   }
 
-  checkLtv(maxLtv, { lltv: collateral > 0n ? params.lltv : undefined, call });
+  checkLtv(maxLtv, {
+    lltv: collateral > 0n ? params.lltv : undefined,
+    limit: 'max_ltv' in intent ? intent.max_ltv : undefined,
+    call,
+  });
   checkPermit(permit, { call, funded: funding != null });
   return { funding, authorization };
 }
@@ -456,10 +513,12 @@ function checkWithdraw(
   const [params, assets, shares, auth, reallocations, fee, recipient] = args;
   checkMarket(params);
   requirePositionAmount(intent.amount, { assets, shares, call });
+  requireMinWithdrawal({ assets, shares }, { intent, call });
   requireReallocations(reallocations, {
     params,
     call,
     maxPenaltyBps: intent.max_reallocation_penalty_bps,
+    maxAssets: intent.max_reallocation_assets,
   });
   checkFee(fee, recipient);
   return {
@@ -486,8 +545,13 @@ function checkRefinance(
     params: destination,
     call,
     maxPenaltyBps: intent.max_reallocation_penalty_bps,
+    maxAssets: intent.max_reallocation_assets,
   });
-  checkLtv(maxLtv, { lltv: destination.lltv, call });
+  checkLtv(maxLtv, {
+    lltv: destination.lltv,
+    limit: intent.max_ltv,
+    call,
+  });
   checkFee(fee, recipient);
   return {
     authorization: embeddedAuthorization(auth, call) ? 'embedded' : 'call',
@@ -519,6 +583,7 @@ function verifyBlue(intent: BlueCalldataIntent, context: Context): readonly Deco
   if (decoded.functionName !== functions[intent.action]) {
     throw new CalldataCallError('function', call.id);
   }
+  const maxApproval = approvalLimit('max_approval_assets' in intent ? intent : {}, call);
   requireRequestTerms(call, {
     intent,
     abi: blueBundlesV1Abi,
@@ -560,6 +625,7 @@ function verifyBlue(intent: BlueCalldataIntent, context: Context): readonly Deco
     ...checkPrerequisites(context, {
       approvalSpender: call.to,
       approvalFunding,
+      maxApproval,
       authorization,
     }),
     checked(call, decoded),

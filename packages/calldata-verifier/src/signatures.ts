@@ -12,7 +12,14 @@ import type {
   SignatureTypedData,
 } from './types.js';
 
-import { isCallAddress, readLimit, requireIntentVault, sameAddress } from './checks.js';
+import {
+  approvalLimit,
+  isCallAddress,
+  readLimit,
+  requireApplicableLimits,
+  requireIntentVault,
+  sameAddress,
+} from './checks.js';
 import {
   CalldataAmountError,
   CalldataCallError,
@@ -22,7 +29,7 @@ import {
   CalldataTargetError,
   CalldataUnsupportedError,
 } from './errors.js';
-import { requireApplicableLimits, requireUsablePenalties } from './vault.js';
+import { requireUsablePenalties } from './vault.js';
 
 const WAD = 10n ** 18n;
 const MAX_UINT256 = 2n ** 256n - 1n;
@@ -291,9 +298,9 @@ function requireIntentRules({ intent, id }: Context) {
       throw new CalldataFeeError('referral_fee.bps', id);
     }
   }
-  // The limits the vault call rules read, so that an unusable one is refused before its signature.
+  // The limits the call rules read, so that an unusable one is refused before its signature.
   const call = { id } as CalldataCall;
-  requireApplicableLimits(intent, call);
+  requireApplicableLimits(intent, id);
   const origin: unknown = intent.calldata_origin;
   if (origin !== undefined && !(typeof origin === 'string' && /^0x[0-9a-f]{8}$/i.test(origin))) {
     throw new CalldataCallError('calldata_origin', id);
@@ -303,6 +310,31 @@ function requireIntentRules({ intent, id }: Context) {
   }
   if ('min_share_price' in intent && intent.min_share_price !== undefined) {
     readLimit(intent.min_share_price, { field: 'min_share_price', call });
+  }
+  if ('min_shares' in intent && intent.min_shares !== undefined) {
+    readLimit(intent.min_shares, { field: 'min_shares', call });
+  }
+  if ('min_assets' in intent && intent.min_assets !== undefined) {
+    readLimit(intent.min_assets, { field: 'min_assets', call });
+  }
+  if ('exit_adapter' in intent && intent.exit_adapter !== undefined) {
+    const adapter: Address | null = intent.exit_adapter;
+    if (!isCallAddress(adapter) || sameAddress(adapter, zeroAddress)) {
+      throw new CalldataTargetError('exit_adapter', id);
+    }
+  }
+  if ('max_approval_assets' in intent) {
+    approvalLimit(intent, call);
+  }
+  if ('max_ltv' in intent && intent.max_ltv !== undefined) {
+    readLimit(intent.max_ltv, { field: 'max_ltv', call, allowZero: true });
+  }
+  if ('max_reallocation_assets' in intent && intent.max_reallocation_assets !== undefined) {
+    readLimit(intent.max_reallocation_assets, {
+      field: 'max_reallocation_assets',
+      call,
+      allowZero: true,
+    });
   }
   if (
     intent.action === 'vault_v2.redeem_in_kind' &&
@@ -384,13 +416,17 @@ function permitLeg(context: Context): Leg {
       };
     }
     case 'vault_v1.withdraw':
-    case 'vault_v2.withdraw':
+    case 'vault_v2.withdraw': {
+      const least = exitMinimum(intent.amount, { units: ['assets', 'shares', 'all'], id });
+      const floor = 'min_shares' in intent ? intent.min_shares : undefined;
       return {
         type: 'shares',
         vault: intent.vault,
         spender: bundles?.vaultBundlesV1,
-        min: exitMinimum(intent.amount, { units: ['assets', 'shares', 'all'], id }),
+        // A permit below the caller's floor covers no withdrawal the call rule accepts.
+        min: floor === undefined ? least : BigInt(floor),
       };
+    }
     case 'vault_v2.force_withdraw':
     case 'vault_v2.redeem_in_kind':
       // A force-withdraw of `all` redeems through the vault itself and never calls the exit bundle.

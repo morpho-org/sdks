@@ -232,21 +232,21 @@ describe('simulate: an exact-output Delever whose 0x pool moves after the quote'
     expect(transactions.map(({ action }) => action.type)).toEqual([
       'blueAuthorization',
       'blueDelever',
-      'blueAuthorization',
     ]);
-    const revoke: SimulationEffect = {
+    const grant: SimulationEffect = {
       type: 'blueAuthorization',
       authorizer: USER,
       authorized: BUNDLE,
-      isAuthorized: false,
+      isAuthorized: true,
+      txIdx: 0,
     };
 
-    // Before the move, the Delever passes its limit and the last transaction revokes the bundle.
-    const before = await run(client, { limit, delever, effects: [revoke] });
+    // Before the move, the Delever passes its limit and the first transaction grants the bundle, which stays granted.
+    const before = await run(client, { limit, delever, effects: [grant] });
     assert(before.ok);
     const checked = before.result.verification.limits;
     assert(checked !== 'none');
-    expect(checked.effects).toEqual([{ ...revoke, txIdx: transactions.length - 1 }]);
+    expect(checked.effects).toEqual([grant]);
 
     const moverSell = BigInt(moverQuote.sellAmount ?? 0);
     const allowanceHolder = getAddress(moverQuote.transaction.to);

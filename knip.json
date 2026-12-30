@@ -1,6 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignoreBinaries": ["genhtml", "pgrep"],
+  "ignoreDependencies": ["@microsoft/api-extractor"],
   "ignoreWorkspaces": ["packages/calldata-verifier-go", "packages/viem-dlc"],
   "ignoreIssues": {
     "packages/blue-sdk-viem/src/MetaMorphoAction.ts": ["duplicates"],

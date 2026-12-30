@@ -63,6 +63,8 @@ type CommonIntent struct {
 	MaxFeeBPS      int    `json:"max_fee_bps"`
 	CalldataOrigin string `json:"calldata_origin,omitempty"`
 	invalidVault   bool
+	// unsupportedLimit names a limit the JSON set that the intent's type cannot carry.
+	unsupportedLimit string
 }
 
 // Amount specifies a unit and, except for "all", a decimal integer.
@@ -140,6 +142,21 @@ type VaultCalldataIntent struct {
 	// exits must be listed at a rate of at most MaxPenaltyBPS, which is then required.
 	// Refused on another action.
 	ForceDeallocatePenalties []ForceDeallocatePenalty `json:"force_deallocate_penalties,omitzero"`
+
+	// MaxApprovalAssets caps the ERC-20 approval of a deposit: a nonzero decimal
+	// string below uint256-max in base units. Nil accepts any larger approval.
+	// Refused on another action.
+	MaxApprovalAssets *string `json:"max_approval_assets,omitempty"`
+
+	// MinShares is the fewest vault shares a withdrawal or force withdrawal of
+	// "all" may redeem, read from the account's own balance and never from the
+	// response. A force withdrawal burns penalty shares first, so its floor is the
+	// balance net of them. Refused on another amount or action.
+	MinShares *string `json:"min_shares,omitempty"`
+
+	// ExitAdapter is the vault adapter the user chose for an exact-asset force
+	// withdrawal; a call that exits another one is refused. Refused on another action.
+	ExitAdapter *string `json:"exit_adapter,omitempty"`
 }
 
 // ForceDeallocatePenalty is the WAD-scaled forceDeallocatePenalty of one vault
@@ -164,7 +181,13 @@ func (i *VaultCalldataIntent) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	// A null limit is an unusable one, not an omitted one.
-	for name, field := range map[string]**string{"max_share_price": &i.MaxSharePrice, "min_share_price": &i.MinSharePrice} {
+	for name, field := range map[string]**string{
+		"max_share_price":     &i.MaxSharePrice,
+		"min_share_price":     &i.MinSharePrice,
+		"max_approval_assets": &i.MaxApprovalAssets,
+		"min_shares":          &i.MinShares,
+		"exit_adapter":        &i.ExitAdapter,
+	} {
 		if string(raw[name]) == "null" {
 			*field = new(string)
 		}
@@ -250,6 +273,9 @@ func verifyCalls(intent CalldataIntent, calls []CalldataCall, registry *Registry
 		if !nonzeroAddress(calls[i].To) {
 			return nil, &CalldataTargetError{detail("to", &calls[i], nil)}
 		}
+	}
+	if err := carriedLimits(commonIntent, lastCall(calls)); err != nil {
+		return nil, err
 	}
 	if vault != nil {
 		return verifyVault(*vault, calls, chain)

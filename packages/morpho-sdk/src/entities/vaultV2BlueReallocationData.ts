@@ -98,6 +98,10 @@ interface CapReservePair {
   readonly key: string;
   readonly ids: AdapterIds;
   readonly reserve: (reserves: CapReserveState) => bigint;
+  /** Assets the plan can still withdraw from the position, unbounded when it isn't planned ahead of the snapshot. */
+  readonly withdrawable: (reserves: CapReserveState) => bigint;
+  /** Books a withdrawal the plan makes from the position. */
+  readonly bookWithdrawal: (reserves: CapReserveState, assets: bigint) => void;
 }
 
 interface ReallocationCandidate {
@@ -114,13 +118,22 @@ interface CapReserveState {
   readonly marketAccruals: Map<MarketId, readonly [Market, Market]>;
   readonly touchedPairs: Map<string, Map<string, CapReservePair>>;
   readonly reserveByPairKey: Map<string, bigint>;
+  readonly snapshotTimestamp: bigint;
+  readonly snapshotMarkets: Map<MarketId, Market>;
+  readonly withdrawnSharesByPairKey: Map<string, bigint>;
 }
 
-const createCapReserveState = (markets: CapReserveState['initialMarkets']): CapReserveState => ({
-  initialMarkets: { ...markets },
+const createCapReserveState = ({
+  initialMarkets,
+  snapshotTimestamp,
+}: Pick<CapReserveState, 'initialMarkets' | 'snapshotTimestamp'>): CapReserveState => ({
+  initialMarkets: { ...initialMarkets },
   marketAccruals: new Map(),
   touchedPairs: new Map(),
   reserveByPairKey: new Map(),
+  snapshotTimestamp,
+  snapshotMarkets: new Map(),
+  withdrawnSharesByPairKey: new Map(),
 });
 
 const cloneCapReserveState = (state: CapReserveState): CapReserveState => {
@@ -134,6 +147,9 @@ const cloneCapReserveState = (state: CapReserveState): CapReserveState => {
     marketAccruals: new Map(state.marketAccruals),
     touchedPairs,
     reserveByPairKey: new Map(state.reserveByPairKey),
+    snapshotTimestamp: state.snapshotTimestamp,
+    snapshotMarkets: new Map(state.snapshotMarkets),
+    withdrawnSharesByPairKey: new Map(state.withdrawnSharesByPairKey),
   };
 };
 
@@ -158,6 +174,10 @@ export interface InputVaultV2BlueReallocationData {
    * default planning timestamp when `options.timestamp` is omitted, never
    * earlier than the latest market/vault `lastUpdate`; when absent, planning
    * defaults to the latest market/vault `lastUpdate`.
+   *
+   * Set it: without it, the snapshot counts as read at that `lastUpdate`, so a
+   * plan made at the fetched block's time leaves out the interest accrued in
+   * between, and can move slightly less or throw `InsufficientSharedLiquidityError`.
    */
   readonly timestamp?: BigIntish;
   /**
@@ -874,7 +894,8 @@ export class VaultV2BlueReallocationData implements InputVaultV2BlueReallocation
    * reallocation legs. When an explicit `blueBalances` value is supplied, plans
    * throw `InsufficientSharedLiquidityError` if Blue cannot fund that flash
    * loan or a market-sourced leg's withdrawal before later idle legs arrive.
-   * Legs are not reordered. A missing balance falls back to summed snapshot-
+   * Legs are not reordered. The legs that leave one source position never take more
+   * in total than it holds at the snapshot, even when `timestamp` is later. A missing balance falls back to summed snapshot-
    * market liquidity only to size plans and may make them larger; it cannot
    * cause rejection for Blue-balance constraints.
    * Sizing has zero margin over the snapshot balance; activity on other Blue
@@ -1006,7 +1027,7 @@ export class VaultV2BlueReallocationData implements InputVaultV2BlueReallocation
       const { reallocations, data } =
         this.clone().computeVaultV2BlueReallocationsAtUtilizationInPlace({
           context: createSimulationContext(),
-          reserves: createCapReserveState(this.mutableMarkets),
+          reserves: this.createCapReserveState(),
           marketId,
           maxWithdrawalUtilization,
           capAccrualBuffer,
@@ -1081,7 +1102,7 @@ export class VaultV2BlueReallocationData implements InputVaultV2BlueReallocation
         hasExplicitBlueBalance,
         marketId,
         initialData: this,
-        initialMarkets: this.mutableMarkets,
+        initialReserves: this.createCapReserveState(),
         runUtilizationPass: (data, args) =>
           data.computeVaultV2BlueReallocationsAtUtilizationInPlace(args),
       });
@@ -1270,6 +1291,7 @@ export class VaultV2BlueReallocationData implements InputVaultV2BlueReallocation
       updates.touchedVaultEntries.forEach(([key, pairs]) => reserves.touchedPairs.set(key, pairs));
       updates.touchedPairEntries.forEach(([key, pair]) => updates.touchedVaultPairs.set(key, pair));
       const { reallocation: acceptedReallocation } = largest;
+      largest.sourcePair?.bookWithdrawal(reserves, acceptedReallocation.assets);
       reallocations.push(acceptedReallocation);
       const transition = data.applyPublicReallocation({
         context: simulationContext,
@@ -1354,7 +1376,7 @@ export class VaultV2BlueReallocationData implements InputVaultV2BlueReallocation
     return this.clone()
       .computeVaultV2BlueReallocationsAtUtilizationInPlace({
         context: createSimulationContext(),
-        reserves: createCapReserveState(this.mutableMarkets),
+        reserves: this.createCapReserveState(),
         marketId,
         maxWithdrawalUtilization: resolveMaxWithdrawalUtilization(
           options?.maxWithdrawalUtilization,
@@ -1369,7 +1391,7 @@ export class VaultV2BlueReallocationData implements InputVaultV2BlueReallocation
    * Replays `reallocations` toward `marketId` in order, as one transaction at `timestamp`, and
    * returns the first leg that leaves a target cap id over its cap, with the interest reserve the
    * planner keeps through `timestamp + capAccrualBuffer`, or a market-sourced leg whose source market's
-   * liquidity or source adapter's supply no longer covers its amount (for example, replayed against a newer snapshot). Idle legs are checked against
+   * liquidity or source adapter's supply, valued no later than the snapshot, no longer covers its amount (for example, replayed against a newer snapshot). Idle legs are checked against
    * the caps only. A plan from
    * `computeVaultV2BlueReallocations` fits; a leg cut below the amount the planner chose may not,
    * because a shared relative cap can require a larger move whose penalty donation lifts the cap.
@@ -1451,7 +1473,7 @@ export class VaultV2BlueReallocationData implements InputVaultV2BlueReallocation
    * reserve only, not the allocator's own max-in, which the planner applies when it sizes a leg, so only try amounts at
    * or below a planned leg's `assets`. Amounts outside the positive `uint128`
    * range are skipped, since no reallocation can move them, and so are amounts the leg's source cannot
-   * fund: above the source market's liquidity or the source adapter's supply in it, or, from idle, above the vault's idle balance left by
+   * fund: above the source market's liquidity or the source adapter's supply in it, valued no later than the snapshot, or, from idle, above the vault's idle balance left by
    * the earlier legs, not counting their penalty donations, as the planner counts it. Only `reallocation` is probed at
    * each amount, so a search over many amounts costs one replay of the earlier legs.
    *
@@ -1547,7 +1569,7 @@ export class VaultV2BlueReallocationData implements InputVaultV2BlueReallocation
   /**
    * Starts a cap replay toward `marketId` at `timestamp`. Each call of the returned function prepares
    * the next leg: `funds(assets)` checks that `assets` is a positive `uint128` its source holds
-   * (market liquidity capped at the source adapter's supply, or idle without penalty donations), `fits(assets)` probes the leg at a positive `assets`, at the replay timestamp, against its target caps and
+   * (market liquidity capped at the source adapter's supply, valued no later than the snapshot, or idle without penalty donations), `fits(assets)` probes the leg at a positive `assets`, at the replay timestamp, against its target caps and
    * the planner's interest reserve, and `apply()` executes it at its own amount so later legs see it.
    */
   private createCapReplay({
@@ -1559,7 +1581,7 @@ export class VaultV2BlueReallocationData implements InputVaultV2BlueReallocation
   }) {
     const timestamp =
       inputTimestamp == null ? this.getLatestSnapshotTimestamp() : BigInt(inputTimestamp);
-    const reserves = createCapReserveState(this.mutableMarkets);
+    const reserves = this.createCapReserveState();
     const adapterIdsCache = new Map<string, AdapterIds>();
     const { getPair, capReserve } = createCapReserveResolvers({
       reserves,
@@ -1584,11 +1606,12 @@ export class VaultV2BlueReallocationData implements InputVaultV2BlueReallocation
         const sourceMarket = data.getMarket(from.marketParams.id).accrueInterest(timestamp);
         data.setMarkets([sourceMarket]);
         const sourceAdapter = data.getAdapter(vault, from.adapter);
+        sourcePair = getPair(vault, sourceAdapter, sourceMarket);
         fundable = MathLib.min(
           sourceMarket.liquidity,
           sourceMarket.toSupplyAssets(sourceAdapter.supplyShares[sourceMarket.id] ?? 0n),
+          sourcePair.withdrawable(reserves),
         );
-        sourcePair = getPair(vault, sourceAdapter, sourceMarket);
       } else {
         const donatedKey = findAddressKey(context.donatedPenaltyAssets, vault);
         fundable = MathLib.zeroFloorSub(
@@ -1634,6 +1657,7 @@ export class VaultV2BlueReallocationData implements InputVaultV2BlueReallocation
             touched.set(pair.key, pair);
           }
           reserves.touchedPairs.set(vaultKey, touched);
+          sourcePair?.bookWithdrawal(reserves, reallocation.assets);
           ({ data, context } = data.applyPublicReallocation({
             context,
             reallocation,
@@ -1711,7 +1735,7 @@ export class VaultV2BlueReallocationData implements InputVaultV2BlueReallocation
     const availableLiquidity = this.clone()
       .computeVaultV2BlueReallocationsAtUtilizationInPlace({
         context: createSimulationContext(),
-        reserves: createCapReserveState(this.mutableMarkets),
+        reserves: this.createCapReserveState(),
         marketId,
         maxWithdrawalUtilization: resolveMaxWithdrawalUtilization(
           options?.maxWithdrawalUtilization,
@@ -1731,6 +1755,13 @@ export class VaultV2BlueReallocationData implements InputVaultV2BlueReallocation
       },
       utilization,
     );
+  }
+
+  private createCapReserveState() {
+    return createCapReserveState({
+      initialMarkets: this.mutableMarkets,
+      snapshotTimestamp: this.getLatestSnapshotTimestamp(),
+    });
   }
 
   private getLatestSnapshotTimestamp() {
@@ -2338,6 +2369,20 @@ function getAcceptedCandidateUpdates({
   };
 }
 
+/** Reads a pre-plan market accrued to the snapshot's time, whatever time the plan is made for. @internal */
+function getSnapshotMarket(reserves: CapReserveState, marketId: MarketId): Market {
+  let market = reserves.snapshotMarkets.get(marketId);
+  if (market == null) {
+    const initialMarket = reserves.initialMarkets[marketId];
+    if (initialMarket == null) {
+      throw new UnknownReallocationMarketError(marketId);
+    }
+    market = initialMarket.accrueInterest(reserves.snapshotTimestamp);
+    reserves.snapshotMarkets.set(marketId, market);
+  }
+  return market;
+}
+
 /**
  * Creates cap-reserve readers over the shared in-place planning caches.
  * Returned readers populate reserve caches as in the utilization pass.
@@ -2354,6 +2399,11 @@ function createCapReserveResolvers({
   readonly timestamp: bigint;
   readonly capAccrualBuffer: bigint;
 }) {
+  // Withdrawing interest that hasn't accrued at inclusion underflows the adapter's shares onchain, so
+  // a plan made for a later time withdraws at most the position's value at the snapshot. Withdrawals are
+  // booked in shares at that price, so together they never exceed the shares held at the snapshot. That
+  // doesn't guarantee the transaction lands: rounding, other transactions or a loss can still change the result.
+  const isAheadOfSnapshot = timestamp > reserves.snapshotTimestamp;
   // Onchain, market interest is booked once at transaction start, on pre-plan
   // positions at pre-plan rates, and stays on touched positions' cap ids.
   // This reserve state is shared across every planner pass and leg of the plan.
@@ -2395,6 +2445,24 @@ function createCapReserveResolvers({
           reserveState.reserveByPairKey.set(key, reserve);
         }
         return reserve;
+      },
+      withdrawable: (reserveState) => {
+        if (!isAheadOfSnapshot) {
+          return MathLib.MAX_UINT_256;
+        }
+        return getSnapshotMarket(reserveState, market.id).toSupplyAssets(
+          MathLib.zeroFloorSub(shares, reserveState.withdrawnSharesByPairKey.get(key) ?? 0n),
+        );
+      },
+      bookWithdrawal: (reserveState, assets) => {
+        if (!isAheadOfSnapshot) {
+          return;
+        }
+        reserveState.withdrawnSharesByPairKey.set(
+          key,
+          (reserveState.withdrawnSharesByPairKey.get(key) ?? 0n) +
+            getSnapshotMarket(reserveState, market.id).toSupplyShares(assets, 'Up'),
+        );
       },
     };
   };
@@ -2833,6 +2901,7 @@ function planSourceMarketCandidate(
     adapterIdsCache,
     blockedTargetIds,
     getPair,
+    reserves,
     timestamp,
     setMarkets,
     targetSupplyHeadroom,
@@ -2889,6 +2958,7 @@ function planSourceMarketCandidate(
     targetSupplyHeadroom,
     allocatorHeadroom,
     expectedSourceSupplyAssets,
+    sourcePair.withdrawable(reserves),
     accruedSourceMarket.getWithdrawToUtilization(maxWithdrawalUtilization),
   );
   if (assets <= 0n) {
@@ -3093,7 +3163,7 @@ interface OperationPlanParameters {
   readonly hasExplicitBlueBalance: boolean;
   readonly marketId: MarketId;
   readonly initialData: VaultV2BlueReallocationData;
-  readonly initialMarkets: CapReserveState['initialMarkets'];
+  readonly initialReserves: CapReserveState;
   /**
    * Updates working data/reserves in place and returns shared objects, not an isolated
    * snapshot. Callers must not reuse a prior state after the pass.
@@ -3143,8 +3213,8 @@ function getReallocationTransferShortfall(
 
 /** Plans one operation budget across penalty tiers and utilization passes. @internal */
 function planVaultOperation(params: OperationPlanParameters) {
-  const { initialMarkets, initialData, absoluteShortfall, penaltyTiers, type } = params;
-  const reserves = createCapReserveState(initialMarkets);
+  const { initialReserves, initialData, absoluteShortfall, penaltyTiers, type } = params;
+  const reserves = cloneCapReserveState(initialReserves);
   const reallocations: VaultV2BlueReallocation[] = [];
   const data = initialData.clone();
   const context = createSimulationContext();

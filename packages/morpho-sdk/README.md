@@ -23,6 +23,73 @@ Upgrading? Read the [v9 → v10 migration guide](./MIGRATION-v9-to-v10.md). Olde
 [v8 → v9](./MIGRATION-v8-to-v9.md), [v7 → v8](./MIGRATION-v7-to-v8.md),
 [v6 → v7](./MIGRATION-v6-to-v7.md), [v5 → v6](./MIGRATION-v5-to-v6.md).
 
+## Routing counter
+
+A release has two numbers. Its version follows SemVer and describes the TypeScript API. Its routing
+counter is an integer that describes where transactions go: it rises by one each time a change to
+the package alters, for an action that already existed,
+
+- the contract a call targets or a signature is for, and for a contract you pass in, such as a
+  token or a vault, which input it is,
+- the function a call makes,
+- the calls and signatures the action asks for, or their order, or
+- the address of one of those contracts on a chain.
+
+It also rises when a change removes an existing action, or the address of one of those contracts
+on a chain. A release that carries several such changes raises it by as many. Amounts, limits,
+deadlines and other argument values don't change it. Neither does a new action, a new chain, or a
+major version. It never goes down.
+
+When the counters of two versions differ, the changelog entries that start with `Routing` between
+them say what changed:
+
+```text
+Routing 6 → 7: `blue.borrow` changes bundle.
+```
+
+The counter can rise without a call moving, when an input that names a contract is renamed. The
+entry then says so.
+
+Read the counter of a published version without installing it. A version published before the
+counter prints nothing.
+
+```bash
+npm view @morpho-org/morpho-sdk@<version> routing
+```
+
+Or read it from code, next to the version:
+
+```ts
+import { routing, version } from "@morpho-org/morpho-sdk";
+
+console.log(`morpho-sdk ${version}, routing ${routing}`);
+```
+
+### What an equal counter tells you
+
+An equal counter means that no routing change was found between two versions, in the examples the
+package stores for each action. It isn't proof that there is none:
+
+- **Dependencies.** The counter describes a release installed with the `@morpho-org` dependency
+  versions it was built with, the lowest its manifest accepts. Contract addresses come from
+  `@morpho-org/morpho-ts`, which the manifest accepts in a caret range, so the same `morpho-sdk`
+  version can resolve a newer `morpho-ts` in which a contract moved, and its counter stays the
+  same. When you compare two installs, also compare the versions of `morpho-ts` and the other
+  `@morpho-org` packages each resolves (`npm ls @morpho-org/morpho-ts`). An address you set with
+  `registerCustomAddresses` is outside the counter.
+- **Release channel.** Compare versions of one channel: stable with stable, `next` prereleases
+  with each other. Each channel counts its own changes, so a stable version and a prerelease can
+  carry the same counter for different routes.
+- **Coverage.** The counter is raised in the pull request that changes a route. A check on every
+  pull request compares stored examples of every action, built through the entity methods and
+  through TransactionPlan where the action has them, with the base branch, and fails when one
+  changed or disappeared and the counter didn't rise. It can't see what a called contract does
+  inside, the addresses passed as arguments, which token of a list a call targets, or a route
+  that only other inputs take, such as native funding of a vault deposit. It also can't tell a
+  removed action from a renamed one when the same pull request adds an action with the same
+  calls: it then reports the pair and leaves it to review. For those, the raise depends on the
+  author and on review.
+
 ## Actions
 
 Each entity exposes a set of actions. Midnight takes and makes call MidnightBundlesV2, Blue writes
@@ -79,6 +146,18 @@ position when the refund comes back to the bundle, as it does on the recorded ro
 transfers of either swap token to third parties other than the validated fees (INV-14). A pool-call recipient
 is not checked, so do not promise users the resupply for every quote. `action.args.swapMode` records which mode
 the Delever was built from.
+
+The signed `maxLtv` is the worst fill's LTV divided by `1 − DEFAULT_EXECUTION_LTV_BUFFER` (1%), at most the
+position's LTV with its debt accrued to the deadline divided by `1 − DEFAULT_EXECUTION_CAP_BUFFER` (0.25%), and at
+most `LLTV − LEVERAGE_DELEVER_MAX_LTV_MARGIN`, 1 wei below the LLTV: a Delever never signs a `maxLtv` at or above
+the liquidation LTV. That last bound never refuses a Delever, so a position close to the LLTV or past it still
+builds when its worst fill lowers its LTV and leaves it healthy. Near the LLTV the signed limit leaves little or no
+room for an oracle drop before inclusion, and Blue's health check would refuse that drop anyway. The bundle's check
+rounds as Blue's does, so the bound adds no margin over Blue's health check: at an identical oracle price in both checks, only a Delever
+whose final LTV, rounded up, is exactly the LLTV, which Blue accepts, reverts in the bundle with `LtvExceeded`. If
+the price the bundle reads at the end is lower than the one Blue read at the withdrawal, the bundle also refuses a
+final LTV at or above the LLTV at that last read. It does not protect the position from a price drop after
+execution or from a lagging oracle.
 
 ### Integrator fee on a leverage swap
 
@@ -1024,14 +1103,18 @@ Supported action types are `erc20Approval`, `morphoAuthorization`, `zeroExLevera
 | `prepareVaultV1InKindRedeem`                 | Redeem Vault V1 shares in kind                                                                                |
 | `prepareVaultV1MigrateToV2`                  | Migrate exclusive `assets` or `shares` from Vault V1 into Vault V2                                            |
 
-`prepareBlueSupply` takes a caller-fetched market snapshot. With insufficient ERC-20 allowance,
-it requests an unlimited approval or an exact-amount ERC-2612 permit for BlueBundlesV1.
+`prepareBlueSupply` and `prepareBlueSupplyCollateral` accept a `BlueSupplyMarketSnapshot`:
+`{ chainId, market: { id, params } }` with the market's immutable ID and parameters. A full market
+snapshot still works. This smaller input is only for standalone supply and collateral supply.
+
+With insufficient ERC-20 allowance, `prepareBlueSupply` requests an unlimited approval or an
+exact-amount ERC-2612 permit for BlueBundlesV1.
 Native funding is available only when the loan token is the chain's wrapped native token (wNative)
 and requires neither an approval nor a permit. Like deposit preparers, supply preparation takes
 `assets` with `funding: { type: "native" }`; the stored supply action retains gross `assets` and
 records the native funding as `nativeAssets`.
 
-`prepareBlueSupplyCollateral` takes a caller-fetched market snapshot and `collateralAssets`.
+`prepareBlueSupplyCollateral` takes `collateralAssets`.
 With insufficient ERC-20 allowance, it requests an unlimited approval or an exact-amount ERC-2612
 permit for BlueBundlesV1. Native funding is available only for wNative collateral, needs neither
 approval nor permit, and stores `nativeAssets` equal to `collateralAssets`.
@@ -1303,6 +1386,9 @@ graph LR
         MV2 --> V2IKR[vaultV2InKindRedeem]
         MV2 --> V2FW[vaultV2ForceWithdraw]
         MV2 --> V2FR[vaultV2ForceRedeem]
+        V2ALLOC[Vault V2 allocator] --> V2MR[vaultV2MidnightRedeem]
+        V2ALLOC --> V2MC[vaultV2MidnightCancel]
+        V2ALLOC --> V2ML[vaultV2MidnightMakeLend]
 
         V2D --> VBV1
         V2W --> VBV1
@@ -1310,6 +1396,12 @@ graph LR
         V2IKR -->|direct call| VEB
         V2FW -->|direct call| VEB
         V2FR -->|multicall| V2C[VaultV2 Contract]
+        V2MR -->|deallocate| V2C
+        V2MC -->|setConsumed| MNA[MidnightAdapter]
+        V2ML -->|setIsSubRatifier if needed| MNA
+        V2ML -->|setIsRootRatified| MNRR[AdapterRateRatifierV1] --> MNMP[Midnight mempool]
+        MNAE[MorphoVaultV2MidnightAdapter] --> V2MO[midnightAdapterBuy / midnightAdapterSell]
+        V2MO --> MNAB[MidnightAdapterBundlesV1]
     end
 
     subgraph Midnight Flow

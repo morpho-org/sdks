@@ -35,7 +35,7 @@ import { validateMarketParamsId } from './marketParamsId.js';
  * @throws {UnsupportedChainIdError} when the client's chain is absent from the address registry.
  * @throws {MarketParamsIdMismatchError} when fetched params hash to another market id.
  * @throws {viem.BaseError} when an RPC transport failure occurs; its cause chain contains a
- * viem.HttpRequestError, viem.TimeoutError, viem.LimitExceededRpcError, viem.SocketClosedError, or viem.WebSocketRequestError (detect with
+ * viem.HttpRequestError, viem.RpcRequestError, viem.TimeoutError, viem.LimitExceededRpcError, viem.SocketClosedError, or viem.WebSocketRequestError (detect with
  * isTransportError).
  * @example
  * ```ts

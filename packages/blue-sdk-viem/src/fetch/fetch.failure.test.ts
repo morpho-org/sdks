@@ -48,6 +48,7 @@ import {
   wrappedBackedTokenAbi,
 } from '../abis.js';
 import { QUERY_ADDRESS } from '../deployless.js';
+import { isTransportError } from '../utils.js';
 import { fetchHolding } from './Holding.js';
 import { fetchMarket } from './Market.js';
 import { fetchPreLiquidationPosition } from './Position.js';
@@ -118,6 +119,7 @@ type RpcFault =
   | 'http429'
   | 'http429Revert'
   | 'http503Html'
+  | 'http503Rpc'
   | 'rpcLimit'
   | 'rpcGasAllowance'
   | 'revert'
@@ -336,6 +338,15 @@ const createRpc = ({
           status: 503,
           headers: { 'content-type': 'text/html' },
         });
+      if (fault === 'http503Rpc')
+        return new Response(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            id: Array.isArray(request) ? null : request.id,
+            error: { code: -32603, message: 'Internal error' },
+          }),
+          { status: 503, headers: { 'content-type': 'application/json' } },
+        );
       if (fault === 'http429')
         return new Response('rate limited', {
           status: 429,
@@ -404,6 +415,22 @@ describe('chaos: S7 partial reads', () => {
       expect(classifyError(error)).not.toBe('revert');
     },
   );
+
+  it('propagates an oracle price read that fails with HTTP 503 and a JSON-RPC error', async () => {
+    const oraclePrice = encodeFunctionData({
+      abi: blueOracleAbi,
+      functionName: 'price',
+    });
+    const rpc = createRpc({
+      fault: 'http503Rpc',
+      faultSelector: rpcSelector(oraclePrice),
+      faultAddress: oracle,
+    });
+
+    await expect(fetchMarket(marketId, rpc.client, { deployless: false })).rejects.toSatisfy(
+      isTransportError,
+    );
+  });
 
   it('continues to treat an oracle revert as optional', async () => {
     const oraclePrice = encodeFunctionData({
@@ -974,6 +1001,13 @@ describe('chaos: deployless transport failures', () => {
     expect((error as BaseError).walk((cause) => cause instanceof HttpRequestError)).toMatchObject({
       status: 503,
     });
+    expect(rpc.calls.filter(({ method }) => method === 'eth_call')).toHaveLength(1);
+  });
+
+  it('propagates HTTP 503 with a JSON-RPC error from a deployless Market read without fallback', async () => {
+    const rpc = createRpc({ fault: 'http503Rpc' });
+
+    await expect(fetchMarket(marketId, rpc.client)).rejects.toSatisfy(isTransportError);
     expect(rpc.calls.filter(({ method }) => method === 'eth_call')).toHaveLength(1);
   });
 

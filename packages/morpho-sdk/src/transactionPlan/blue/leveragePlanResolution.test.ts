@@ -80,7 +80,7 @@ describe('leverage plan resolution', () => {
     expect(resolution.leverage?.authorization).toBe(true);
     expect(
       plan.steps.map(({ action }) => action.type).filter((type) => type.startsWith('zeroEx')),
-    ).toEqual(['zeroExLeverageAuthorization', 'zeroExLeverageRevocation']);
+    ).toEqual(['zeroExLeverageAuthorization']);
     expect(pullsOf(plan)).toEqual(
       resolution.leverage?.tokenPulls.map(({ token }) => ({
         token,

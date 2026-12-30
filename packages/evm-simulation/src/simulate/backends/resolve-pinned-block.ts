@@ -6,6 +6,7 @@ import type { StateBlock } from '../../params.js';
 
 import { InvalidSimulationResponseError } from '../../errors.js';
 import { rpc } from './eth-simulate-v1.js';
+import { rejectMissingResult } from './malformed-reply.js';
 
 /** A resolved {@link StateBlock} with the block gas limit the node reported, if any. @internal */
 export interface PinnedBlock extends StateBlock {
@@ -28,9 +29,9 @@ export interface PinnedBlock extends StateBlock {
  * @returns The block's number, hash and timestamp, plus its gas limit when the node reports one.
  * @throws {RpcTransportError} For transport failures and timeouts.
  * @throws {InvalidSimulationResponseError} When the node returns a 2xx body
- *   that is not JSON or is the JSON value `null`, or a block without a number
- *   or hash. Other JSON bodies without an RPC result are interpreted as a
- *   missing block and remain an {@link RpcTransportError}.
+ *   that is not JSON or has no RPC `result`, or a block without a number or
+ *   hash. A `"result": null` reply is a missing block, which a lagging node
+ *   returns, and stays an {@link RpcTransportError}.
  * @internal
  */
 export async function resolvePinnedBlock(params: {
@@ -38,7 +39,8 @@ export async function resolvePinnedBlock(params: {
   readonly blockNumber?: bigint | BlockTag;
   readonly block?: StateBlock;
 }): Promise<PinnedBlock> {
-  const { client, blockNumber, block: supplied } = params;
+  const { blockNumber, block: supplied } = params;
+  const client = rejectMissingResult(params.client, 'eth_getBlock');
   const selection =
     typeof blockNumber === 'bigint' ? { blockNumber } : { blockTag: blockNumber ?? 'latest' };
   const block = await rpc('eth_getBlock', () =>

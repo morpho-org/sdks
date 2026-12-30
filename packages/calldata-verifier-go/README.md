@@ -168,7 +168,8 @@ the total loan-token charge or validate the aggregate amount reallocated.
 For `blue.lever`, `blue.delever`, and `blue.close`, use
 `BlueLeverageCalldataIntent` with the original market ID, limits, and deadline.
 Lever checks a fixed 100-bps cap on each reallocation leg and sums each leg's
-rounded-up charge before computing the swap input.
+rounded-up charge before computing the swap input. Delever refuses a signed
+`maxLtv` at or above the market's LLTV, `type(uint256).max` included.
 
 When the amounts come from a 0x quote you have not seen, use
 `BlueLeverageRequestIntent`: the request as the Actions API takes it, plus
@@ -238,7 +239,8 @@ external checks or simulation.
   `midnight.supply_collateral_take_borrow`, and `midnight.take_lend`.
   Supply the requested market ID, group, amount, and guard. If a maker was
   requested, the verifier checks every fill against it; otherwise all fills
-  must use the same maker. Reduce-only offers are unsupported for takes.
+  must use the same maker. A borrow-side sell offer must have a nonzero
+  `receiverIfMakerIsSeller`. Reduce-only offers are unsupported for takes.
 - Use `MidnightOfferManagementIntent` for `midnight.cancel_offers` and
   `midnight.withdraw_funding`. A cancellation must consume the requested groups
   in full. Funding withdrawals must be share-based Blue withdrawals from the
@@ -419,7 +421,24 @@ above `MaxPenaltyBPS`, and a vault, Blue or leverage call without the requested
 to exact-asset force withdrawals and `ForceDeallocatePenalties` to in-kind
 redemptions and `all` force withdrawals: on another vault action they return
 `CalldataUnsupportedError`. An `all` force withdrawal encodes no deadline, so its
-`ExpiresAt` is not compared. Independently derive those limits from
+`ExpiresAt` is not compared.
+
+More optional limits hold a call to what the user reviewed: `MaxLTV`,
+`MaxReallocationAssets`, `MaxApprovalAssets`, `MinShares` and `MinAssets` on
+`BlueCalldataIntent`, and
+`MaxApprovalAssets`, `MinShares` and `ExitAdapter` on `VaultCalldataIntent`.
+`MaxContinuousFee` on `MidnightMarketIntent` and `MidnightTakeIntent` caps the market fee per second of a lend,
+take-lend or market repay.
+A nil limit leaves its value unchecked, so an unlimited approval, a `maxLtv`
+up to the market's cap or a partial withdrawal of `all` then passes. A limit on
+an action or amount that cannot enforce it returns `CalldataUnsupportedError`,
+also when the intent was decoded from JSON into a type without that field.
+`MaxLTV` is optional on a Lever, on the intent or a request's `LeverageLimits`, and
+refused on a Close. Decode each request into a fresh `VaultCalldataIntent` or `BlueCalldataIntent`: decoding keeps fields
+you prefilled, so a reused variable would keep the previous request's limits.
+The field comments list where each applies.
+
+Independently derive those limits from
 trusted state, bound deallocations, and simulate before signing. Approvals can persist beyond the action.
 
 - The verifier binds `Asset` where it appears in deposit approvals, native

@@ -22,6 +22,7 @@ import type { CalldataCall, DecodedCalldataCall, VaultCalldataIntent } from './t
 
 import {
   approval as approve,
+  approvalLimit,
   checked,
   decode,
   innerCall,
@@ -43,7 +44,6 @@ import {
   CalldataDecodeError,
   CalldataFeeError,
   CalldataTargetError,
-  CalldataUnsupportedError,
 } from './errors.js';
 
 type IntentFor<A extends VaultCalldataIntent['action']> = Extract<
@@ -88,6 +88,15 @@ function amount(
   }
 }
 
+function requireMinShares(
+  shares: bigint,
+  { limit, call }: { limit: string | undefined; call: CalldataCall },
+) {
+  if (limit !== undefined && shares < readLimit(limit, { field: 'min_shares', call })) {
+    throw new CalldataAmountError('min_shares', call.id);
+  }
+}
+
 function requireVault(
   actual: Address,
   { expected, call }: { expected: Address; call: CalldataCall },
@@ -116,29 +125,6 @@ function requireAssets(
   });
   if (assets === 0n) {
     throw new CalldataAmountError('amount', call.id);
-  }
-}
-
-/** Refuses a limit on an action whose calls encode nothing to compare it with, so it is never silently ignored. @internal */
-export function requireApplicableLimits(
-  intent: { readonly action: string; readonly amount?: unknown },
-  call: CalldataCall,
-) {
-  const isDeposit = intent.action.endsWith('.deposit');
-  const isForce = intent.action === 'vault_v2.force_withdraw';
-  const isAll = (intent.amount as { readonly unit?: unknown } | null | undefined)?.unit === 'all';
-  const limits: { readonly [field: string]: unknown } = { ...intent };
-  for (const [field, applies] of [
-    ['max_share_price', isDeposit],
-    ['min_share_price', isForce && !isAll],
-    [
-      'force_deallocate_penalties',
-      intent.action === 'vault_v2.redeem_in_kind' || (isForce && isAll),
-    ],
-  ] as const) {
-    if (!applies && limits[field] !== undefined) {
-      throw new CalldataUnsupportedError(field, call.id);
-    }
   }
 }
 
@@ -230,7 +216,6 @@ function verifyDeposit(
   if (decoded.functionName !== 'vaultBundlesV1Deposit') {
     throw new CalldataCallError('function', call.id);
   }
-  requireApplicableLimits(intent, call);
   requireRequestTerms(call, {
     intent,
     abi: vaultBundlesV1Abi,
@@ -249,6 +234,7 @@ function verifyDeposit(
   ) {
     throw new CalldataAmountError('max_share_price', call.id);
   }
+  const maxApproval = approvalLimit(intent, call);
   requireFee({ pct: fee, recipient: feeRecipient }, { intent, call });
   const value = uint(call.value, { field: 'value', call });
   requireNativeBudget(value, { funding: intent.funding, call });
@@ -273,6 +259,7 @@ function verifyDeposit(
     spender: call.to,
     token: intent.asset,
     minAmount: assets,
+    maxAmount: maxApproval,
   });
   const reset = calls.length === 3 ? calls[0] : undefined;
   if (reset == null) {
@@ -324,7 +311,6 @@ function verifyWithdraw(
   if (decoded.functionName !== 'vaultBundlesV1Withdraw') {
     throw new CalldataCallError('function', call.id);
   }
-  requireApplicableLimits(intent, call);
   requireRequestTerms(call, {
     intent,
     abi: vaultBundlesV1Abi,
@@ -334,6 +320,10 @@ function verifyWithdraw(
   const [vault, assets, shares, permit, fee, feeRecipient] = decoded.args;
   requireVault(vault, { expected: intent.vault, call });
   amount(intent, { assets, shares, call });
+  requireMinShares(shares, {
+    limit: 'min_shares' in intent ? intent.min_shares : undefined,
+    call,
+  });
   const minShares = shares;
   const approval = calls.length === 2 ? calls[0] : undefined;
   checkSharePermit(permit, { call, approval, minShares });
@@ -366,7 +356,6 @@ function forceRedeem(intent: IntentFor<'vault_v2.force_withdraw'>, calls: readon
   if (decoded.functionName !== 'multicall' || decoded.args[0].length < 2) {
     throw new CalldataCallError('function', call.id);
   }
-  requireApplicableLimits(intent, call);
   requireRequestTerms(call, { intent, abi: vaultV2Abi, decoded });
   const subcalls = decoded.args[0];
   const routes = new Set<string>();
@@ -380,6 +369,7 @@ function forceRedeem(intent: IntentFor<'vault_v2.force_withdraw'>, calls: readon
       if (part.args[0] === 0n) {
         throw new CalldataAmountError('amount', inner.id);
       }
+      requireMinShares(part.args[0], { limit: intent.min_shares, call: inner });
       requireAccount(part.args[1], {
         expected: intent.account,
         call: inner,
@@ -455,14 +445,13 @@ function verifyForceWithdraw(
   if (decoded.functionName !== 'vaultExitBundlesV1ForceWithdrawVaultV2') {
     throw new CalldataCallError('function', call.id);
   }
-  requireApplicableLimits(intent, call);
   requireRequestTerms(call, {
     intent,
     abi: vaultExitBundlesV1Abi,
     deadline: decoded.args.at(-1) as bigint,
     decoded,
   });
-  const [vault, , assets, minSharePrice, permit, fee, feeRecipient] = decoded.args;
+  const [vault, adapter, assets, minSharePrice, permit, fee, feeRecipient] = decoded.args;
   requireVault(vault, { expected: intent.vault, call });
   requireAssets(assets, { requested: intent.amount, call });
   if (
@@ -471,6 +460,9 @@ function verifyForceWithdraw(
       minSharePrice < readLimit(intent.min_share_price, { field: 'min_share_price', call }))
   ) {
     throw new CalldataAmountError('min_share_price', call.id);
+  }
+  if (intent.exit_adapter !== undefined && !sameAddress(adapter, intent.exit_adapter)) {
+    throw new CalldataTargetError('exit_adapter', call.id);
   }
   requireFee({ pct: fee, recipient: feeRecipient }, { intent, call });
   const approval = calls.length === 2 ? calls[0] : undefined;
@@ -497,7 +489,6 @@ function verifyInKind(
   if (decoded.functionName !== 'vaultExitBundlesV1InKindRedemptionVaultV2') {
     throw new CalldataCallError('function', call.id);
   }
-  requireApplicableLimits(intent, call);
   requireRequestTerms(call, {
     intent,
     abi: vaultExitBundlesV1Abi,

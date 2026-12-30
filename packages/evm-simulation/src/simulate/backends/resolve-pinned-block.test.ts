@@ -96,7 +96,7 @@ describe.sequential('resolvePinnedBlock', () => {
   });
 
   test.each([42, true, 'ok', [], {}])(
-    'error: RpcTransportError for a JSON 2xx body without an RPC result (%j)',
+    'error: InvalidSimulationResponseError for a JSON 2xx body without an RPC result (%j)',
     async (body) => {
       fetchMock.mockResolvedValueOnce(
         new Response(JSON.stringify(body), {
@@ -104,17 +104,43 @@ describe.sequential('resolvePinnedBlock', () => {
         }),
       );
       const error = await resolvePinnedBlock({ client: client() }).catch((cause: unknown) => cause);
+      expect(error).toBeInstanceOf(InvalidSimulationResponseError);
+      expect(error).not.toBeInstanceOf(RpcTransportError);
+    },
+  );
+
+  test('error: InvalidSimulationResponseError for an empty 2xx block reply', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 200 }));
+    const error = await resolvePinnedBlock({ client: client() }).catch((cause: unknown) => cause);
+    expect(error).toBeInstanceOf(InvalidSimulationResponseError);
+    expect(error).not.toBeInstanceOf(RpcTransportError);
+  });
+
+  test.each([
+    { name: 'a block number', selection: { blockNumber: 20_000_000n } },
+    { name: 'a tag', selection: {} },
+    {
+      name: 'a supplied block',
+      selection: {
+        block: {
+          number: 20_000_000n,
+          hash: `0x${'ab'.repeat(32)}` as const,
+          timestamp: 1_700_000_000n,
+        },
+      },
+    },
+  ])(
+    'error: RpcTransportError for a "result": null block reply to $name',
+    async ({ selection }) => {
+      // A lagging node answers this for a block it does not have yet.
+      fetchMock.mockResolvedValueOnce(rpc(null));
+      const error = await resolvePinnedBlock({ client: client(), ...selection }).catch(
+        (cause: unknown) => cause,
+      );
       expect(error).toBeInstanceOf(RpcTransportError);
       expect(error).not.toBeInstanceOf(InvalidSimulationResponseError);
     },
   );
-
-  test('error: RpcTransportError for an empty 2xx block reply', async () => {
-    fetchMock.mockResolvedValueOnce(new Response(null, { status: 200 }));
-    const error = await resolvePinnedBlock({ client: client() }).catch((cause: unknown) => cause);
-    expect(error).toBeInstanceOf(RpcTransportError);
-    expect(error).not.toBeInstanceOf(InvalidSimulationResponseError);
-  });
 
   test('error: InvalidSimulationResponseError for an empty JSON 2xx block reply', async () => {
     fetchMock.mockResolvedValueOnce(

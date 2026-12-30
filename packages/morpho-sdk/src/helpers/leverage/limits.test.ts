@@ -25,6 +25,7 @@ import {
   ZeroExQuoteTypeMismatchError,
 } from '../../types/index.js';
 import {
+  LEVERAGE_DELEVER_MAX_LTV_MARGIN,
   LEVERAGE_MAX_EXECUTION_LOSS,
   LEVERAGE_EXIT_ORACLE_DEVIATION_WARNING,
   LEVERAGE_MAX_ORACLE_DEVIATION,
@@ -2195,5 +2196,136 @@ describe('leverage limit boundary edges', () => {
     // 30,300 USDC of WBTC sold at the cap for 30,100 USDC: about 0.66% below the oracle value.
     expect(limits.oracleDeviation.deviation).toBeGreaterThan(0n);
     expect(limits.oracleDeviation.deviation).toBeLessThan(ONE_PCT);
+  });
+});
+
+describe('[INV-12] computeDeleverLimits maxLtv below the LLTV', () => {
+  const { lltv } = wethUsdc;
+  // One loan unit per collateral unit, both with 18 decimals: a position's LTV is its debt over its collateral.
+  const UNIT = 10n ** 18n;
+  const collateral = 1_000_000n * UNIT;
+  /** Bundle `requireMaxLtv`: `borrowed <= collateral.mulDivDown(price, 1e36).mulDivDown(maxLtv, 1e18)`. */
+  const bundleMaxBorrow = (value: bigint, maxLtv: bigint) =>
+    MathLib.mulDivDown(value, maxLtv, MathLib.WAD);
+  /** Selling `sold` for exactly `sold`, as an exact-input or an exact-output quote, from a position of `debt`. */
+  const limitsOf = (params: {
+    readonly debt: bigint;
+    readonly sold: bigint;
+    readonly mode?: 'exactInput' | 'exactOutput';
+  }) =>
+    computeDeleverLimits({
+      quote:
+        params.mode === 'exactOutput'
+          ? { mode: 'exactOutput', maxSellAmount: params.sold, buyAmount: params.sold }
+          : {
+              mode: 'exactInput',
+              sellAmount: params.sold,
+              buyAmount: params.sold,
+              minBuyAmount: params.sold,
+            },
+      slippage: 0n,
+      leverageData: makeLeverageData({
+        collateral,
+        debt: params.debt,
+        price: ORACLE_PRICE_SCALE,
+      }),
+    });
+  /** The rule before the LLTV bound: the worst fill's LTV over the execution buffer, under the LTV of doing nothing. */
+  const unboundedMaxLtv = ({ debt, sold }: { readonly debt: bigint; readonly sold: bigint }) =>
+    getExecutionMaxLtv({
+      ltv: MathLib.wDivUp(debt - sold, collateral - sold),
+      cap: MathLib.wDivUp(debt, collateral),
+    });
+
+  test('default: the margin under the LLTV is 1 wei', () => {
+    expect(LEVERAGE_DELEVER_MAX_LTV_MARGIN).toBe(1n);
+  });
+
+  test.each(['exactInput', 'exactOutput'] as const)(
+    'behavior: an %s Delever of 0.1% of the collateral at 85.828% LTV on an 86% LLTV signs 1 wei below the LLTV, where the unbounded rule gives 86.04%',
+    (mode) => {
+      const position = { debt: 858_280n * UNIT, sold: 1_000n * UNIT };
+      expect(MathLib.wDivUp(position.debt, collateral)).toBe(858_280_000_000_000_000n);
+      expect(unboundedMaxLtv(position)).toBe(860_431_077_694_235_589n);
+      expect(limitsOf({ ...position, mode }).maxLtv).toBe(859_999_999_999_999_999n);
+    },
+  );
+
+  test.each(['exactInput', 'exactOutput'] as const)(
+    'behavior: an %s Delever far from the LLTV signs the unbounded rule unchanged',
+    (mode) => {
+      const position = { debt: 600_000n * UNIT, sold: 1_000n * UNIT };
+      const { maxLtv } = limitsOf({ ...position, mode });
+      expect(maxLtv).toBe(unboundedMaxLtv(position));
+      expect(maxLtv).toBe(601_503_759_398_496_241n);
+    },
+  );
+
+  test('behavior: the unbounded rule is kept when it gives exactly LLTV − 1, and lowered by 1 wei when it gives exactly the LLTV', () => {
+    // LTV of doing nothing d with ceil(d / (1 − 0.25%)) = LLTV − 1, then the next representable LTV, which gives the LLTV.
+    const atCap = { debt: 857_849_999_999_999_999n * 1_000_000n, sold: 1_000n * UNIT };
+    const pastCap = { debt: 857_850_000_000_000_000n * 1_000_000n, sold: 1_000n * UNIT };
+    expect(unboundedMaxLtv(atCap)).toBe(lltv - 1n);
+    expect(limitsOf(atCap).maxLtv).toBe(lltv - 1n);
+    expect(unboundedMaxLtv(pastCap)).toBe(lltv);
+    expect(limitsOf(pastCap).maxLtv).toBe(lltv - 1n);
+  });
+
+  test.each(['exactInput', 'exactOutput'] as const)(
+    'behavior: an %s Delever of a position above the LLTV still builds when its worst fill ends healthy, and signs 1 wei below the LLTV',
+    (mode) => {
+      // 86.01% LTV, past the 86% LLTV; the worst fill ends at about 85.996%.
+      const position = { debt: 860_100n * UNIT, sold: 1_000n * UNIT };
+      expect(MathLib.wDivUp(position.debt, collateral)).toBeGreaterThan(lltv);
+      expect(unboundedMaxLtv(position)).toBeGreaterThan(lltv);
+      expect(limitsOf({ ...position, mode }).maxLtv).toBe(lltv - 1n);
+    },
+  );
+
+  test('behavior: a worst fill exactly at the LLTV still builds and signs LLTV − 1, which the bundle refuses for that fill alone', () => {
+    // 86.014% LTV; selling 1,000 for 1,000 leaves a debt of 859,140 on a collateral worth 999,000: exactly 86%.
+    const sold = 1_000n * UNIT;
+    const debt = 860_140n * UNIT;
+    const value = collateral - sold;
+    const worstDebt = debt - sold;
+    expect(MathLib.wDivUp(worstDebt, value)).toBe(lltv);
+    const { maxLtv } = limitsOf({ debt, sold });
+    expect(maxLtv).toBe(lltv - 1n);
+    // Blue's health check accepts the worst fill; the bundle's check at LLTV − 1 is 999,000 wei of debt short of it,
+    // the collateral value over 1e18.
+    expect(worstDebt).toBe(MathLib.wMulDown(value, lltv));
+    expect(bundleMaxBorrow(value, maxLtv)).toBe(worstDebt - 999_000n);
+    expect(value / MathLib.WAD).toBe(999_000n);
+    // A fill that repays 999,000 wei more passes the bundle's check, and one wei less than that does not.
+    expect(worstDebt - 999_000n).toBeLessThanOrEqual(bundleMaxBorrow(value, maxLtv));
+    expect(worstDebt - 999_000n + 1n).toBeGreaterThan(bundleMaxBorrow(value, maxLtv));
+    // One wei of debt less at the start and the worst fill's LTV is below the LLTV after rounding up.
+    expect(limitsOf({ debt: debt - 1n, sold }).maxLtv).toBe(lltv - 1n);
+  });
+
+  test('error: LeverageWorstFillLtvError when the worst fill ends 1 wei of debt past the LLTV, as before the bound', () => {
+    expect(() => limitsOf({ debt: 860_140n * UNIT + 1n, sold: 1_000n * UNIT })).toThrow(
+      LeverageWorstFillLtvError,
+    );
+  });
+
+  test('error: LeverageWorstFillLtvError when the worst fill of a position near the LLTV raises its LTV', () => {
+    // Selling 1,000 for 800 from 85.9% LTV ends at about 85.906%.
+    expect(() =>
+      computeDeleverLimits({
+        quote: {
+          mode: 'exactInput',
+          sellAmount: 1_000n * UNIT,
+          buyAmount: 800n * UNIT,
+          minBuyAmount: 800n * UNIT,
+        },
+        slippage: 0n,
+        leverageData: makeLeverageData({
+          collateral,
+          debt: 859_000n * UNIT,
+          price: ORACLE_PRICE_SCALE,
+        }),
+      }),
+    ).toThrow(LeverageWorstFillLtvError);
   });
 });

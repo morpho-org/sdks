@@ -124,7 +124,6 @@ describe('stored plan compatibility', () => {
       'erc20Approval',
       'zeroExLeverageAuthorization',
       'blueLever',
-      'zeroExLeverageRevocation',
     ]);
     expect(restored.steps[0]?.action.inputs).toMatchObject({
       token: input.marketParams.collateralToken,
@@ -142,13 +141,7 @@ describe('stored plan compatibility', () => {
     expect(getPendingSignatureRequests(restored)).toEqual([]);
     const built = buildTransactions(restored);
     expect(built).toEqual(buildTransactions(prepared));
-    expect(built.map(({ data }) => data.endsWith('a1b2'))).toEqual([
-      false,
-      false,
-      false,
-      true,
-      false,
-    ]);
+    expect(built.map(({ data }) => data.endsWith('a1b2'))).toEqual([false, false, false, true]);
     expect(() =>
       parseTransactionPlan(stored.replace('"allocations":[]', '"allocations":{}')),
     ).toThrow(sdk.InvalidTransactionPlanError);
@@ -263,14 +256,14 @@ describe('stored plan compatibility', () => {
     const stored = serializeTransactionPlan(prepared);
     const restored = parseTransactionPlan(stored);
     expect(restored).toEqual(prepared);
-    const [, close, revoke] = restored.steps;
+    expect(restored.steps.map(({ action }) => action.type)).toEqual([
+      'zeroExLeverageAuthorization',
+      'blueClose',
+    ]);
+    const [, close] = restored.steps;
     assert(close?.action.type === 'blueClose');
     expect(close.action.inputs.bundle).toBe(zeroExFixture.bundle);
     expect(restored.steps[0]?.action.inputs).toMatchObject({ bundle: zeroExFixture.bundle });
-    expect(revoke?.action).toMatchObject({
-      type: 'zeroExLeverageRevocation',
-      inputs: { bundle: zeroExFixture.bundle },
-    });
     expect(close.action.inputs.marketParams.loanToken).toBe(
       getAddress(input.marketParams.loanToken),
     );
@@ -292,7 +285,7 @@ describe('stored plan compatibility', () => {
     const built = buildTransactions(restored);
     expect(nestedObjects.map(Object.isFrozen)).toEqual(nestedObjects.map(() => false));
     expect(built).toEqual(buildTransactions(prepared));
-    expect(built.map(({ data }) => data.endsWith('a1b2'))).toEqual([false, true, false]);
+    expect(built.map(({ data }) => data.endsWith('a1b2'))).toEqual([false, true]);
     expect(() => parseTransactionPlan(stored.replace('keepCollateral', 'invalid'))).toThrow(
       sdk.InvalidTransactionPlanError,
     );
@@ -350,7 +343,11 @@ describe('stored plan compatibility', () => {
       const stored = serializeTransactionPlan(prepared);
       const restored = parseTransactionPlan(stored);
       expect(restored).toEqual(prepared);
-      const [, delever, revoke] = restored.steps;
+      expect(restored.steps.map(({ action }) => action.type)).toEqual([
+        'zeroExLeverageAuthorization',
+        'blueDelever',
+      ]);
+      const [, delever] = restored.steps;
       assert(delever?.action.type === 'blueDelever');
       expect(delever.action.inputs.bundle).toBe(zeroExFixture.bundle);
       expect(delever.action.inputs.marketParams.loanToken).toBe(
@@ -358,10 +355,6 @@ describe('stored plan compatibility', () => {
       );
       const [authorization] = restored.steps;
       expect(authorization?.action.inputs).toMatchObject({ bundle: zeroExFixture.bundle });
-      expect(revoke?.action).toMatchObject({
-        type: 'zeroExLeverageRevocation',
-        inputs: { bundle: zeroExFixture.bundle },
-      });
       expect(Object.isFrozen(prepared.steps[1]?.action.inputs)).toBe(true);
       expect(stored).not.toMatch(/leverageData|quote|borrowShares/);
       expect(getPendingSignatureRequests(restored)).toEqual([]);
@@ -380,10 +373,32 @@ describe('stored plan compatibility', () => {
       const built = buildTransactions(restored);
       expect(nestedObjects.map(Object.isFrozen)).toEqual(nestedObjects.map(() => false));
       expect(built).toEqual(buildTransactions(prepared));
-      expect(built.map(({ data }) => data.endsWith('a1b2'))).toEqual([false, true, false]);
+      expect(built.map(({ data }) => data.endsWith('a1b2'))).toEqual([false, true]);
+      const legacyStored = serializeTransactionPlan({
+        ...prepared,
+        steps: [
+          ...prepared.steps,
+          {
+            id: 'zeroExLeverageRevocation',
+            label: 'Revoke ZeroEx leverage bundle access on Morpho Blue',
+            action: {
+              type: 'zeroExLeverageRevocation',
+              inputs: {
+                chainId: base.id,
+                account: zeroExFixture.user,
+                bundle: zeroExFixture.bundle,
+              },
+            },
+          },
+        ],
+      });
+      expect(parseTransactionPlan(legacyStored).steps[2]?.action).toMatchObject({
+        type: 'zeroExLeverageRevocation',
+        inputs: { bundle: zeroExFixture.bundle },
+      });
       expect(() =>
         parseTransactionPlan(
-          stored.replace(/("zeroExLeverageRevocation".*?"bundle":)"[^"]+"/, '$1"0x01"'),
+          legacyStored.replace(/("zeroExLeverageRevocation".*?"bundle":)"[^"]+"/, '$1"0x01"'),
         ),
       ).toThrow(expect.objectContaining({ path: '$.steps[2].action.inputs.bundle' }));
       expect(() => parseTransactionPlan(stored.replace(quote.mode, 'invalid'))).toThrow(
@@ -404,9 +419,10 @@ describe('stored plan compatibility', () => {
             actual: zeroExFixture.bundle,
           }),
         );
-        const revocationStep = changedRegistryPlan.steps[2];
+        const legacyPlan = parseTransactionPlan(legacyStored);
+        const revocationStep = legacyPlan.steps[2];
         assert(revocationStep?.action.type === 'zeroExLeverageRevocation');
-        const rebuiltRevoke = buildTransaction(changedRegistryPlan, revocationStep);
+        const rebuiltRevoke = buildTransaction(legacyPlan, revocationStep);
         expect(rebuiltRevoke.to).toBe(getChainAddress(base.id, 'blue'));
         expect(decodeFunctionData({ abi: blueAbi, data: rebuiltRevoke.data })).toEqual({
           functionName: 'setAuthorization',

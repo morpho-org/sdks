@@ -9,6 +9,7 @@ export type {
   Action,
   BlueBorrowPlanParams,
   BlueMarketSnapshot,
+  BlueSupplyMarketSnapshot,
   BluePositionSnapshot,
   BlueClosePlanParams,
   BlueLeverPlanParams,
@@ -138,6 +139,7 @@ export {
   ZeroAccountError,
 } from './transactionPlan/index.js';
 export * from './types/index.js';
+export { routing } from './routing.js';
 export { version } from './version.js';
 export {
   vaultV2MidnightMakeLend,

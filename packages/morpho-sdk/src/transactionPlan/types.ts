@@ -427,6 +427,7 @@ export type Action =
       readonly type: 'zeroExLeverageAuthorization';
       readonly inputs: ActionInputs & { readonly bundle: Address };
     }
+  /** Emitted only after a grant to an integrator-registered bundle; plans stored by earlier versions may carry it for the shipped bundle. */
   | {
       readonly type: 'zeroExLeverageRevocation';
       readonly inputs: ActionInputs & { readonly bundle: Address };

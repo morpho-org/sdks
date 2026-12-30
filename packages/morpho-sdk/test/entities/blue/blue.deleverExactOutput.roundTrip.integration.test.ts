@@ -1,5 +1,6 @@
 import type { AnvilTestClient } from '@morpho-org/test';
 
+import { MathLib, ORACLE_PRICE_SCALE } from '@morpho-org/blue-sdk';
 import { blueAbi } from '@morpho-org/blue-sdk-viem';
 import { markets } from '@morpho-org/morpho-test';
 import { getChainAddresses } from '@morpho-org/morpho-ts';
@@ -22,6 +23,7 @@ import { base } from 'viem/chains';
 import { assert, beforeAll, describe, expect, vi } from 'vitest';
 
 import { zeroExLeverageBundlesV1Abi } from '../../../src/abis.js';
+import { DEFAULT_EXECUTION_CAP_BUFFER } from '../../../src/helpers/constant.js';
 import {
   buildTransactions,
   fetchZeroExQuote,
@@ -141,14 +143,20 @@ const assetsInLatestBlock = async (
   );
 };
 
-/** Supplies 1 WETH for the user and borrows 500 USDC against it, in the next block. */
-const openPosition = async (client: AnvilTestClient) => {
+/** Supplies `collateralAssets` (1 WETH by default) for the user and borrows `borrowed` (500 USDC by default) against it, in the next block. */
+const openPosition = async (
+  client: AnvilTestClient,
+  {
+    collateralAssets = collateral,
+    borrowed = debt,
+  }: { readonly collateralAssets?: bigint; readonly borrowed?: bigint } = {},
+) => {
   await client.impersonateAccount({ address: user });
   await client.setBalance({ address: user, value: parseUnits('1', 18) });
   await client.deal({
     erc20: marketParams.collateralToken,
     account: user,
-    amount: collateral,
+    amount: collateralAssets,
   });
   await sendInNextBlockAs(client, {
     from: user,
@@ -166,7 +174,7 @@ const openPosition = async (client: AnvilTestClient) => {
         data: encodeFunctionData({
           abi: blueAbi,
           functionName: 'supplyCollateral',
-          args: [marketParams, collateral, user, '0x'],
+          args: [marketParams, collateralAssets, user, '0x'],
         }),
       },
       {
@@ -174,7 +182,7 @@ const openPosition = async (client: AnvilTestClient) => {
         data: encodeFunctionData({
           abi: blueAbi,
           functionName: 'borrow',
-          args: [marketParams, debt, 0n, user, user],
+          args: [marketParams, borrowed, 0n, user, user],
         }),
       },
     ],
@@ -223,7 +231,7 @@ describe.sequential('MorphoBlue.delever with an exact-output quote on a Base for
         now,
       });
       const txs = buildTransactions(parseTransactionPlan(serializeTransactionPlan(plan)));
-      expect(txs.slice(0, -1)).toEqual([...requirements, tx]);
+      expect(txs).toEqual([...requirements, tx]);
       const { args } = tx.action;
       expect(args.swapMode).toBe('exactOutput');
       expect(args.minRepayAssets).toBe(repayAmount);
@@ -256,7 +264,7 @@ describe.sequential('MorphoBlue.delever with an exact-output quote on a Base for
           functionName: 'isAuthorized',
           args: [user, bundle],
         }),
-      ).toBe(false);
+      ).toBe(true);
 
       // An exact-output fill buys exactly buyAmount, so the debt repaid is exactly buyAmount: no surplus.
       expect(await assetsInLatestBlock(anvilClient, 'Repay')).toBe(repayAmount);
@@ -282,6 +290,73 @@ describe.sequential('MorphoBlue.delever with an exact-output quote on a Base for
       expect(await readBalances(anvilClient, user)).toEqual(userBalancesBefore);
       expect(await readBalances(anvilClient, bundle)).toEqual(bundleBalancesBefore);
       expect(await routerBalances()).toEqual(routerBalancesBefore);
+    },
+    leverageRoundTripTimeout,
+  );
+
+  test(
+    '[INV-12] behavior: an exact-output Delever from 85.83% LTV on the 86% LLTV market signs LLTV − 1, where the former rule signed above the LLTV, and executes',
+    async ({ client }) => {
+      const anvilClient = client as AnvilTestClient;
+      const { lltv } = marketParams;
+      // Ten WETH, so the recorded quote's cap is under 1% of the collateral and the worst fill stays near the LLTV.
+      const collateralAssets = parseUnits('10', 18);
+      const price = await anvilClient.readContract({
+        address: marketParams.oracle,
+        abi: parseAbi(['function price() view returns (uint256)']),
+        functionName: 'price',
+      });
+      await deployedZeroExLeverageBundle(anvilClient);
+      await openPosition(anvilClient, {
+        collateralAssets,
+        // 99.8% of the LLTV: 85.828%.
+        borrowed: MathLib.wMulDown(
+          MathLib.mulDivDown(collateralAssets, price, ORACLE_PRICE_SCALE),
+          (lltv * 998n) / 1000n,
+        ),
+      });
+      const market = anvilClient.extend(morphoViemExtension()).morpho.blue(marketParams, base.id);
+      const leverageData = await market.getLeverageData({ userAddress: user });
+      const quote = await fetchZeroExQuote({
+        chainId: base.id,
+        kind: 'deleverExactOutput',
+        marketParams,
+        userAddress: user,
+        amount: repayAmount,
+        slippage,
+        deadline: leverageDeadline(leverageData),
+        apiKey: 'recorded',
+        unsafeSkipSignatureVerification: true, // the fixture response is unsigned
+        fetch: recordedZeroExFetch(repayResponse),
+      });
+      assert(quote.mode === 'exactOutput');
+      const { timestamp: now } = await anvilClient.getBlock();
+      const delever = market.delever({ userAddress: user, leverageData, quote, slippage, now });
+      const tx = delever.buildTx();
+      const ltvBefore = leverageData.position.ltv;
+      assert(ltvBefore != null);
+      expect(ltvBefore).toBeLessThan(lltv);
+      // The former rule's ceiling, the LTV of doing nothing over 1 − 0.25%, is above the LLTV here (about 86.04%).
+      expect(
+        MathLib.mulDivUp(ltvBefore, MathLib.WAD, MathLib.WAD - DEFAULT_EXECUTION_CAP_BUFFER),
+      ).toBeGreaterThan(lltv);
+      expect(tx.action.args.swapMode).toBe('exactOutput');
+      expect(tx.action.args.maxLtv).toBe(lltv - 1n);
+      expect(decodeFunctionData({ abi: zeroExLeverageBundlesV1Abi, data: tx.data }).args?.[4]).toBe(
+        lltv - 1n,
+      );
+
+      await sendInNextBlockAs(anvilClient, {
+        from: user,
+        txs: [...(await delever.getRequirements()), tx],
+      });
+
+      expect(await assetsInLatestBlock(anvilClient, 'Repay')).toBe(repayAmount);
+      const afterData = await market.getLeverageData({ userAddress: user });
+      const { ltv } = afterData.position.accrueInterest(afterData.block.timestamp);
+      assert(ltv != null);
+      expect(ltv).toBeLessThan(ltvBefore);
+      expect(ltv).toBeLessThan(lltv - 1n);
     },
     leverageRoundTripTimeout,
   );

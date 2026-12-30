@@ -1,6 +1,6 @@
 {
   "name": "@morpho-org/morpho-sdk",
-  "version": "10.17.0",
+  "version": "10.18.0",
   "description": "Abstraction layer for Morpho's complexity.",
   "homepage": "https://github.com/morpho-org/sdks",
   "bugs": {
@@ -258,5 +258,6 @@
   },
   "peerDependencies": {
     "viem": "^2.0.0"
-  }
+  },
+  "routing": 1
 }

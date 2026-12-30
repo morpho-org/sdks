@@ -23,7 +23,11 @@ type MidnightTakeIntent struct {
 	ReferralFee        *ReferralFee                 `json:"referral_fee,omitempty"`
 	Funding            *Funding                     `json:"funding,omitempty"`
 	CollateralSupplies []MidnightCollateralTransfer `json:"collateral_supplies,omitempty"`
-	nullGuard          bool
+	// MaxContinuousFee is the largest market continuous fee per second an order that buys
+	// credit may accept, read from the caller's own market data and never from the response.
+	// Zero accepts none. Nil leaves the encoded fee unchecked. Refused on another action.
+	MaxContinuousFee *string `json:"max_continuous_fee,omitempty"`
+	nullGuard        bool
 }
 
 func (i MidnightTakeIntent) calldataIntent() CommonIntent { return i.CommonIntent }
@@ -37,6 +41,9 @@ func (i *MidnightTakeIntent) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	decoded.nullGuard = string(raw["guard"]) == "null"
+	if string(raw["max_continuous_fee"]) == "null" {
+		decoded.MaxContinuousFee = new(string)
+	}
 	*i = MidnightTakeIntent(decoded)
 	return nil
 }
@@ -113,6 +120,7 @@ func verifyMidnightTake(intent MidnightTakeIntent, calls []CalldataCall, chain D
 	return verifyMidnightCalls(MidnightMarketIntent{
 		CommonIntent: intent.CommonIntent, Amount: intent.Amount, Guard: intent.Guard, nullGuard: intent.nullGuard,
 		ReferralFee: intent.ReferralFee, Funding: intent.Funding, CollateralSupplies: intent.CollateralSupplies,
+		MaxContinuousFee: intent.MaxContinuousFee,
 	}, &intent, calls, chain)
 }
 

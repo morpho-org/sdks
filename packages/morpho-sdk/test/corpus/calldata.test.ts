@@ -40,13 +40,6 @@ const SINGLE_PATH_ACTIONS: Readonly<Record<string, readonly BuildPath[]>> = {
   'Midnight authorization': [],
 };
 
-/**
- * Actions whose two paths make different calls, marked `only` in the corpus. The plans approve exact
- * amounts and revoke the bundle's authorization; the entity methods don't. Empty this list once both
- * paths make the same calls.
- */
-const KNOWN_DIFFERENCES = ['Blue close', 'Blue delever', 'Blue lever'];
-
 /** The last argument each exported SDK function was last called with: its parameters. */
 const { parametersOf, recordParameters } = vi.hoisted(() => {
   const recorded = new Map<string, unknown>();
@@ -151,7 +144,7 @@ describe('calldata corpus', () => {
         .filter(({ calls }) => calls.some(({ only }) => only !== undefined))
         .map(({ operation }) => operation)
         .toSorted(),
-    ).toEqual(KNOWN_DIFFERENCES);
+    ).toEqual([]);
   });
 
   test.each(actions)('$operation: the inputs are the stored ones', ({ operation, entry }) => {

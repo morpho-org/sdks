@@ -4,18 +4,15 @@ Generated from [`blue-close.json`](../calldata/blue-close.json) by `bun run call
 
 It says what the stored calls ask for, not what happens onchain: the state behind them is mocked. An amount that depends on onchain state is given as a limit or as unknown. Permissions given before the action don't show.
 
-The account `0x000000000000000000000000000000000000a11c` sends 3 call(s) and signs 0 message(s) on chain 8453.
+The account `0x000000000000000000000000000000000000a11c` sends 2 call(s) and signs 0 message(s) on chain 8453.
 
 ## Permissions given or taken back
 
 - Call 1: `zeroExLeverageBundlesV1` **MAY ACT** on every Morpho Blue position of the account.
-- Call 3 (plan only): `zeroExLeverageBundlesV1` may no longer act on every Morpho Blue position of the account.
 
 ## Permissions left open after the action
 
-- After the entity method's calls
-  - `zeroExLeverageBundlesV1` **MAY ACT** on every Morpho Blue position of the account.
-- After the plan's calls: none
+- `zeroExLeverageBundlesV1` **MAY ACT** on every Morpho Blue position of the account.
 
 ## Tokens
 
@@ -74,9 +71,6 @@ The account `0x000000000000000000000000000000000000a11c` sends 3 call(s) and sig
       - (unnamed): `0xabababababababababababababababababababababababababababababababab`
   - deadline: 2027-01-15 09:00:00 UTC (1800003600)
   - Bytes after the end, which nothing onchain reads: `0x6b49d200cafe`
-- Call 3 (plan only): `setAuthorization` on `blue`
-  - authorized: `zeroExLeverageBundlesV1`
-  - newIsAuthorized: no
 
 ## Markets
 

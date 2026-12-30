@@ -1,6 +1,7 @@
 package calldataverifier
 
 import (
+	"encoding/json"
 	"math/big"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -56,7 +57,9 @@ type LeverageLimits struct {
 	MinRepayAssets string `json:"min_repay_assets,omitempty"`
 	// MaxCollateralToSell is the most collateral an exact-output Delever may sell.
 	MaxCollateralToSell string `json:"max_collateral_to_sell,omitempty"`
-	// MaxLTV is the highest WAD-scaled LTV a Delever may allow afterwards.
+	// MaxLTV is the highest WAD-scaled LTV the call may allow afterwards: required
+	// on a Delever, optional on a Lever, where empty leaves only the market's cap,
+	// and refused on a Close.
 	MaxLTV string `json:"max_ltv,omitempty"`
 	// MaxCollateralIn is the most collateral a Close may sell.
 	MaxCollateralIn string `json:"max_collateral_in,omitempty"`
@@ -71,8 +74,14 @@ func (i *BlueLeverageRequestIntent) UnmarshalJSON(data []byte) error {
 	type fields BlueLeverageRequestIntent
 	// A fresh value, so that a reused variable never keeps the previous request's limits.
 	var decoded BlueLeverageRequestIntent
-	if _, err := decodeIntent(data, (*fields)(&decoded), &decoded.CommonIntent); err != nil {
+	raw, err := decodeIntent(data, (*fields)(&decoded), &decoded.CommonIntent)
+	if err != nil {
 		return err
+	}
+	var limits map[string]json.RawMessage
+	_ = json.Unmarshal(raw["limits"], &limits)
+	if value, set := limits["max_ltv"]; set && decoded.Limits != nil {
+		decoded.Limits.MaxLTV = suppliedLimit(decoded.Limits.MaxLTV, value)
 	}
 	*i = decoded
 	return nil
@@ -239,6 +248,11 @@ func boundLeverageRequest(request BlueLeverageRequestIntent, params blueMarketPa
 		}
 		if err := requireAtMost(borrow, limits.MaxBorrowAssets, "max_borrow_assets", call); err != nil {
 			return none, err
+		}
+		if limits.MaxLTV != "" {
+			if err := requireAtMost(args[6].(*big.Int), limits.MaxLTV, "max_ltv", call); err != nil {
+				return none, err
+			}
 		}
 		exact.CollateralAssets, exact.LoanAssets = collateral.String(), loan.String()
 		exact.MinCollateralToBuy, exact.MaxBorrowAssets = bought.String(), borrow.String()

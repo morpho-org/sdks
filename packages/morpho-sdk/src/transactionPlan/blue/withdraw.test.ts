@@ -11,6 +11,7 @@ import { blueWithdraw } from '../../actions/blue/withdraw.js';
 import {
   AccrualPositionUserMismatchError,
   InputExceedsMaxError,
+  InsufficientBlueLiquidityError,
   InvalidReallocationSourceTypeError,
   InvalidVaultV2BlueReallocationShapeError,
   MissingAccrualPositionError,
@@ -84,6 +85,27 @@ test.each([{ assets: 1n }, { shares: 1n }])(
       positionData,
     });
     expect(plan.steps.map(({ action }) => action.type)).toEqual(['blueWithdraw']);
+  },
+);
+
+test.each([{ assets: 2n }, { shares: 2_000_000n }])(
+  'error: InsufficientBlueLiquidityError before reading requirements for %o',
+  async (amount) => {
+    const handle = client();
+    const illiquid = new Market({
+      ...market,
+      totalBorrowAssets: 99n,
+      totalBorrowShares: 99_000_000n,
+    });
+    await expect(
+      prepareBlueWithdraw(handle.client, {
+        ...params,
+        ...amount,
+        marketData: { chainId: 1, market: illiquid },
+        positionData: { chainId: 1, position: new AccrualPosition(position, illiquid) },
+      }),
+    ).rejects.toBeInstanceOf(InsufficientBlueLiquidityError);
+    expect(handle.request.mock.calls.map(([{ method }]) => method)).toEqual(['eth_chainId']);
   },
 );
 

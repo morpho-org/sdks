@@ -38,7 +38,8 @@ export type BlueDeleverPlanParams = Pick<
 
 /**
  * Prepares a ZeroExLeverageBundlesV1 delever. If authorization is missing, the plan grants it
- * before the delever and revokes it afterward. Existing authorization is left unchanged.
+ * before the delever. Like the Blue entity, it leaves a grant to the shipped bundle in place; it
+ * revokes a grant to an integrator-registered bundle afterward. Existing authorization is left unchanged.
  * The snapshot and quote are checked by the same parser as the Blue entity and are not stored.
  * @param client - Viem client on the requested chain.
  * @param params - Market, account, leverage snapshot, quote and plan options.

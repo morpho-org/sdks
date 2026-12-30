@@ -129,6 +129,20 @@ const accruedPosition = position.accrueInterest(Time.timestamp()); // Accrue int
 accruedPosition.borrowAssets; // e.g. 23_500000n (in loan assets).
 ```
 
+### Diagnose an unsupported Vault V2 adapter
+
+When a Vault V2 fetch throws `UnsupportedVaultV2AdapterError`, its optional
+`factory` is what the adapter's own `factory()` returns. The diagnostic read
+reuses the fetch's block selector and is pinned only with an explicit block number.
+The reported address does not prove which factory deployed the adapter.
+
+If a fetch recognizes a first-generation `MorphoMarketV1Adapter`, it checks
+the factory against the chain registry. `AccrualVaultV2.maxDeposit` cannot
+compute capacity when that adapter provides the vault's liquidity because
+the fetcher does not load its liquidity caps. The resulting
+`VaultV2Errors.UnsupportedLiquidityAdapter` names the registry-checked factory
+when the fetcher recorded it.
+
 ## Development
 
 Contribute from the monorepo root. See [CONTRIBUTING.md](../../CONTRIBUTING.md) for setup, checks, and package workflow. Report vulnerabilities through [SECURITY.md](../../SECURITY.md).

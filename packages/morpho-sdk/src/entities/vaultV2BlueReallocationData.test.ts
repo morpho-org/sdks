@@ -7235,3 +7235,169 @@ describe('[MOR-898] VaultV2BlueReallocationData cap replay funding', () => {
     ).toBeUndefined();
   });
 });
+
+describe('VaultV2BlueReallocationData planning ahead of the snapshot', () => {
+  const supply = 10n ** 24n;
+  const wideCap = { absoluteCap: 10n ** 30n, relativeCap: MathLib.WAD };
+  const makeAheadFixture = (options: FixtureOptions = {}) => {
+    const { data } = makeFixture({
+      sourceSupply: 2n * supply,
+      sourceBorrow: supply,
+      sourcePositionShares: (supply / 2n) * 1_000_000n,
+      sourceRateAtTarget: MathLib.WAD / Time.s.from.y(1n),
+      sourceAbsoluteCap: 10n ** 30n,
+      targetSupply: supply,
+      targetCaps: [wideCap, wideCap, wideCap],
+      allocatorTargetCap: 10n ** 30n,
+      firstTotalAssets: 10n ** 30n,
+      ...options,
+    });
+    const shares = data.getAdapter(VAULT, SOURCE_ADAPTER).supplyShares[sourceParams.id]!;
+    const heldAt = (timestamp: bigint) =>
+      data.getMarket(sourceParams.id).accrueInterest(timestamp).toSupplyAssets(shares);
+    return { data, shares, held: heldAt(TIMESTAMP), heldAt };
+  };
+  const ahead = TIMESTAMP + Time.s.from.h(2n);
+  const movedFrom = (
+    reallocations: readonly VaultV2BlueReallocation[],
+    type: VaultV2BlueReallocation['from']['type'],
+  ) =>
+    reallocations.reduce((sum, { from, assets }) => (from.type === type ? sum + assets : sum), 0n);
+
+  test('behavior: a plan 2 hours ahead moves exactly what the vault holds at the snapshot', () => {
+    const { data, held, heldAt } = makeAheadFixture();
+    const plan = (timestamp?: bigint) =>
+      data.computeVaultV2BlueReallocations(targetParams.id, { timestamp }).reallocations;
+
+    expect(heldAt(ahead)).toBeGreaterThan(held);
+    expect(plan(ahead)).toStrictEqual(plan());
+    expect(movedFrom(plan(ahead), 'market')).toBe(held);
+    expect(data.getPublicReallocationLiquidity(targetParams.id, { timestamp: ahead })).toBe(held);
+  });
+
+  test("behavior: values the position at the snapshot's timestamp, not at the market's last update", () => {
+    const { data, held, heldAt } = makeAheadFixture();
+    const snapshotTimestamp = TIMESTAMP + Time.s.from.h(1n);
+    const snapshot = new VaultV2BlueReallocationData({ ...data, timestamp: snapshotTimestamp });
+    const liquidity = (timestamp?: bigint) =>
+      snapshot.getPublicReallocationLiquidity(targetParams.id, { timestamp });
+
+    expect(heldAt(snapshotTimestamp)).toBeGreaterThan(held);
+    expect(liquidity()).toBe(heldAt(snapshotTimestamp));
+    expect(liquidity(ahead)).toBe(heldAt(snapshotTimestamp));
+  });
+
+  test('behavior: legs drawn twice from one position stay within it together', () => {
+    // 90% source utilization frees about 0.89 of supply, less than the position; the rest comes from the 100% pass.
+    const { data, shares, held } = makeAheadFixture({
+      sourcePositionShares: ((supply * 95n) / 100n) * 1_000_000n,
+      sourceBorrow: supply,
+      targetBorrow: supply,
+    });
+    const { reallocations } = data.computeVaultV2BlueReallocations(targetParams.id, {
+      timestamp: ahead,
+      operation: { type: 'borrow', amount: held },
+    });
+    const source = data.getMarket(sourceParams.id);
+
+    expect(reallocations.length).toBeGreaterThan(1);
+    expect(movedFrom(reallocations, 'market')).toBe(held);
+    expect(
+      reallocations.reduce((sum, { assets }) => sum + source.toSupplyShares(assets, 'Up'), 0n),
+    ).toBeLessThanOrEqual(shares);
+    expect(() =>
+      data.computeVaultV2BlueReallocations(targetParams.id, {
+        timestamp: ahead,
+        operation: { type: 'borrow', amount: held + 1n },
+      }),
+    ).toThrow(InsufficientSharedLiquidityError);
+  });
+
+  test("behavior: covers what the position no longer funds from the vault's idle assets", () => {
+    const { data, held, heldAt } = makeAheadFixture({ targetBorrow: supply, idle: supply / 100n });
+    const amount = heldAt(ahead) + 1n;
+    const { reallocations } = data.computeVaultV2BlueReallocations(targetParams.id, {
+      timestamp: ahead,
+      allocatorCapHeadroom: 0n,
+      operation: { type: 'borrow', amount },
+    });
+
+    expect(movedFrom(reallocations, 'market')).toBeLessThanOrEqual(held);
+    expect(movedFrom(reallocations, 'idle')).toBeGreaterThan(0n);
+    expect(
+      movedFrom(reallocations, 'market') + movedFrom(reallocations, 'idle'),
+    ).toBeGreaterThanOrEqual(amount);
+  });
+
+  test('error: InsufficientSharedLiquidityError when a borrow needs interest accrued after the snapshot', () => {
+    const { data, held, heldAt } = makeAheadFixture({ targetBorrow: supply });
+    const plan = (amount: bigint) =>
+      data.computeVaultV2BlueReallocations(targetParams.id, {
+        timestamp: ahead,
+        operation: { type: 'borrow', amount },
+      }).reallocations;
+
+    expect(movedFrom(plan(held), 'market')).toBe(held);
+    expect(() => plan(held + 1n)).toThrow(InsufficientSharedLiquidityError);
+    expect(() => plan(heldAt(ahead))).toThrow(InsufficientSharedLiquidityError);
+  });
+
+  test('behavior: rechecking legs ahead of the snapshot counts what the earlier legs took', () => {
+    const { data, held } = makeAheadFixture();
+    const leg = (assets: bigint): VaultV2BlueReallocation => ({
+      vault: VAULT,
+      from: { type: 'market', adapter: SOURCE_ADAPTER, marketParams: sourceParams },
+      to: { adapter: TARGET_ADAPTER },
+      assets,
+      penalty: 0n,
+    });
+    const outside = (reallocations: readonly VaultV2BlueReallocation[]) =>
+      data.findVaultV2BlueReallocationOutsideCaps({
+        marketId: targetParams.id,
+        reallocations,
+        timestamp: ahead,
+      });
+    const first = leg(held / 3n);
+    const rest = held - first.assets;
+    const tooLarge = leg(rest + 1n);
+
+    expect(outside([leg(held)])).toBeUndefined();
+    expect(outside([first, leg(rest - 1n)])).toBeUndefined();
+    expect(outside([first, tooLarge])).toBe(tooLarge);
+    expect(
+      data.findVaultV2BlueReallocationFittingAssets({
+        marketId: targetParams.id,
+        reallocations: [first],
+        reallocation: leg(rest),
+        amounts: [rest + 1n, rest - 1n],
+        timestamp: ahead,
+      }),
+    ).toBe(rest - 1n);
+  });
+
+  fcTest.prop(
+    {
+      position: fc.bigInt({ min: 1n, max: 10n ** 30n }),
+      others: fc.bigInt({ min: 0n, max: 10n ** 30n }),
+      utilization: fc.bigInt({ min: 0n, max: MathLib.WAD }),
+      seconds: fc.bigInt({ min: 0n, max: Time.s.from.y(1n) }),
+    },
+    { numRuns: 200 },
+  )(
+    'property: a plan never moves more than the position holds at the snapshot',
+    ({ position, others, utilization, seconds }) => {
+      const sourceSupply = position + others;
+      const { data, held } = makeAheadFixture({
+        sourceSupply,
+        sourceBorrow: MathLib.wMulDown(sourceSupply, utilization),
+        sourcePositionShares: position * 1_000_000n,
+      });
+      const { reallocations } = data.computeVaultV2BlueReallocations(targetParams.id, {
+        timestamp: TIMESTAMP + seconds,
+        maxWithdrawalUtilization: MathLib.WAD,
+      });
+
+      expect(movedFrom(reallocations, 'market')).toBeLessThanOrEqual(held);
+    },
+  );
+});

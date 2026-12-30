@@ -691,7 +691,9 @@ type MidnightRollLimitsResult = SimulationInputLimits & {
  *   yet (Vault V2 force redeem, a BlueFallbackRolling roll of another borrower's position), or
  *   whose share floor needs a block read (the Blue-funded Midnight
  *   lend publication; `simulateTransactionPlan` derives it).
- * @throws {SimulationValidationError} When the intent is malformed or its params cannot be rebuilt.
+ * @throws {SimulationValidationError} When the intent is malformed or its params cannot be rebuilt. For a
+ *   Blue withdrawal or borrow above the liquidity of the intent's position snapshot plus its
+ *   reallocations, `cause` is morpho-sdk's `InsufficientBlueLiquidityError`.
  * @example
  * ```ts
  * import type { BlueLeverPlanParams } from "@morpho-org/morpho-sdk";

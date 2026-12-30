@@ -14,7 +14,7 @@ import {
   isUnboundedBlueBundlesV1Deadline,
 } from '../../helpers/getBlueBundlesV1QuoteTimestamp.js';
 import { parseNativeFunding } from '../../helpers/parse.js';
-import { getPositionHealthMaxLtv } from '../../helpers/validate.js';
+import { getPositionHealthMaxLtv, validateBlueLiquidity } from '../../helpers/validate.js';
 import {
   type AuthorizationRequirementSignature,
   MissingAccrualPositionError,
@@ -112,6 +112,8 @@ export function resolveBlueSupplyCollateralBorrowPlan(
       lltv: marketParams.lltv,
       unboundedDeadline: isUnboundedBlueBundlesV1Deadline(horizon),
     });
+    // Reject a borrow the market cannot pay, counting the reallocated liquidity.
+    validateBlueLiquidity({ market: position.market, assets: borrowAssets, reallocations });
   }
   const native = parseNativeFunding({
     chainId,
@@ -181,6 +183,7 @@ export function resolveBlueSupplyCollateralBorrowPlan(
  * @throws {MissingAccrualPositionError} when a borrow has no position snapshot.
  * @throws {MissingMarketPriceError} when the position snapshot has no usable oracle price.
  * @throws {BorrowExceedsSafeLtvError} when the quoted debt exceeds the buffered LLTV bound.
+ * @throws {InsufficientBlueLiquidityError} when `borrowAssets` exceeds the position snapshot market's liquidity plus the reallocated assets. An old snapshot can refuse an amount the market could now pay, or accept one it no longer can, which Blue then reverts. Liquidity added by an earlier call of the same batch counts only if the snapshot includes it.
  * @throws {NegativeInputError} when an amount, maxPenalty or referral fee is negative.
  * @throws {NonPositiveInputError} when both legs are zero, or a reallocation amount is not positive.
  * @throws {InputExceedsMaxError} when an amount exceeds its ABI bound or aggregate penalties exceed borrowing.

@@ -11,6 +11,7 @@ import {
   erc20Abi,
   HttpRequestError,
   IntegerOutOfRangeError,
+  InternalRpcError,
   InvalidAddressError,
   LimitExceededRpcError,
   parseAbi,
@@ -196,6 +197,19 @@ describe('error classification', () => {
 
     for (const error of retryable) expect(isTransportError(error)).toBe(true);
     for (const error of nonRetryable) expect(isTransportError(error)).toBe(false);
+  });
+
+  test.each([
+    { code: InternalRpcError.code, message: 'Internal error' },
+    { code: ExecutionRevertedError.code, message: 'execution reverted' },
+  ])('classifies JSON-RPC error $code by the HTTP status that carried it', (error) => {
+    const rpcError = (status?: number) =>
+      new RpcRequestError({ body: {}, error, status, url: 'http://rpc.test' });
+
+    for (const status of [408, 429, 500, 503])
+      expect(isTransportError(rpcError(status))).toBe(true);
+    for (const status of [undefined, 400, 413])
+      expect(isTransportError(rpcError(status))).toBe(false);
   });
 });
 

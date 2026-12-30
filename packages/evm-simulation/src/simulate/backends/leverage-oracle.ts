@@ -19,6 +19,7 @@ import { readContract } from './resolve-assets.js';
  * @param params.signal - Pipeline deadline; prevents starting reads after expiry.
  * @returns Each oracle's price by lowercase address, `null` when `price()` reverts or returns no data or data too
  *   short to decode.
+ * @throws {InvalidSimulationResponseError} when viem rejects a malformed reply.
  * @throws {RpcTransportError} when a read fails for any other reason.
  */
 export async function readLeverOraclePrices(params: {

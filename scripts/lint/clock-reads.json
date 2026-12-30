@@ -1,0 +1,234 @@
+{
+  "ioFiles": {
+    "packages/blue-sdk-viem/src/deployless.ts": "Expires each client's cached verdict on state-override support. The clock picks how a read is sent, never what it returns.",
+    "packages/morpho-ts/src/time/time.ts": "Defines Time.timestamp, the clock every other file is checked for reading."
+  },
+  "existingReads": {
+    "packages/blue-sdk/src/market/Market.ts": {
+      "Market.getAccrualBorrowRates": 1,
+      "Market.getAvgBorrowApy": 1,
+      "Market.getAvgBorrowRate": 1,
+      "Market.getAvgSupplyApy": 1,
+      "Market.getAvgSupplyRate": 1,
+      "Market.getBorrowApy": 1,
+      "Market.getEndBorrowRate": 1,
+      "Market.getSupplyApy": 1
+    },
+    "packages/blue-sdk/src/vault/Vault.ts": {
+      "AccrualVault._getAvgRate": 1,
+      "AccrualVault.getApy": 1,
+      "AccrualVault.getNetApy": 1
+    },
+    "packages/evm-simulation/src/transaction-plan/simulate-transaction-plan.ts": {
+      "readPinnedQuote": 2
+    },
+    "packages/morpho-sdk/src/actions/requirements/blue/getBlueAuthorizationRequirement.ts": {
+      "getParsedBlueAuthorizationRequirement": 1
+    },
+    "packages/morpho-sdk/src/actions/requirements/encode/encodeBlueSignatureAuthorization.ts": {
+      "encodeParsedBlueSignatureAuthorization": 1
+    },
+    "packages/morpho-sdk/src/actions/requirements/encode/encodeErc20Permit.ts": {
+      "resolveErc20PermitTypedData": 1
+    },
+    "packages/morpho-sdk/src/actions/requirements/encode/encodeErc20Permit2SignatureTransfer.ts": {
+      "encodeErc20Permit2SignatureTransfer": 1,
+      "encodeParsedErc20Permit2SignatureTransfer": 1
+    },
+    "packages/morpho-sdk/src/actions/requirements/encode/encodeVaultSharesPermit.ts": {
+      "encodeParsedVaultSharesPermit": 1
+    },
+    "packages/morpho-sdk/src/entities/blue/blue.ts": {
+      "MorphoBlue.close": 1,
+      "MorphoBlue.delever": 1,
+      "MorphoBlue.elapsedLeverageNow": 1,
+      "MorphoBlue.lever": 1,
+      "MorphoBlue.parseRefinanceParams": 1,
+      "MorphoBlue.parseRepayWithdrawCollateralParams": 1,
+      "MorphoBlue.parseSupplyCollateralBorrowParams": 1,
+      "MorphoBlue.parseSupplyParams": 1,
+      "MorphoBlue.parseWithdrawParams": 1,
+      "MorphoBlue.refinancePrepared.getRequirements": 1,
+      "MorphoBlue.repayWithdrawCollateralPrepared.getRequirements": 1,
+      "MorphoBlue.supplyCollateralBorrowPrepared.getRequirements": 1,
+      "MorphoBlue.supplyPrepared.getRequirements": 1,
+      "MorphoBlue.validateDeadline": 1,
+      "MorphoBlue.validateLeverageDeadline": 1,
+      "MorphoBlue.withdrawPrepared.getRequirements": 1
+    },
+    "packages/morpho-sdk/src/entities/midnight/deadline.ts": {
+      "validateMidnightDeadline": 1
+    },
+    "packages/morpho-sdk/src/entities/midnight/midnight.ts": {
+      "MorphoMidnight.supplyCollateralTakeBorrow": 1,
+      "MorphoMidnight.takeBorrow": 1,
+      "MorphoMidnight.takeLend": 1,
+      "MorphoMidnight.takeRepayWithdrawCollateral": 1,
+      "MorphoMidnight.takeWithdraw": 1
+    },
+    "packages/morpho-sdk/src/entities/midnight/parse.ts": {
+      "parseRedeemParams": 1,
+      "validateTakeDeadlineWindow": 1
+    },
+    "packages/morpho-sdk/src/entities/midnight/prepare.ts": {
+      "parseSupplyBlueMakeLendParams.market": 1
+    },
+    "packages/morpho-sdk/src/entities/requirements/getBundlesTokenRequirements.ts": {
+      "getParsedBundlesTokenRequirements": 1
+    },
+    "packages/morpho-sdk/src/entities/requirements/getVaultBundlesSharesRequirements.ts": {
+      "getParsedVaultBundlesSharesRequirements": 1
+    },
+    "packages/morpho-sdk/src/entities/requirements/getVaultV1InKindRedeemRequirements.ts": {
+      "getVaultV1InKindRedeemRequirements": 1
+    },
+    "packages/morpho-sdk/src/entities/requirements/getVaultV2ForceWithdrawRequirements.ts": {
+      "getVaultV2ForceWithdrawRequirements": 1
+    },
+    "packages/morpho-sdk/src/entities/requirements/getVaultV2InKindRedeemRequirements.ts": {
+      "getVaultV2InKindRedeemRequirements": 1
+    },
+    "packages/morpho-sdk/src/entities/vaultV1/vaultV1.ts": {
+      "MorphoVaultV1.buildDeposit.getRequirements": 1,
+      "MorphoVaultV1.buildMigrateToV2.getRequirements": 1,
+      "MorphoVaultV1.buildRedeem.getRequirements": 1,
+      "MorphoVaultV1.buildWithdraw.getRequirements": 1,
+      "MorphoVaultV1.parseDeposit": 1,
+      "MorphoVaultV1.parseInKindRedeem": 1,
+      "MorphoVaultV1.parseMigrateToV2": 1,
+      "MorphoVaultV1.parseRedeem": 1,
+      "MorphoVaultV1.parseWithdraw": 1
+    },
+    "packages/morpho-sdk/src/entities/vaultV2/vaultV2.ts": {
+      "MorphoVaultV2.buildDeposit.getRequirements": 1,
+      "MorphoVaultV2.buildRedeem.getRequirements": 1,
+      "MorphoVaultV2.buildWithdraw.getRequirements": 1,
+      "MorphoVaultV2.parseDeposit": 1,
+      "MorphoVaultV2.parseForceWithdraw": 1,
+      "MorphoVaultV2.parseInKindRedeem": 1,
+      "MorphoVaultV2.parseRedeem": 1,
+      "MorphoVaultV2.parseWithdraw": 1
+    },
+    "packages/morpho-sdk/src/helpers/metadata.ts": {
+      "addTransactionMetadata": 1
+    },
+    "packages/morpho-sdk/src/reads/fetchZeroExQuote.ts": {
+      "readQuoteBody": 1
+    },
+    "packages/morpho-sdk/src/transactionPlan/blue/borrow.ts": {
+      "prepareBlueBorrow": 1
+    },
+    "packages/morpho-sdk/src/transactionPlan/blue/prepare.ts": {
+      "prepareBlue": 1
+    },
+    "packages/morpho-sdk/src/transactionPlan/blue/refinance.ts": {
+      "prepareBlueRefinance": 1
+    },
+    "packages/morpho-sdk/src/transactionPlan/blue/repay.ts": {
+      "prepareBlueRepay": 1
+    },
+    "packages/morpho-sdk/src/transactionPlan/blue/repayWithdrawCollateral.ts": {
+      "prepareBlueRepayWithdrawCollateral": 1
+    },
+    "packages/morpho-sdk/src/transactionPlan/blue/supply.ts": {
+      "prepareBlueSupply": 1
+    },
+    "packages/morpho-sdk/src/transactionPlan/blue/supplyCollateral.ts": {
+      "prepareBlueSupplyCollateral": 1
+    },
+    "packages/morpho-sdk/src/transactionPlan/blue/supplyCollateralBorrow.ts": {
+      "prepareBlueSupplyCollateralBorrow": 1
+    },
+    "packages/morpho-sdk/src/transactionPlan/blue/withdraw.ts": {
+      "prepareBlueWithdraw": 1
+    },
+    "packages/morpho-sdk/src/transactionPlan/blue/withdrawBuyCallback.ts": {
+      "prepareBlueWithdrawBuyCallback": 1
+    },
+    "packages/morpho-sdk/src/transactionPlan/blue/withdrawCollateral.ts": {
+      "prepareBlueWithdrawCollateral": 1
+    },
+    "packages/morpho-sdk/src/transactionPlan/blue/zeroExPlan.ts": {
+      "zeroExReferenceTime": 1
+    },
+    "packages/morpho-sdk/src/transactionPlan/deposit.ts": {
+      "prepareVaultDeposit": 1
+    },
+    "packages/morpho-sdk/src/transactionPlan/midnight/blueFallbackRolling.ts": {
+      "prepareMidnightRoll": 1,
+      "prepareMidnightSetBlueFallbackRolling": 1
+    },
+    "packages/morpho-sdk/src/transactionPlan/midnight/cancelOffers.ts": {
+      "prepareMidnightCancelOffers": 1
+    },
+    "packages/morpho-sdk/src/transactionPlan/midnight/makerPublication.ts": {
+      "prepareMidnightMakerPublication": 1
+    },
+    "packages/morpho-sdk/src/transactionPlan/midnight/redeem.ts": {
+      "prepareMidnightRedeem": 1
+    },
+    "packages/morpho-sdk/src/transactionPlan/midnight/repayWithdrawCollateral.ts": {
+      "prepareMidnightRepayWithdrawCollateral": 1
+    },
+    "packages/morpho-sdk/src/transactionPlan/midnight/supplyCollateral.ts": {
+      "prepareMidnightSupplyCollateral": 1
+    },
+    "packages/morpho-sdk/src/transactionPlan/midnight/supplyCollateralBatch.ts": {
+      "prepareMidnightSupplyCollateralBatch": 1
+    },
+    "packages/morpho-sdk/src/transactionPlan/midnight/supplyCollateralWithNative.ts": {
+      "prepareMidnightSupplyCollateralWithNative": 1
+    },
+    "packages/morpho-sdk/src/transactionPlan/midnight/takeBorrow.ts": {
+      "prepareBorrow": 1
+    },
+    "packages/morpho-sdk/src/transactionPlan/midnight/takeLend.ts": {
+      "prepareMidnightTakeLend": 1
+    },
+    "packages/morpho-sdk/src/transactionPlan/midnight/takeRepayWithdrawCollateral.ts": {
+      "prepareMidnightTakeRepayWithdrawCollateral": 1
+    },
+    "packages/morpho-sdk/src/transactionPlan/midnight/takeWithdraw.ts": {
+      "prepareMidnightTakeWithdraw": 1
+    },
+    "packages/morpho-sdk/src/transactionPlan/midnight/withdrawCollateral.ts": {
+      "prepareMidnightWithdrawCollateral": 1
+    },
+    "packages/morpho-sdk/src/transactionPlan/midnight/withdrawCollateralBatch.ts": {
+      "prepareMidnightWithdrawCollateralBatch": 1
+    },
+    "packages/morpho-sdk/src/transactionPlan/redeem.ts": {
+      "prepareVaultRedeem": 1
+    },
+    "packages/morpho-sdk/src/transactionPlan/vaultv1/inKindRedeem.ts": {
+      "prepareVaultV1InKindRedeem": 1
+    },
+    "packages/morpho-sdk/src/transactionPlan/vaultv1/migrateToV2.ts": {
+      "prepareVaultV1MigrateToV2": 1
+    },
+    "packages/morpho-sdk/src/transactionPlan/vaultv2/forceRedeem.ts": {
+      "prepareVaultV2ForceRedeem": 1
+    },
+    "packages/morpho-sdk/src/transactionPlan/vaultv2/forceWithdraw.ts": {
+      "prepareVaultV2ForceWithdraw": 1
+    },
+    "packages/morpho-sdk/src/transactionPlan/vaultv2/inKindRedeem.ts": {
+      "prepareVaultV2InKindRedeem": 1
+    },
+    "packages/morpho-sdk/src/transactionPlan/vaultv2/midnight.ts": {
+      "prepareVaultV2MidnightCancel": 1,
+      "prepareVaultV2MidnightMakeLend": 1,
+      "prepareVaultV2MidnightRedeem": 1
+    },
+    "packages/morpho-sdk/src/transactionPlan/withdraw.ts": {
+      "prepareVaultWithdraw": 1
+    },
+    "packages/morpho-sdk/src/entities/vaultV2/midnightAdapter.ts": {
+      "MorphoVaultV2MidnightAdapter.checkOrder": 1,
+      "MorphoVaultV2MidnightAdapter.handle": 1
+    },
+    "packages/wdk-protocol-lending-morpho-evm/src/morpho-protocol-evm.ts": {
+      "getBlueBundlesV1Deadline": 1
+    }
+  }
+}

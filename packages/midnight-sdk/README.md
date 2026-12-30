@@ -160,8 +160,16 @@ tree, then call `SetterRatifierUtils.ratify({ tree })` before `Payload.encode(..
 The take-side starts from API book, quote, or maker takeable-offer responses. `MidnightApi` maps the
 router response into ABI-ready take objects: each item has `offer`, `ratifierData`, and `units` for
 `IMidnight.take`, plus `marketId` and `validUntil` metadata from the API. `validUntil` is the
-inclusive Unix-second execution bound as a `bigint`. Book `asks` are maker sell offers, while
-book `bids` are maker buy offers.
+inclusive Unix-second execution bound as a `bigint`. When converting a takeable offer from the API,
+the SDK rejects an expiry earlier than its start. This checks the shape of the time window, not
+whether the offer is still live. Book `asks` are maker sell offers, while book `bids` are maker buy
+offers.
+
+Each offer used in a take must set exactly one nonzero cap (`maxUnits` or `maxAssets`).
+When building a take with `@morpho-org/morpho-sdk`, do not use the market's entry gate
+(`enterGate`) as the taker's proceeds receiver, a collateral withdrawal receiver, or a
+referral fee recipient.
+
 The quote's `averageWorstPrice` is an **aggregate** guard over the requested target: a favorable
 offer can compensate for a worse one, and the worse offer does not satisfy the guard on its own.
 That guard only holds if every returned offer settles together, so execute a quote through

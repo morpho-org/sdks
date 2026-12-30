@@ -26,7 +26,7 @@ export type LeverageArguments = {
   readonly collateralAssets?: bigint;
   readonly loanAssets?: bigint;
   readonly maxBorrowAssets?: bigint;
-  /** Delever only. */
+  /** Lever and Delever only. */
   readonly maxLtv?: bigint;
 };
 
@@ -195,6 +195,9 @@ export function boundLeverageRequest(
         field: 'max_borrow_assets',
         call,
       });
+      if (limits.max_ltv !== undefined) {
+        requireAtMost(args.maxLtv ?? maxUint256, { limit: limits.max_ltv, field: 'max_ltv', call });
+      }
       return {
         maxZeroExFeePpm,
         intent: {

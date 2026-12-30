@@ -19,16 +19,20 @@ owner = {
     "actionProof": "proof",
     "blue": "blue",
     "blueRequestTerms": "blue",
+    "blueReviewedLimits": "blue",
     "blueSdk": "blue",
     "calldataCorpus": "corpus",
+    "limitApplicability": "corpus",
     "leverage": "leverage",
     "leverage.swapFee": "leverage",
     "leverageRecordedRoutes": "leverage",
     "leverageRequest": "leverage",
+    "leverageRequestLimits": "leverage",
     "leverageRequestTerms": "leverage",
     "midnight": "midnight",
     "midnightAdapter": "adapter",
     "midnightAdapterSdk": "adapter",
+    "midnightFeeLimit": "corpus",
     "midnightMakers": "makers",
     "midnightSdk": "midnight",
     "midnightOffers": "offers",
@@ -37,6 +41,7 @@ owner = {
     "midnightRollingSdk": "rolling",
     "repayLimit": "blue",
     "vaultLimits": "vault",
+    "vaultReviewedLimits": "vault",
     "vaultMidnight": "allocator",
     "vaultSdk": "vault",
     "verifyCalldata": "vault",
@@ -50,6 +55,8 @@ owner = {
 # fails generation until the entry is updated: the TypeScript and Go tests named here are
 # compared by that hash and a manual review of the Go counterpart, not by replay.
 js_only = {
+    ("limitApplicability", 34): ("the stored requests cover leverage and Midnight", "36f691b4217c",
+        "It checks which stored actions the next test uses; the Go tests replay the cases that test produces."),
     ("vaultLimits", 484): ("the exit bundle ABI ends every checked call with its deadline", "3d69e22cd696",
         "It reads the TypeScript ABI and calls no verifier; the Go ABIs come from the same snapshot."),
     ("actionProof", 363): ("requires %s body bytes, not an array", "f6e699725e6c",
@@ -84,6 +91,10 @@ js_only = {
 # test still fails only the line check above.
 unserializable = [("actionProof", 623), ("actionProof", 638)]
 mapped = {
+    ("blueReviewedLimits", 372): ('signature: an unusable Blue limit is refused before an authorization is returned', "d51db29bcbab",
+        "TestBlueReviewedLimitsBeforeAuthorization"),
+    ("vaultReviewedLimits", 205): ('signature: an unusable reviewed limit is refused before its permit is returned', "2b1f369898b3",
+        "TestVaultReviewedLimitsBeforePermit"),
     ("leverageRequest", 492): ('behavior: a recorded buy-token fee of 15 basis points fits a cap of 15', "2e0c159e4e3b",
         "TestLeverageRequestBuyTokenFee"),
     ("vaultLimits", 471): ('signature: a malformed origin tag is refused before the permit is returned', "b297e7a69201",
@@ -320,9 +331,9 @@ mapped = {
         "TestReadActionsDeprecation"),
     ("actionsVersion", 58): ("behavior: returns null for a malformed notice %j", "088462539737",
         "TestReadActionsDeprecation"),
-    ("leverage", 240): ("error: CalldataAmountError on an approval of %s above the pull to a custom-registered bundle", "f307a070f61e",
+    ("leverage", 236): ("error: CalldataAmountError on an approval of %s above the pull to a custom-registered bundle", "f307a070f61e",
         "TestBlueLeveragePrerequisites (the TypeScript test mocks a shipped bundle as custom)"),
-    ("leverage", 292): ("behavior: the Lever selector is 0xa4cb68e2", "195ba4853691",
+    ("leverage", 288): ("behavior: the Lever selector is 0xa4cb68e2", "195ba4853691",
         "TestBlueLeverageActions"),
 }
 json_type_errors = {
@@ -411,7 +422,7 @@ def entries(capture, declarations):
             if field is not None:
                 v["jsonTypeError"] = field
             if ((source, data["line"]) == ("verifyCalldata", 134) and isinstance(intent["chain_id"], int)
-                    or (source, data["line"]) == ("leverage", 643)):
+                    or (source, data["line"]) == ("leverage", 639)):
                 v["hasCause"] = True
         yield family(source), f'{data["file"]}:{data["line"]}', v
 

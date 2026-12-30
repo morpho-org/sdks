@@ -50,7 +50,7 @@ export const optionalBoolean = [undefined, false, true] as const;
  * @throws {UnsupportedChainIdError} when the client's chain is absent from the address registry.
  *   (any ERC-20 token; native-asset reads skip the registry lookup).
  * @throws {viem.BaseError} when an RPC transport failure occurs; its cause chain contains a
- * viem.HttpRequestError, viem.TimeoutError, viem.LimitExceededRpcError, viem.SocketClosedError, or viem.WebSocketRequestError (detect with
+ * viem.HttpRequestError, viem.RpcRequestError, viem.TimeoutError, viem.LimitExceededRpcError, viem.SocketClosedError, or viem.WebSocketRequestError (detect with
  * isTransportError).
  * @example
  * ```ts

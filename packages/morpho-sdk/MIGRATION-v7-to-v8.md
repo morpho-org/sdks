@@ -38,8 +38,8 @@ has no code, the returned data cannot be decoded, or the value is outside
 
 Transport errors and JSON-RPC errors that are not revert-shaped now propagate
 unchanged from any metadata read; a revert-shaped RPC error (a data-less
-`-32000 "execution reverted"`, even on a 5xx response) still reads as the
-method being absent. Only
+`-32000 "execution reverted"`, even on a 5xx response with viem before
+2.57.12) still reads as the method being absent. Only
 `name`, `symbol` and `eip712Domain` resolve to `undefined`, and only when the
 call reverts or the contract has no code; a `name`/`symbol` that does not
 decode as `string` is retried as `bytes32`, and an undecodable `bytes32` retry

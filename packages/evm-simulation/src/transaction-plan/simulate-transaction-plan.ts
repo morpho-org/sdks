@@ -85,6 +85,11 @@ import {
  * limits cannot be derived yet fails as `"unsupportedLimits"`. Optional `limits` only add bounds
  * on the decoded outcome, and a broken bound fails as `"constraintViolated"` with the outcome
  * kept; `"none"`, `simulate`'s own limits and unknown keys fail as `SimulationValidationError`.
+ * An intent morpho-sdk would refuse to prepare fails as {@link SimulationValidationError} before any
+ * RPC request, whatever the simulated block holds. This includes a Blue withdrawal or borrow above the
+ * liquidity of the intent's position snapshot plus its reallocations, whose `cause` is morpho-sdk's
+ * `InsufficientBlueLiquidityError`, even when an older morpho-sdk prepared the plan.
+ *
  * An intent for another chain or account than the plan's fails as `"chainMismatch"` or
  * `"invalidPlan"`, and the `"invalidPlan"` checks of the plan itself (such as a signature request
  * no step uses) run before the intent match.

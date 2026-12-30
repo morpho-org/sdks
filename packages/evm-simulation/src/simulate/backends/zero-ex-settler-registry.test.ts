@@ -3,7 +3,7 @@ import { type Address, type Client, createClient, type Hex, http } from 'viem';
 import { base } from 'viem/chains';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { RpcTransportError } from '../../errors.js';
+import { InvalidSimulationResponseError, RpcTransportError } from '../../errors.js';
 import {
   type RegistryAnswer,
   registryRpcResponse,
@@ -128,6 +128,17 @@ describe.sequential('readZeroExSettlerRegistry', () => {
     expect(error).toBeInstanceOf(RpcTransportError);
     expect((error as RpcTransportError).cause).toBeDefined();
   });
+
+  test.each([
+    { ownerOf: 'notJson', prev: PREVIOUS },
+    { ownerOf: CURRENT, prev: 'notJson' },
+  ] as const)(
+    'error: InvalidSimulationResponseError when a reply is not JSON (ownerOf $ownerOf, prev $prev)',
+    async (answers) => {
+      stubRegistry(answers);
+      await expect(read()).rejects.toBeInstanceOf(InvalidSimulationResponseError);
+    },
+  );
 
   test('error: RpcTransportError when the deadline expired before the read', async () => {
     const controller = new AbortController();

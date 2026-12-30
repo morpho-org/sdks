@@ -1,24 +1,32 @@
 import type { AnvilTestClient } from '@morpho-org/test';
 
-import { maxUint256, parseUnits } from 'viem';
+import { maxUint256, parseEther, parseUnits } from 'viem';
 import { mainnet } from 'viem/chains';
 import { describe, expect } from 'vitest';
 
-import { morphoViemExtension, WithdrawExceedsSupplyError } from '../../src/index.js';
+import {
+  InsufficientBlueLiquidityError,
+  morphoViemExtension,
+  type VaultV2BlueReallocation,
+  WithdrawExceedsSupplyError,
+} from '../../src/index.js';
 import { WethUsdsBlue } from '../fixtures/blue.js';
 import { leaveLiquidity, supplyLoan } from '../helpers/blue.js';
 import {
   satisfyBlueBundlesV1Requirements,
   blueBundlesV1Test as test,
 } from '../helpers/blueBundlesV1.js';
+import { createScenario, destinationMarket } from '../helpers/penalizedReallocations.js';
 
 /**
  * Incident: the vaults app logged Panic(0x11) preview reverts on `blueBundlesV1Withdraw` and
  * `blueBundlesV1SupplyCollateralAndBorrow`, for amounts past what the position or the market could pay.
  * Fix: a withdrawal above the supplied assets, which reverts with that panic, is refused by `validateWithdrawAmount`
- * with `WithdrawExceedsSupplyError`; #1617 (9f3b22dbf) added these edges on a fork. The SDK has no check against the
- * market's liquidity, so the two cases 1 wei past it pin Blue's `insufficient liquidity` revert. They move to a typed
- * error if that check is added.
+ * with `WithdrawExceedsSupplyError`; #1617 (9f3b22dbf) added these edges on a fork. A withdrawal or borrow above the
+ * market's liquidity, which Blue reverts with `insufficient liquidity`, is refused by `validateBlueLiquidity` with
+ * `InsufficientBlueLiquidityError`; #1883 added that check. The borrow panic itself reproduces only from other causes,
+ * which this file doesn't cover: a collateral token that panics on a short balance or allowance, and a reallocation
+ * that moves more than the vault holds in the source market.
  */
 describe('withdraw at the supply and liquidity edges', () => {
   const suppliedAssets = parseUnits('1000', 18);
@@ -100,7 +108,7 @@ describe('withdraw at the supply and liquidity edges', () => {
     expect(after.market.liquidity).toBe(0n);
   });
 
-  test('behavior: 1 wei above the market liquidity builds and reverts onchain', async ({
+  test('error: InsufficientBlueLiquidityError for 1 wei above the market liquidity', async ({
     client,
   }) => {
     const liquidity = suppliedAssets / 2n;
@@ -114,19 +122,16 @@ describe('withdraw at the supply and liquidity edges', () => {
       await leaveLiquidity({ client, chainId: mainnet.id, market: WethUsdsBlue, liquidity }),
     ).toBe(liquidity);
     const market = client.extend(morphoViemExtension()).morpho.blue(WethUsdsBlue, mainnet.id);
-    const action = market.withdraw({
-      userAddress: client.account.address,
-      positionData: await market.getPositionData(client.account.address),
-      assets: liquidity + 1n,
-      deadline: maxUint256,
-    });
-    const signatures = await satisfyBlueBundlesV1Requirements(client, {
-      requirements: await action.getRequirements(),
-    });
+    const positionData = await market.getPositionData(client.account.address);
 
-    await expect(client.sendTransaction(action.buildTx(signatures))).rejects.toThrow(
-      /insufficient liquidity/,
-    );
+    expect(() =>
+      market.withdraw({
+        userAddress: client.account.address,
+        positionData,
+        assets: liquidity + 1n,
+        deadline: maxUint256,
+      }),
+    ).toThrow(InsufficientBlueLiquidityError);
   });
 });
 
@@ -168,11 +173,52 @@ describe('supplyCollateralBorrow at the liquidity edge', () => {
     expect(after.collateral).toBe(before.collateral + collateralAssets);
   });
 
-  test('behavior: 1 wei above the market liquidity builds and reverts onchain', async ({
+  test('error: InsufficientBlueLiquidityError for 1 wei above the market liquidity', async ({
     client,
   }) => {
-    const { tx } = await prepare(client, liquidity + 1n);
+    await expect(prepare(client, liquidity + 1n)).rejects.toBeInstanceOf(
+      InsufficientBlueLiquidityError,
+    );
+  });
 
-    await expect(client.sendTransaction(tx)).rejects.toThrow(/insufficient liquidity/);
+  test('behavior: borrows exactly the market liquidity plus the reallocated assets, and 1 wei more is refused', async ({
+    client,
+  }) => {
+    const penalty = 10n ** 16n;
+    const { destination, vaults } = await createScenario(client, [
+      { assets: parseEther('2'), penalty },
+    ]);
+    const { vault, adapter } = vaults[0]!;
+    const reallocation: VaultV2BlueReallocation = {
+      vault,
+      from: { type: 'idle' },
+      to: { adapter },
+      assets: parseEther('1'),
+      penalty,
+    };
+    const positionData = await destination.getPositionData(client.account.address);
+    const borrowAssets = positionData.market.liquidity + reallocation.assets;
+    await client.deal({ erc20: destinationMarket.collateralToken, amount: collateralAssets });
+    const params = {
+      userAddress: client.account.address,
+      collateralAssets,
+      positionData,
+      reallocations: [reallocation],
+      maxPenalty: penalty,
+      deadline: maxUint256,
+    };
+
+    expect(() =>
+      destination.supplyCollateralBorrow({ ...params, borrowAssets: borrowAssets + 1n }),
+    ).toThrow(InsufficientBlueLiquidityError);
+
+    const action = destination.supplyCollateralBorrow({ ...params, borrowAssets });
+    const signatures = await satisfyBlueBundlesV1Requirements(client, {
+      requirements: await action.getRequirements(),
+    });
+    await client.sendTransaction(action.buildTx(signatures));
+
+    const after = await destination.getPositionData(client.account.address);
+    expect(after.market.liquidity).toBe(0n);
   });
 });

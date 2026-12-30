@@ -101,6 +101,7 @@ import { quoteBlueRepay } from '../../helpers/quoteBlueRepay.js';
 import {
   getPositionHealthAfterWithdrawMaxLtv,
   getPositionHealthMaxLtv,
+  validateBlueLiquidity,
 } from '../../helpers/validate.js';
 import {
   type ActionOutput,
@@ -125,7 +126,6 @@ import {
   ExpiredDeadlineError,
   ExpiredLeverageDeadlineError,
   InputExceedsMaxError,
-  InsufficientBlueLiquidityError,
   InvalidBigIntInputError,
   type LeverageActionOutput,
   LeverageUnsupportedChainError,
@@ -886,8 +886,13 @@ export interface BlueActions {
    * mode has neither a saturated full-close sentinel nor an onchain minimum-assets guarantee.
    * This route exposes no share-price bound or `slippageTolerance`.
    *
+   * The market must be able to pay: a withdrawal above the liquidity of `positionData.market` plus the
+   * reallocated assets is refused. The check reads only that snapshot. An old one can refuse an amount
+   * the market could now pay, or accept one it no longer can, which Blue then reverts. Liquidity added
+   * by an earlier call of the same batch counts only if the snapshot includes it.
+   *
    * @param params.userAddress - User whose supply position is withdrawn.
-   * @param params.positionData - Pre-fetched position used for ownership and balance validation.
+   * @param params.positionData - Pre-fetched position used for ownership, balance and market liquidity validation.
    * @param params.assets - Exact assets withdrawn, exclusive with `shares`.
    * @param params.shares - Exact shares burned, exclusive with `assets`.
    * @param params.reallocations - Optional Vault V2 reallocations executed before withdrawal.
@@ -910,6 +915,8 @@ export interface BlueActions {
    * @throws {MutuallyExclusiveWithdrawAmountsError} when assets and shares are both nonzero.
    * @throws {WithdrawExceedsSupplyError} when assets exceed the supplied balance.
    * @throws {WithdrawSharesExceedSupplyError} when shares exceed the owned balance.
+   * @throws {InsufficientBlueLiquidityError} when the withdrawn assets (the snapshot's downward-rounded quote in shares
+   *   mode) exceed market liquidity plus the reallocated assets.
    * @throws {InputExceedsMaxError} when a fee or reallocation exceeds its ABI bound.
    *   Also thrown when maxPenalty exceeds WAD or a reallocation penalty exceeds maxPenalty.
    * @throws {ReferralFeeRecipientMissingError} when a positive fee has no recipient.
@@ -1053,9 +1060,14 @@ export interface BlueActions {
    * `borrowAssets` and fixes the inactive collateral-supply leg to zero. The pre-fetched position
    * is forward-accrued for the buffered LLTV check.
    *
+   * A borrow above the liquidity of `positionData.market` plus the reallocated assets is refused. The
+   * check reads only that snapshot. An old one can refuse an amount the market could now pay, or accept
+   * one it no longer can, which Blue then reverts. Liquidity added by an earlier call of the same batch
+   * counts only if the snapshot includes it.
+   *
    * @param params.userAddress - User whose debt position changes.
    * @param params.borrowAssets - Gross loan assets borrowed before penalties and referral fees, in loan token base units.
-   * @param params.positionData - Pre-fetched position used for the health check.
+   * @param params.positionData - Pre-fetched position used for the health and market liquidity checks.
    * @param params.reallocations - Optional Vault V2 reallocations before borrowing.
    * @param params.maxPenalty - Maximum WAD-scaled penalty rate per reallocation in [0, WAD], defaulting to zero. Each rate applies to that reallocation's assets, so it does not bound total proceeds lost.
    * @param params.deadline - Final call deadline in Unix seconds.
@@ -1073,6 +1085,7 @@ export interface BlueActions {
    * @throws {AccrualPositionUserMismatchError} when `positionData` belongs to another user.
    * @throws {MissingMarketPriceError} when the health check has no oracle price.
    * @throws {BorrowExceedsSafeLtvError} when the resulting position exceeds buffered LLTV.
+   * @throws {InsufficientBlueLiquidityError} when `borrowAssets` exceeds market liquidity plus the reallocated assets.
    * @throws {NonPositiveInputError} when `borrowAssets` is not positive.
    * @throws {NegativeInputError} when the borrow, fee, or a reallocation value is negative.
    *   Also thrown when maxPenalty is negative.
@@ -1423,6 +1436,11 @@ export interface BlueActions {
    * proceeds. The entity uses `maxUint256` for a pure collateral supply and buffered LLTV otherwise.
    * No share-price or `slippageTolerance` input exists.
    *
+   * A borrow above the liquidity of `positionData.market` plus the reallocated assets is refused. The
+   * check reads only that snapshot. An old one can refuse an amount the market could now pay, or accept
+   * one it no longer can, which Blue then reverts. Liquidity added by an earlier call of the same batch
+   * counts only if the snapshot includes it.
+   *
    * @param params.userAddress - User whose collateral and debt position changes.
    * @param params.collateralAssets - Gross collateral supplied, in collateral token base units, or zero for pure borrow.
    * @param params.borrowAssets - Loan assets borrowed, in loan token base units, or zero for pure collateral supply.
@@ -1444,6 +1462,7 @@ export interface BlueActions {
    * @throws {AccrualPositionUserMismatchError} when `positionData` belongs to another user.
    * @throws {MissingMarketPriceError} when a borrow cannot be validated without an oracle price.
    * @throws {BorrowExceedsSafeLtvError} when the resulting debt exceeds buffered LLTV.
+   * @throws {InsufficientBlueLiquidityError} when `borrowAssets` exceeds market liquidity plus the reallocated assets.
    * @throws {ReallocationsRequireBorrowError} when reallocations accompany no borrow.
    * @throws {ExpiredDeadlineError} when the deadline is stale.
    * @throws {NegativeInputError} when an amount, native funding, referral fee, or reallocation penalty is negative.
@@ -1679,7 +1698,9 @@ export interface BlueActions {
    * Market/vault state and returned post-state stay at `options.timestamp`;
    * only target-market cap checks reserve interest on the vault's existing
    * allocation through `timestamp + capAccrualBuffer` (two hours by default;
-   * `0n` disables it). For market-source reallocations the source position's
+   * `0n` disables it). At an `options.timestamp` after the snapshot, a plan still
+   * takes from each source market at most what the vault holds there at the
+   * snapshot. For market-source reallocations the source position's
    * interest is also reserved on cap ids shared with the target, and reserves
    * persist across every leg of a plan. Operation plans keep
    * `allocatorCapHeadroom` (1% of the cap by default) free under each target
@@ -2406,6 +2427,12 @@ export class MorphoBlue implements BlueActions {
       withdrawAssets: parseUint256Max('withdrawAssets', lowerAssets),
       withdrawShares: parseUint256Max('withdrawShares', lowerShares),
     };
+    // Reject a withdrawal the market cannot pay, counting the reallocated liquidity.
+    validateBlueLiquidity({
+      market: positionData.market,
+      assets: expectedWithdrawAssets,
+      reallocations: allocations.publicAllocations,
+    });
     return input as BlueWithdrawInput & ReferenceTimestampParams;
   }
 
@@ -2471,15 +2498,8 @@ export class MorphoBlue implements BlueActions {
       });
     }
 
-    const assets = positionData.supplyAssets;
-    const liquidity = positionData.market.liquidity;
-    if (assets > liquidity) {
-      throw new InsufficientBlueLiquidityError({
-        market: this.parsedMarket.id,
-        assets,
-        liquidity,
-      });
-    }
+    // Reject a withdrawal the market cannot pay.
+    validateBlueLiquidity({ market: positionData.market, assets: positionData.supplyAssets });
 
     const blue = getChainAddress(this.chainId, 'blue');
     const factory = getChainAddress(this.chainId, 'midnightBlueBuyCallbackFactory');
@@ -3048,6 +3068,14 @@ export class MorphoBlue implements BlueActions {
       borrowAssets: parseUint256Max('borrowAssets', lowerBorrowAssets),
       maxLtv: parseUint256('maxLtv', maxLtv),
     };
+    if (borrowAssets > 0n && positionData != null) {
+      // Reject a borrow the market cannot pay, counting the reallocated liquidity.
+      validateBlueLiquidity({
+        market: positionData.market,
+        assets: borrowAssets,
+        reallocations: allocations.publicAllocations,
+      });
+    }
     return input as BlueSupplyCollateralBorrowInput & ReferenceTimestampParams;
   }
 
@@ -3347,7 +3375,9 @@ export class MorphoBlue implements BlueActions {
    * Market/vault state and returned post-state stay at `options.timestamp`;
    * only target-market cap checks reserve interest on the vault's existing
    * allocation through `timestamp + capAccrualBuffer` (two hours by default;
-   * `0n` disables it). For market-source reallocations the source position's
+   * `0n` disables it). At an `options.timestamp` after the snapshot, a plan still
+   * takes from each source market at most what the vault holds there at the
+   * snapshot. For market-source reallocations the source position's
    * interest is also reserved on cap ids shared with the target, and reserves
    * persist across every leg of a plan. Operation plans keep
    * `allocatorCapHeadroom` (1% of the cap by default) free under each target

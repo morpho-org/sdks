@@ -9,7 +9,6 @@ import {
   MethodNotFoundRpcError,
   numberToHex,
   type PublicRpcSchema,
-  UnknownRpcError,
 } from 'viem';
 
 import type { StateBlock } from '../../params.js';
@@ -25,6 +24,7 @@ import {
 } from '../../errors.js';
 import { formatRevert } from './decode-revert.js';
 import { evaluateCalls } from './evaluate-calls.js';
+import { isMalformedReply, isProviderFetchFailure } from './malformed-reply.js';
 import { parseSimulationResponse } from './parse-response.js';
 
 /**
@@ -80,8 +80,8 @@ type HashSimulationRpc = {
   ReturnType: unknown;
 };
 
-/** Map a caught error to the boundary's typed failure for `label`. */
-const toBoundaryError = (label: RpcLabel, error: unknown): SimulationPackageError => {
+/** Map a caught error to the boundary's typed failure for `label`. @internal */
+export const toBoundaryError = (label: RpcLabel, error: unknown): SimulationPackageError => {
   if (error instanceof SimulationPackageError) {
     return error;
   }
@@ -120,12 +120,9 @@ const toBoundaryError = (label: RpcLabel, error: unknown): SimulationPackageErro
   // treated as an integrity failure the caller must not bypass as an outage.
   // viem drops the status when an error reply is labelled JSON, so with the
   // caller's transport this can also be an HTTP error reply (see README).
-  if (
-    (error instanceof HttpRequestError &&
-      error.status === undefined &&
-      error.cause instanceof SyntaxError) ||
-    (error instanceof UnknownRpcError && error.cause instanceof TypeError)
-  ) {
+  // Simulation, block and code requests refuse every `TypeError` as malformed;
+  // metadata reads let a `custom()` provider's own `fetch` failure stay an outage.
+  if (isMalformedReply(error) && !(label === 'eth_call' && isProviderFetchFailure(error))) {
     return new InvalidSimulationResponseError(
       `${label} returned a body that is not a valid JSON-RPC response. Check that the RPC URL points at a JSON-RPC endpoint.`,
       { cause: error },

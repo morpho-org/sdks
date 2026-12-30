@@ -89,6 +89,15 @@ const fundingOnly = () => ({
 
 test.each([
   [{ marketData: { ...params.marketData, chainId: base.id } }, BlueSnapshotChainMismatchError],
+  [
+    {
+      marketData: {
+        chainId: mainnet.id,
+        market: { id: market.id, params: MarketParams.idle(zeroAddress) },
+      },
+    },
+    MarketIdMismatchError,
+  ],
   [{ marketId: MarketParams.idle(zeroAddress).id }, MarketIdMismatchError],
   [{ positionData: { ...params.positionData, chainId: base.id } }, BlueSnapshotChainMismatchError],
   [

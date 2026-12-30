@@ -22,6 +22,7 @@ import { getExecutionMaxLtv, getSafeLtv } from '../../helpers/ltv.js';
 import {
   BorrowExceedsSafeLtvError,
   ChainIdMismatchError,
+  InsufficientBlueLiquidityError,
   MissingContractCodeError,
   NativeAmountOnNonWNativeAssetError,
   NonPositiveInputError,
@@ -47,8 +48,8 @@ const market = new Market({
     irm: zeroAddress,
     lltv: 0n,
   }),
-  totalSupplyAssets: 0n,
-  totalSupplyShares: 0n,
+  totalSupplyAssets: 1_000_000n,
+  totalSupplyShares: 1_000_000_000_000n,
   totalBorrowAssets: 0n,
   totalBorrowShares: 0n,
   lastUpdate: 100n,
@@ -478,6 +479,32 @@ describe('prepareBlueSupplyCollateralBorrow', () => {
     expect(() => parseTransactionPlan(serializeTransactionPlan(malformed as typeof plan))).toThrow(
       InvalidTransactionPlanError,
     );
+  });
+
+  test('error: InsufficientBlueLiquidityError before RPC', async () => {
+    const handle = createMockClient(mainnet);
+    const borrowMarket = new Market({
+      ...market,
+      params: new MarketParams({ ...market.params, lltv: 800000000000000000n }),
+      totalBorrowAssets: market.totalSupplyAssets - 50n,
+      totalBorrowShares: market.totalSupplyShares,
+      price: 10n ** 36n,
+    });
+    const position = new AccrualPosition(
+      { user: params.account, collateral: 0n, borrowShares: 0n, supplyShares: 0n },
+      borrowMarket,
+    );
+    await expect(
+      prepareBlueSupplyCollateralBorrow(handle.client, {
+        ...params,
+        marketId: borrowMarket.id,
+        marketData: { chainId: 1, market: borrowMarket },
+        positionData: { chainId: 1, position },
+        borrowAssets: 51n,
+        funding: { type: 'native' },
+      }),
+    ).rejects.toBeInstanceOf(InsufficientBlueLiquidityError);
+    expect(handle.request).not.toHaveBeenCalled();
   });
 
   test('error: NonPositiveInputError for empty operation before RPC', async () => {

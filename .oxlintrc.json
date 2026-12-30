@@ -69,10 +69,7 @@
       }
     },
     {
-      "files": [
-        "packages/morpho-sdk/src/actions/**/*.ts",
-        "packages/morpho-sdk/src/actions/**/*.tsx"
-      ],
+      "files": ["packages/morpho-sdk/src/{actions,helpers}/**/*.{ts,tsx}"],
       "rules": {
         "morpho-sdk/pure-action": "error",
         "eslint/no-restricted-globals": ["error", "Date", "fetch", "performance", "crypto"],
@@ -80,16 +77,52 @@
       }
     },
     {
+      "files": ["packages/morpho-sdk/src/{actions/requirements,helpers}/**/*.{ts,tsx}"],
+      "rules": {
+        "eslint/no-restricted-globals": ["error", "fetch", "performance", "crypto"]
+      }
+    },
+    {
       "files": [
-        "packages/morpho-sdk/src/actions/requirements/**",
-        "packages/morpho-sdk/src/actions/**/*.test.ts",
-        "packages/morpho-sdk/src/actions/**/*.test.tsx",
-        "packages/morpho-sdk/src/actions/**/test/**"
+        "packages/morpho-sdk/src/{actions,helpers}/**/*.test.{ts,tsx}",
+        "packages/morpho-sdk/src/{actions,helpers}/**/test/**"
       ],
       "rules": {
         "morpho-sdk/pure-action": "off",
         "eslint/no-restricted-globals": "off",
         "eslint/no-restricted-properties": "off"
+      }
+    },
+    {
+      "files": [
+        "packages/morpho-sdk/src/actions/requirements/blue/getBlueAuthorizationRequirement.ts",
+        "packages/morpho-sdk/src/actions/requirements/blue/getLeverageRequirements.ts",
+        "packages/morpho-sdk/src/actions/requirements/encode/encodeBlueSignatureAuthorization.ts",
+        "packages/morpho-sdk/src/actions/requirements/encode/encodeErc20Permit.ts",
+        "packages/morpho-sdk/src/actions/requirements/encode/encodeErc20Permit2SignatureTransfer.ts",
+        "packages/morpho-sdk/src/actions/requirements/encode/encodeVaultSharesPermit.ts",
+        "packages/morpho-sdk/src/actions/requirements/midnight/getMidnightApprovalRequirements.ts",
+        "packages/morpho-sdk/src/actions/requirements/midnight/getMidnightAuthorizationRequirement.ts",
+        "packages/morpho-sdk/src/helpers/signAndVerifyTypedData.ts"
+      ],
+      "rules": {
+        "morpho-sdk/pure-action": "off"
+      }
+    },
+    {
+      "files": ["packages/*/src/**/*.{ts,tsx}"],
+      "rules": {
+        "morpho-sdk/no-clock-read": "error"
+      }
+    },
+    {
+      "files": [
+        "packages/*/src/**/*.test.{ts,tsx}",
+        "packages/*/src/**/{test,__test__,__fixtures__,test-helpers}/**",
+        "packages/{test,morpho-test}/src/**"
+      ],
+      "rules": {
+        "morpho-sdk/no-clock-read": "off"
       }
     },
     {
