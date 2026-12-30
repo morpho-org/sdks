@@ -73,6 +73,19 @@ For direct Vault V2 Midnight allocator calls, supply a trusted `CalldataIntent` 
 
 - The selectors take no receiver or referral fee. The request must set `max_continuous_fee` (a decimal string), chosen independently of the calldata; the encoded `maxContinuousFee` must not exceed it. The verifier still validates the request's `max_fee_bps`.
 
+## Compare routing with morpho-sdk
+
+Each verifier release records the SDK routing counter it was tested against. Read it from the package manifest or compare the two exports when upgrading.
+
+```ts
+import { routing as verifierRouting } from '@morpho-org/calldata-verifier';
+import { routing as sdkRouting } from '@morpho-org/morpho-sdk';
+
+const sameRouting = sdkRouting === verifierRouting;
+```
+
+If the counters differ, check the SDK changelog entries starting with `Routing` for the actions you use. Compare releases from the same channel with their build dependencies. New actions can share the same counter, so check support for them separately. Older releases without a counter give no comparison.
+
 ## Usage
 
 Verify each Actions API response with `verifyActionResponse`, as [Verify an Actions API response](#verify-an-actions-api-response) shows. The intent is the original request body plus the action, chain and target:

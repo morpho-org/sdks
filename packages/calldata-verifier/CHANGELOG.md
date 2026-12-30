@@ -1,5 +1,11 @@
 # @morpho-org/calldata-verifier
 
+## 0.18.0
+
+### Minor Changes
+
+- Expose `routing` from the package root and manifest. Compare it with `@morpho-org/morpho-sdk`'s `routing` to see whether the verifier was tested against the same routing counter. If they differ, review the SDK changelog for changes to the actions you use.
+
 ## 0.17.0
 
 ### Minor Changes

@@ -29,5 +29,6 @@ export {
   actionsRequestHeaders,
   readActionsDeprecation,
 } from './actionsVersion.js';
+export { routing } from './routing.js';
 export { verifyActionResponse } from './actionResponse.js';
 export { verifyCalldata } from './verifyCalldata.js';

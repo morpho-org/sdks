@@ -3,8 +3,8 @@
 Reference: the `@morpho-org/calldata-verifier` source and tests in this repository,
 at the commit that contains this file.
 
-All **637 declarations** are accounted for: **122 mapped** to Go
-tests, **500 ported** as **4313 distinct verifier inputs**, and **15 JS-only**.
+All **638 declarations** are accounted for: **122 mapped** to Go
+tests, **500 ported** as **4313 distinct verifier inputs**, and **16 JS-only**.
 A declaration using `it.each` or `test.each` may expand to multiple tests. The
 parenthesized counts below are distinct verifier inputs per ported declaration.
 
@@ -525,6 +525,7 @@ See [regeneration instructions](parity-generation.md) after a TypeScript change.
 | `repayLimit.test.ts:208` | signature: the cap also lowers the bound of an exact repay permit | Mapped: `TestRepayLimitExactPermit` |
 | `repayLimit.test.ts:227` | signature: a cap below an exact repay is refused before a permit or an authorization | Mapped: `TestRepayLimitBelowExactRepay` |
 | `repayLimit.test.ts:284` | signature: a capped permit keeps every other permit check | Mapped: `TestRepayLimitKeepsPermitChecks` |
+| `routing.test.ts:7` | publishes the SDK routing counter tested with this verifier | JS-only: Only the npm packages expose routing metadata. |
 | `signatures.test.ts:167` | default | Mapped: `TestSignatureRequestVector` |
 | `signatures.test.ts:217` | behavior: accepts unlimited vault-share permits for the bundle the exit targets | Mapped: `TestSignatureVaultSharePermits` |
 | `signatures.test.ts:244` | behavior: checks Blue permits against the market parameters | Mapped: `TestSignatureBluePermits` |

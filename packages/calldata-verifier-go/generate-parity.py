@@ -55,6 +55,8 @@ owner = {
 # fails generation until the entry is updated: the TypeScript and Go tests named here are
 # compared by that hash and a manual review of the Go counterpart, not by replay.
 js_only = {
+    ("routing", 7): ("publishes the SDK routing counter tested with this verifier", "a3ba0bcba8e5",
+                     "Only the npm packages expose routing metadata."),
     ("limitApplicability", 34): ("the stored requests cover leverage and Midnight", "36f691b4217c",
         "It checks which stored actions the next test uses; the Go tests replay the cases that test produces."),
     ("vaultLimits", 484): ("the exit bundle ABI ends every checked call with its deadline", "3d69e22cd696",
